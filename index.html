@@ -3599,6 +3599,7 @@
       var STORAGE_KEY = "dasboard_fin_settings_v1";
       var CTV_POLICY_STORAGE_KEY = "dasboard_fin_ctv_policy_v2";
       var LEAD_RISK_STORAGE_KEY = "dasboard_fin_lead_risks_v2";
+      var LEAD_CTV_MAP_STORAGE_KEY = "dasboard_fin_lead_ctv_map_v1";
       var CTV_LINK_CONFIG_STORAGE_KEY = "dasboard_fin_ctv_link_config_v1";
       var CTV_LIST_STORAGE_KEY = "dasboard_fin_ctv_list_v1";
       var CTV_SHORT_LINKS_STORAGE_KEY = "dasboard_fin_ctv_short_links_v1";
@@ -3619,6 +3620,7 @@
         filterStatus: "all",
         filterProject: "all",
         editingLeadId: null,
+        editingLeadCtvId: null,
         mode: "real",
         accessKey: "",
         serverHasAccessKey: false,
@@ -3632,6 +3634,7 @@
         atRates: { low: 2.45, medium: 1.93, high: 1.58 },
         ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
         leadRisks: {},
+        leadCtvMap: {},
         ctvBadges: {
           clicks: true,
           clicksToday: true,
@@ -3860,12 +3863,32 @@
       function getLeadCtvCode(lead, ctvField) {
         var field = normalizeCtvField(ctvField);
         if (!lead) return "";
+        if (lead.conversionId && state.leadCtvMap && typeof state.leadCtvMap[lead.conversionId] === "string" && state.leadCtvMap[lead.conversionId].trim()) {
+          return String(state.leadCtvMap[lead.conversionId]).trim().toLowerCase();
+        }
         if (lead.subs) {
           var val = lead.subs[field];
           if (val && val !== "—") return String(val).trim();
           if (field === "sub2" && lead.subs.utm_campaign) return String(lead.subs.utm_campaign).trim();
         }
-        return lead.ctvRef ? String(lead.ctvRef).trim() : "";
+        if (lead.ctvRef) return String(lead.ctvRef).trim();
+        if (lead.subs && Array.isArray(state.ctvList) && state.ctvList.length > 0) {
+          var fallbackCandidates = [
+            lead.subs.utm_source,
+            lead.subs.utm_medium,
+            lead.subs.utm_content,
+            lead.subs.sub1,
+            lead.subs.sub3,
+            lead.subs.sub4
+          ];
+          for (var i = 0; i < fallbackCandidates.length; i++) {
+            var cand = fallbackCandidates[i] ? String(fallbackCandidates[i]).trim() : "";
+            if (!cand) continue;
+            var matched = findCtvByRef(cand, state.ctvList);
+            if (matched && matched.ref) return String(matched.ref).trim().toLowerCase();
+          }
+        }
+        return "";
       }
 
       function resolveLeadProjectKey(campaignName) {
@@ -4080,11 +4103,14 @@
         var utmCampaign = pickSub(item.utm_campaign, extra.utm_campaign, trackingObj.utm_campaign || extraParams.utm_campaign);
         var sub2Val = pickSub(item.sub2, extra.sub2, trackingObj.sub2 || extraParams.sub2);
         var subs = {
-          sub1: pickSub(item.sub1, extra.sub1, trackingObj.sub1),
+          sub1: pickSub(item.sub1, extra.sub1, trackingObj.sub1 || extraParams.sub1),
           sub2: sub2Val,
-          sub3: pickSub(item.sub3, extra.sub3, trackingObj.sub3),
-          sub4: pickSub(item.sub4, extra.sub4, trackingObj.sub4),
-          utm_campaign: utmCampaign
+          sub3: pickSub(item.sub3, extra.sub3, trackingObj.sub3 || extraParams.sub3),
+          sub4: pickSub(item.sub4, extra.sub4, trackingObj.sub4 || extraParams.sub4),
+          utm_source: pickSub(item.utm_source, extra.utm_source, trackingObj.utm_source || extraParams.utm_source),
+          utm_medium: pickSub(item.utm_medium, extra.utm_medium, trackingObj.utm_medium || extraParams.utm_medium),
+          utm_campaign: utmCampaign,
+          utm_content: pickSub(item.utm_content, extra.utm_content, trackingObj.utm_content || extraParams.utm_content)
         };
 
         var categoryId = normalizeCategoryDisplay(
@@ -5669,6 +5695,18 @@
         }
 
         try {
+          var rawLeadCtvMap = window.localStorage.getItem(LEAD_CTV_MAP_STORAGE_KEY);
+          if (rawLeadCtvMap) {
+            var parsedLeadCtvMap = JSON.parse(rawLeadCtvMap);
+            if (parsedLeadCtvMap && typeof parsedLeadCtvMap === "object" && !Array.isArray(parsedLeadCtvMap)) {
+              state.leadCtvMap = parsedLeadCtvMap;
+            }
+          }
+        } catch (_errLeadCtv) {
+          // Bỏ qua lỗi localStorage
+        }
+
+        try {
           var rawLinkCfg = window.localStorage.getItem(CTV_LINK_CONFIG_STORAGE_KEY);
           if (rawLinkCfg) {
             var parsedLinkCfg = JSON.parse(rawLinkCfg);
@@ -5833,6 +5871,15 @@
         }
       }
 
+      function saveLeadCtvMapToStorage() {
+        try {
+          window.localStorage.setItem(LEAD_CTV_MAP_STORAGE_KEY, JSON.stringify(state.leadCtvMap));
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      }
+
       function saveCtvLinkConfigToStorage() {
         try {
           window.localStorage.setItem(
@@ -5981,7 +6028,9 @@
           var match = (oid && merch && byKey[oid + "|" + merch]) || (oid && byKey[oid]);
           if (!match) return tx;
           var merged = Object.assign({}, tx);
-          if (!merged.category_id && match.category_id) merged.category_id = match.category_id;
+          if (!merged.category_id && (match.category_id || match.category_name || match.product_category)) {
+            merged.category_id = match.category_id || match.category_name || match.product_category;
+          }
           if (!merged.click_time && match.click_time) merged.click_time = match.click_time;
           if (!merged.estimation_approved_date && (match.estimation_approved_date || match.confirmed_time)) {
             merged.estimation_approved_date = match.estimation_approved_date || match.confirmed_time;
@@ -5997,6 +6046,10 @@
           if (!merged.device_type && (match.device_type || match.device)) merged.device_type = match.device_type || match.device;
           if (!merged.browser && match.browser) merged.browser = match.browser;
           if (!merged.sub2 && match.sub2) merged.sub2 = match.sub2;
+          if (!merged.utm_campaign && match.utm_campaign) merged.utm_campaign = match.utm_campaign;
+          if (!merged.utm_source && match.utm_source) merged.utm_source = match.utm_source;
+          if (!merged.utm_medium && match.utm_medium) merged.utm_medium = match.utm_medium;
+          if (!merged.utm_content && match.utm_content) merged.utm_content = match.utm_content;
           return merged;
         });
       }
@@ -6328,6 +6381,7 @@
                   atRates: state.atRates,
                   ctvRates: state.ctvRates,
                   leadRisks: state.leadRisks,
+                  leadCtvMap: state.leadCtvMap,
                   ctvBadges: state.ctvBadges,
                   ctvExtraStats: state.ctvExtraStats
                 },
@@ -6428,6 +6482,10 @@
                   if (p.atRates) state.atRates = Object.assign({}, state.atRates, p.atRates);
                   if (p.ctvRates) state.ctvRates = Object.assign({}, state.ctvRates, p.ctvRates);
                   if (p.leadRisks) state.leadRisks = Object.assign({}, state.leadRisks, p.leadRisks);
+                  if (p.leadCtvMap && typeof p.leadCtvMap === "object") {
+                    state.leadCtvMap = Object.assign({}, state.leadCtvMap, p.leadCtvMap);
+                    saveLeadCtvMapToStorage();
+                  }
                   if (p.ctvBadges && typeof p.ctvBadges === "object") state.ctvBadges = p.ctvBadges;
                   if (p.ctvExtraStats && typeof p.ctvExtraStats === "object") {
                     state.ctvExtraStats = p.ctvExtraStats;
@@ -7417,13 +7475,16 @@
             : "lead-commission";
 
           var matchedCtv = findCtvByRef(ctvCode || (item.subs && item.subs.sub2), state.ctvList);
+          var isEditingCtv = state.editingLeadCtvId === item.conversionId;
+          var hasManualCtv = Boolean(state.leadCtvMap && state.leadCtvMap[item.conversionId]);
           var ctvBadgeText = matchedCtv
-            ? ("CTV " + matchedCtv.name + (!matchedCtv.active ? " (Đã nghỉ)" : ""))
+            ? ("CTV " + matchedCtv.name + (!matchedCtv.active ? " (Đã nghỉ)" : "") + (hasManualCtv ? " · Đã gán" : ""))
             : ("CTV: " + (ctvCode || "Chưa gán"));
 
           var trackingTags = [];
           if (item.subs && item.subs.sub2) trackingTags.push("sub2: " + item.subs.sub2);
           if (item.subs && item.subs.utm_campaign) trackingTags.push("utm_campaign: " + item.subs.utm_campaign);
+          if (item.subs && item.subs.utm_source) trackingTags.push("utm_source: " + item.subs.utm_source);
           var trackingNote = trackingTags.length > 0 ? trackingTags.join(" · ") : (item.sub1 && item.sub1 !== "—" ? item.sub1 : "");
           var isTnex = resolveLeadProjectKey(item.campaignName) === "tnex";
           var detailPillClass = item.statusDetailKey === "rejected"
@@ -7459,12 +7520,42 @@
             '<div class="conversions-cell-sub"><span>' + escapeHtml(ctvBadgeText) + '</span>' +
             (trackingNote ? '<span>· ' + escapeHtml(trackingNote) + '</span>' : '') +
             (item.ctvConflict ? '<span class="status-label status-cancelled">⚠ Lệch mã</span>' : '') +
+            '<button type="button" class="btn-inline-risk" data-toggle-lead-ctv="' + escapeHtml(item.conversionId) + '" aria-expanded="' + (isEditingCtv ? "true" : "false") + '">' +
+            (isEditingCtv ? "Đóng gán" : (matchedCtv ? "Đổi CTV" : "Gán CTV")) + '</button>' +
             '</div></td>' +
             '<td>' + categoryCellHtml + '</td>' +
             '<td><div class="' + commClass + '">' + escapeHtml(formatVnd(item.commission)) + '</div>' +
             '<div class="conversions-cell-sub"><span>CTV: ' + escapeHtml(formatVnd(split.ctvCommission)) + '</span> · <span>Tôi: ' + escapeHtml(formatVnd(split.ownerShare)) + '</span></div>' +
             '</td>' +
             '</tr>';
+
+          if (isEditingCtv) {
+            var editorIdCtv = "edit-ctv-" + j;
+            var currentManualCtv = (state.leadCtvMap && state.leadCtvMap[item.conversionId]) || "";
+            var sortedCtvChoices = (Array.isArray(state.ctvList) ? state.ctvList.slice() : []).sort(function (a, b) {
+              return String(a && a.name || "").localeCompare(String(b && b.name || ""), "vi");
+            });
+            var ctvOptsHtml = '<option value="">— Tự động theo link tracking (nếu có) —</option>';
+            for (var co = 0; co < sortedCtvChoices.length; co++) {
+              var cOpt = sortedCtvChoices[co];
+              if (!cOpt || !cOpt.ref) continue;
+              var refOpt = String(cOpt.ref).trim().toLowerCase();
+              ctvOptsHtml += '<option value="' + escapeHtml(refOpt) + '"' + (currentManualCtv === refOpt ? " selected" : "") + '>' +
+                escapeHtml(cOpt.name + " (" + cOpt.ref + ")" + (!cOpt.active ? " - Đã nghỉ" : "")) + '</option>';
+            }
+            html +=
+              '<tr><td colspan="6" class="conversions-editor-cell">' +
+              '<form class="lead-editor" data-lead-ctv-form="' + escapeHtml(item.conversionId) + '">' +
+              '<div class="field-group">' +
+              '<label class="field-label" for="' + editorIdCtv + '">Gán CTV phụ trách đơn #' + escapeHtml(item.orderId || item.conversionId) + '</label>' +
+              '<select class="select-input" id="' + editorIdCtv + '" name="ctvRef">' + ctvOptsHtml + '</select>' +
+              '</div>' +
+              '<div class="lead-editor-actions">' +
+              '<button type="submit" class="primary-btn">Lưu gán CTV</button>' +
+              '<button type="button" class="secondary-btn" data-cancel-lead-ctv>Đóng</button>' +
+              '</div>' +
+              '</form></td></tr>';
+          }
 
           if (isEditing && !isTnex) {
             var editorIdRisk = "edit-risk-" + j;
@@ -7544,6 +7635,45 @@
         for (var c = 0; c < cancelBtns.length; c++) {
           cancelBtns[c].addEventListener("click", function () {
             state.editingLeadId = null;
+            renderLeads();
+          });
+        }
+
+        var toggleCtvBtns = container.querySelectorAll("[data-toggle-lead-ctv]");
+        for (var tc = 0; tc < toggleCtvBtns.length; tc++) {
+          toggleCtvBtns[tc].addEventListener("click", function (ev) {
+            var cid = ev.currentTarget.getAttribute("data-toggle-lead-ctv");
+            state.editingLeadCtvId = state.editingLeadCtvId === cid ? null : cid;
+            renderLeads();
+          });
+        }
+
+        var editCtvForms = container.querySelectorAll("[data-lead-ctv-form]");
+        for (var fc = 0; fc < editCtvForms.length; fc++) {
+          editCtvForms[fc].addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var form = ev.currentTarget;
+            var cid = form.getAttribute("data-lead-ctv-form");
+            var refVal = form.elements.ctvRef ? String(form.elements.ctvRef.value || "").trim().toLowerCase() : "";
+            if (refVal) {
+              state.leadCtvMap[cid] = refVal;
+            } else {
+              delete state.leadCtvMap[cid];
+            }
+            saveLeadCtvMapToStorage();
+            state.editingLeadCtvId = null;
+            renderOverview();
+            renderLeads();
+            renderCtvListOnly();
+            syncCtvBridgeToServer();
+            showToast("success", refVal ? ("Đã gán đơn #" + cid + " cho CTV (" + refVal + ") và đồng bộ lên trang CTV.") : ("Đã bỏ gán thủ công đơn #" + cid + "."));
+          });
+        }
+
+        var cancelCtvBtns = container.querySelectorAll("[data-cancel-lead-ctv]");
+        for (var cc = 0; cc < cancelCtvBtns.length; cc++) {
+          cancelCtvBtns[cc].addEventListener("click", function () {
+            state.editingLeadCtvId = null;
             renderLeads();
           });
         }

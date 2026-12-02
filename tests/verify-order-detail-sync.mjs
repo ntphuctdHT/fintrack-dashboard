@@ -13,12 +13,14 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   // 1. UI structure checks
   assert.match(INDEX_HTML, /id="order-detail-dialog"/);
   assert.match(INDEX_HTML, /data-open-order-detail/);
+  assert.match(INDEX_HTML, /data-toggle-lead-ctv/);
   assert.match(INDEX_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Category ID<\/th>[\s\S]*?<th>Commission<\/th>/);
   assert.match(INDEX_HTML, /colspan="6"/);
   assert.match(INDEX_HTML, /Estimation approved date/);
   assert.match(INDEX_HTML, /Rejection reason/);
-  assert.match(CTV_VIEW_HTML, /Customer Risk Rating:/);
-  assert.match(CTV_VIEW_HTML, /Tiến độ hồ sơ:/);
+  assert.match(CTV_VIEW_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Customer Risk Rating<\/th>/);
+  assert.match(CTV_VIEW_HTML, /order\.statusDetail/);
+  assert.doesNotMatch(CTV_VIEW_HTML, /<div class="order-details-drawer/);
   assert.doesNotMatch(CTV_VIEW_HTML, /Lý do từ chối:/);
   assert.doesNotMatch(CTV_VIEW_HTML, /Thời gian nhấp:/);
   assert.doesNotMatch(CTV_VIEW_HTML, /Dự kiến đối soát:/);
@@ -311,6 +313,65 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     const extraBridgeOrder = mergedViewJson.orders.find((o) => o.id === "13*****88F1" || o.order_value === 30000000);
     assert.ok(extraBridgeOrder, "Bridge-synced order must appear on CTV view with accurate order_value and Customer Risk Rating");
     assert.equal(extraBridgeOrder.customer_risk_rating, "Low");
+
+    // Verify Admin manual CTV assignment (policy.leadCtvMap) syncs unassigned AccessTrade leads to CTV view (AA002)
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [
+          { id: "c1", name: "Minh", ref: "aa001", view: "aa001viewcode998877", active: true },
+          { id: "c2", name: "AA002", ref: "4y4a8bkx", view: "pp5byw2vngpj6edku2cdk7de", active: true }
+        ],
+        policy: {
+          ownerName: "Dasboard Fin",
+          ctvField: "sub2",
+          defaultRisk: "high",
+          atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+          ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
+          leadRisks: { "999111222": "low" },
+          leadCtvMap: { "999111222": "4y4a8bkx" }
+        },
+        leads: [
+          {
+            conversionId: "999111222",
+            orderId: "130555666F2",
+            orderValue: 15000000,
+            campaignName: "vcredit2026",
+            timeRaw: "2026-11-29T08:30:00+07:00",
+            commission: 367500,
+            statusKey: "approved",
+            ctvRef: "",
+            subs: { sub1: "", sub2: "", sub3: "", sub4: "", utm_campaign: "" },
+            categoryId: ""
+          },
+          {
+            conversionId: "999111333",
+            orderId: "ng*****hanh090*******",
+            orderValue: 0,
+            campaignName: "tnex_vay",
+            timeRaw: "2026-11-29T09:00:00+07:00",
+            commission: 0,
+            statusKey: "pending",
+            ctvRef: "",
+            subs: { sub1: "", sub2: "", sub3: "", sub4: "", utm_source: "4y4a8bkx", utm_campaign: "" },
+            categoryId: "None",
+            statusDetail: "📝 Đã điền form",
+            statusDetailKey: "form_filled"
+          }
+        ]
+      })
+    });
+    const aa002Res = await fetch(`http://127.0.0.1:${serverPort}/api/view/pp5byw2vngpj6edku2cdk7de`);
+    assert.equal(aa002Res.status, 200);
+    const aa002Json = await aa002Res.json();
+    assert.equal(aa002Json.totals.total, 2, "AA002 must see both manually-assigned and utm_source-matched orders");
+    const aa002Vc = aa002Json.orders.find((o) => o.campaign === "vcredit2026");
+    assert.equal(aa002Vc.customer_risk_rating, "Low", "Manual leadRisks must map to Customer Risk Rating on CTV view");
+    const aa002Tnex = aa002Json.orders.find((o) => o.campaign === "tnex_vay");
+    assert.equal(aa002Tnex.status_detail, "📝 Đã điền form");
+    assert.equal(aa002Tnex.customer_risk_rating, "");
   } finally {
     child.kill();
     mockUpstream.close();

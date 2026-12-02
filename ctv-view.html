@@ -627,6 +627,72 @@
       white-space: nowrap;
     }
 
+    .ctv-orders-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--c-border);
+      border-radius: 8px;
+      background-color: var(--c-card);
+    }
+
+    .ctv-orders-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-xs);
+      min-width: 580px;
+    }
+
+    .ctv-orders-table th {
+      text-align: left;
+      padding: 10px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--color-text-muted);
+      border-bottom: 1px solid var(--c-border);
+      background-color: var(--c-bg);
+      white-space: nowrap;
+    }
+
+    .ctv-orders-table td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--c-border);
+      vertical-align: top;
+      color: var(--c-ink);
+    }
+
+    .ctv-orders-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ctv-cell-main {
+      font-weight: 600;
+      color: var(--c-ink);
+    }
+
+    .ctv-cell-sub {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ctv-order-id-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      color: var(--c-ink);
+      word-break: break-all;
+    }
+
+    .ctv-cell-num {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     /* Responsive mở rộng trên Desktop */
     @media (min-width: 640px) {
       .page-wrap {
@@ -1252,7 +1318,7 @@
 
     <!-- Đơn hàng / Transactions -->
     <section class="card" aria-labelledby="orders-section-title" id="section-orders" hidden>
-      <h2 class="section-title" id="orders-section-title">Lịch sử đơn hàng của bạn (Transactions)</h2>
+      <h2 class="section-title" id="orders-section-title">Lịch sử đơn hàng của bạn</h2>
       <div class="filter-bar" id="filter-bar" role="group" aria-label="Lọc theo trạng thái đơn hàng">
         <button type="button" class="filter-btn" data-status="all" aria-pressed="true">Tất cả</button>
         <button type="button" class="filter-btn" data-status="pending" aria-pressed="false">⏳ Chờ duyệt</button>
@@ -1835,7 +1901,16 @@
         }
 
         var sliceEnd = Math.min(state.visibleLimit, filtered.length);
-        var itemsHtml = '<ul class="order-list">';
+        var rowsHtml =
+          '<div class="ctv-orders-table-wrap"><table class="ctv-orders-table" aria-label="Lịch sử đơn hàng 5 cột">' +
+          '<thead><tr>' +
+          '<th>Sales time</th>' +
+          '<th>Order ID</th>' +
+          '<th>Order Value</th>' +
+          '<th>Advertiser</th>' +
+          '<th>Customer Risk Rating</th>' +
+          '</tr></thead><tbody>';
+
         for (var k = 0; k < sliceEnd; k++) {
           var order = filtered[k];
           var stepCls = order.statusDetailKey === "rejected"
@@ -1848,58 +1923,25 @@
             order.statusDetail !== order.statusLabel &&
             (order.statusDetailKey === "form_filled" || order.statusDetailKey === "rejected")
           );
-          var riskInlineHtml = order.customerRiskRating
-            ? ' <span class="order-risk-pill">Customer Risk Rating: ' + escapeHtml(order.customerRiskRating) + '</span>'
-            : '';
-          var drawerRows =
-            '<div class="order-detail-row"><span class="order-detail-label">Sales time:</span><span class="order-detail-val">' + escapeHtml(order.timeFullText || order.dayMonth) + '</span></div>' +
-            '<div class="order-detail-row"><span class="order-detail-label">Order ID:</span><span class="order-detail-val">' + escapeHtml(order.id) + '</span></div>' +
-            '<div class="order-detail-row"><span class="order-detail-label">Order Value:</span><span class="order-detail-val">' + escapeHtml(order.orderValue > 0 ? formatVnd(order.orderValue) : "—") + '</span></div>' +
-            '<div class="order-detail-row"><span class="order-detail-label">Advertiser:</span><span class="order-detail-val">' + escapeHtml(order.campaign) + '</span></div>' +
-            '<div class="order-detail-row"><span class="order-detail-label">Customer Risk Rating:</span><span class="order-detail-val">' + escapeHtml(order.customerRiskRating || "—") + '</span></div>' +
-            (showStepInline
-              ? '<div class="order-detail-row"><span class="order-detail-label">Tiến độ hồ sơ:</span><span class="order-detail-val">' + escapeHtml(order.statusDetail) + '</span></div>'
-              : '') +
-            '<div class="order-detail-row"><span class="order-detail-label">Trạng thái:</span><span class="order-detail-val">' + escapeHtml(order.statusLabel) + '</span></div>';
+          var riskCellHtml = order.customerRiskRating
+            ? '<span class="order-risk-pill">' + escapeHtml(order.customerRiskRating) + '</span>'
+            : '<span class="order-meta">—</span>';
 
-          itemsHtml +=
-            '<li class="order-item" id="order-card-' + k + '">' +
-            '<button type="button" class="order-card-btn" data-order-idx="' + k + '" aria-expanded="false">' +
-            '<div class="order-top">' +
-            '<p class="order-campaign">' + escapeHtml(order.campaign) + '</p>' +
-            '<span class="order-meta">' + (order.orderValue > 0 ? escapeHtml(formatVnd(order.orderValue)) : "—") + '</span>' +
-            '</div>' +
-            '<div class="order-bottom">' +
-            '<span class="order-meta">Mã ' + escapeHtml(order.id) + ' · ' + escapeHtml(order.dayMonth) + riskInlineHtml + (showStepInline ? ' <span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') + '</span>' +
-            '<div class="order-status-wrap">' +
-            '<span class="status-badge ' + escapeHtml(order.badgeClass) + '">' + escapeHtml(order.statusLabel) + '</span>' +
-            '<span class="order-chevron" id="order-chevron-' + k + '">▾</span>' +
-            '</div>' +
-            '</div>' +
-            '</button>' +
-            '<div class="order-details-drawer" id="order-drawer-' + k + '" hidden>' +
-            drawerRows +
-            '</div>' +
-            '</li>';
+          rowsHtml +=
+            '<tr id="order-row-' + k + '">' +
+            '<td><div class="ctv-cell-main">' + escapeHtml(order.timeFullText || order.dayMonth) + '</div>' +
+            '<div class="ctv-cell-sub"><span class="status-badge ' + escapeHtml(order.badgeClass) + '">' + escapeHtml(order.statusLabel) + '</span>' +
+            (showStepInline ? '<span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') +
+            '</div></td>' +
+            '<td><span class="ctv-order-id-code">' + escapeHtml(order.id) + '</span></td>' +
+            '<td class="ctv-cell-num">' + (order.orderValue > 0 ? escapeHtml(formatVnd(order.orderValue)) : "—") + '</td>' +
+            '<td><div class="ctv-cell-main">' + escapeHtml(order.campaign) + '</div></td>' +
+            '<td>' + riskCellHtml + '</td>' +
+            '</tr>';
         }
-        itemsHtml += "</ul>";
-        box.innerHTML = itemsHtml;
-
-        box.onclick = function (e) {
-          var btn = e.target.closest("[data-order-idx]");
-          if (!btn) return;
-          var idx = btn.getAttribute("data-order-idx");
-          var drawer = document.getElementById("order-drawer-" + idx);
-          var chevron = document.getElementById("order-chevron-" + idx);
-          if (drawer) {
-            var isHidden = drawer.hidden;
-            drawer.hidden = !isHidden;
-            btn.setAttribute("aria-expanded", isHidden ? "true" : "false");
-            if (chevron) {
-              chevron.textContent = isHidden ? "▴" : "▾";
-            }
-          }
-        };
+        rowsHtml += "</tbody></table></div>";
+        box.innerHTML = rowsHtml;
+        box.onclick = null;
 
         if (showMoreBtn) {
           showMoreBtn.hidden = sliceEnd >= filtered.length;

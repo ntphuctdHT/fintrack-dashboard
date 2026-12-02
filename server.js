@@ -146,7 +146,8 @@ let bridgeState = {
     defaultRisk: "high",
     atRates: { ...DEFAULT_AT_RATES },
     ctvRates: { ...DEFAULT_CTV_RATES },
-    leadRisks: {}
+    leadRisks: {},
+    leadCtvMap: {}
   },
   syncedLeads: []
 };
@@ -604,6 +605,45 @@ async function getLeadsSnapshotFromSupabase() {
   }
 }
 
+function sanitizeLeadCtvMapServer(rawMap) {
+  const clean = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return clean;
+  for (const k of Object.keys(rawMap)) {
+    const cid = normalizeStringField(k, 80);
+    const refVal = normalizeStringField(rawMap[k], 40).toLowerCase();
+    if (cid && /^[a-z0-9_]{3,40}$/i.test(refVal)) {
+      clean[cid] = refVal;
+    }
+  }
+  return clean;
+}
+
+function resolveLeadRefWithFallbackServer(lead, ctvField, ctvRefsSet, leadCtvMap) {
+  if (!lead || typeof lead !== "object") return "";
+  const cid = lead.conversionId != null ? String(lead.conversionId).trim() : "";
+  if (cid && leadCtvMap && typeof leadCtvMap[cid] === "string" && leadCtvMap[cid].trim()) {
+    return leadCtvMap[cid].trim().toLowerCase();
+  }
+  const subs = lead.subs && typeof lead.subs === "object" ? lead.subs : {};
+  const primaryFieldVal = subs[ctvField] ? String(subs[ctvField]).trim().toLowerCase() : "";
+  if (primaryFieldVal) return primaryFieldVal;
+  const explicitRef = lead.ctvRef ? String(lead.ctvRef).trim().toLowerCase() : "";
+  if (explicitRef) return explicitRef;
+  const sub2Val = subs.sub2 ? String(subs.sub2).trim().toLowerCase() : "";
+  if (sub2Val) return sub2Val;
+  const utmCampVal = subs.utm_campaign ? String(subs.utm_campaign).trim().toLowerCase() : "";
+  if (utmCampVal) return utmCampVal;
+
+  if (ctvRefsSet && ctvRefsSet.size > 0) {
+    const candidates = [subs.utm_source, subs.utm_medium, subs.utm_content, subs.aff_sub, subs.sub1, subs.sub3, subs.sub4];
+    for (const cand of candidates) {
+      const norm = cand ? String(cand).trim().toLowerCase() : "";
+      if (norm && ctvRefsSet.has(norm)) return norm;
+    }
+  }
+  return "";
+}
+
 function sanitizeSnapshotLead(l) {
   const item = l && typeof l === "object" ? l : {};
   const subs = item.subs && typeof item.subs === "object" ? item.subs : {};
@@ -637,7 +677,10 @@ function sanitizeSnapshotLead(l) {
       sub2,
       sub3: typeof subs.sub3 === "string" ? subs.sub3.trim() : "",
       sub4: typeof subs.sub4 === "string" ? subs.sub4.trim() : "",
-      utm_campaign: utmCamp
+      utm_source: typeof subs.utm_source === "string" ? subs.utm_source.trim() : "",
+      utm_medium: typeof subs.utm_medium === "string" ? subs.utm_medium.trim() : "",
+      utm_campaign: utmCamp,
+      utm_content: typeof subs.utm_content === "string" ? subs.utm_content.trim() : ""
     },
     apiRiskLevel,
     categoryId,
@@ -2148,8 +2191,11 @@ async function fetchAccessTradeEndpoint(endpointPath, since, until, accessKey) {
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const upstreamUrl = new URL(AT_BASE + endpointPath);
-    upstreamUrl.searchParams.set("since", since);
-    upstreamUrl.searchParams.set("until", until);
+    const isOrderList = endpointPath === "/v1/order-list";
+    const paramSince = isOrderList && /^\d{4}-\d{2}-\d{2}$/.test(since) ? since + "T00:00:00Z" : since;
+    const paramUntil = isOrderList && /^\d{4}-\d{2}-\d{2}$/.test(until) ? until + "T23:59:59Z" : until;
+    upstreamUrl.searchParams.set("since", paramSince);
+    upstreamUrl.searchParams.set("until", paramUntil);
     upstreamUrl.searchParams.set("limit", String(PAGE_LIMIT));
     upstreamUrl.searchParams.set("page", String(page));
 
@@ -3691,10 +3737,14 @@ function normalizeServerRawTransaction(raw, idx) {
         ? String(b).trim()
         : "";
   const subs = {
-    sub1: pickSub(item.sub1, extra.sub1),
-    sub2: pickSub(item.sub2, extra.sub2),
-    sub3: pickSub(item.sub3, extra.sub3),
-    sub4: pickSub(item.sub4, extra.sub4)
+    sub1: pickAtTrackingField(item, "sub1"),
+    sub2: pickAtTrackingField(item, "sub2"),
+    sub3: pickAtTrackingField(item, "sub3"),
+    sub4: pickAtTrackingField(item, "sub4"),
+    utm_source: pickAtTrackingField(item, "utm_source"),
+    utm_medium: pickAtTrackingField(item, "utm_medium"),
+    utm_campaign: pickAtTrackingField(item, "utm_campaign"),
+    utm_content: pickAtTrackingField(item, "utm_content")
   };
   const detail = extractOrderDetailMeta(item, item.tracking);
   const explicitOrder = item.order_id != null && String(item.order_id).trim() !== "" ? String(item.order_id).trim() : "";
@@ -3759,7 +3809,10 @@ function normalizeConversionRowToLead(row) {
       sub2,
       sub3: typeof subs.sub3 === "string" ? subs.sub3.trim() : "",
       sub4: typeof subs.sub4 === "string" ? subs.sub4.trim() : "",
-      utm_campaign: utmCampaign
+      utm_source: typeof subs.utm_source === "string" ? subs.utm_source.trim() : "",
+      utm_medium: typeof subs.utm_medium === "string" ? subs.utm_medium.trim() : "",
+      utm_campaign: utmCampaign,
+      utm_content: typeof subs.utm_content === "string" ? subs.utm_content.trim() : ""
     },
     apiRiskLevel: detail.apiRiskLevel,
     categoryId: detail.categoryId,
@@ -3825,7 +3878,12 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   const atRates = policy.atRates || DEFAULT_AT_RATES;
   const ctvRates = policy.ctvRates || DEFAULT_CTV_RATES;
   const leadRisks = policy.leadRisks || {};
+  const leadCtvMap = sanitizeLeadCtvMapServer(policy.leadCtvMap);
   const ctvRefLower = String(ctv.ref || "").trim().toLowerCase();
+  const ctvRefsSet = new Set([ctvRefLower]);
+  const assignedConvIdsForCtv = Object.keys(leadCtvMap).filter(
+    (cid) => leadCtvMap[cid] === ctvRefLower && /^\d+$/.test(cid)
+  );
 
   const convLeads = [];
   const snapshotLeads = [];
@@ -3835,8 +3893,15 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   if (bridgeState.mode !== "demo") {
     // Ưu tiên đọc song song conversions, snapshot cache và lượt click thật mới nhất từ Supabase (hỗ trợ realtime & đồng bộ đầy đủ với Admin)
     try {
-      const [convResult, dbCache, dbClickEntry] = await Promise.all([
+      const assignedFetchPromise = assignedConvIdsForCtv.length > 0 && SUPABASE_URL && (SUPABASE_SERVICE_ROLE_KEY || SUPABASE_KEY)
+        ? (SUPABASE_SERVICE_ROLE_KEY ? supabaseServiceFetch : supabaseFetch)(
+            `conversions?conversion_id=in.(${assignedConvIdsForCtv.slice(0, 100).join(",")})&select=*`
+          ).then((r) => (r && r.ok ? r.json().catch(() => []) : [])).catch(() => [])
+        : Promise.resolve([]);
+
+      const [convResult, assignedRows, dbCache, dbClickEntry] = await Promise.all([
         getConversionsFromSupabase({ ctvRef: ctvRefLower, limit: 1000 }).catch(() => null),
+        assignedFetchPromise,
         getLeadsSnapshotFromSupabase().catch(() => null),
         getClickForRefFromSupabase(ctv.ref).catch(() => null)
       ]);
@@ -3844,6 +3909,14 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
         loadedFromConversionsDb = true;
         for (const r of convResult.rows) {
           const leadObj = normalizeConversionRowToLead(r);
+          leadObj._fromConversionsDb = true;
+          convLeads.push(leadObj);
+        }
+      }
+      if (Array.isArray(assignedRows) && assignedRows.length > 0) {
+        loadedFromConversionsDb = true;
+        for (const ar of assignedRows) {
+          const leadObj = normalizeConversionRowToLead(sanitizeStoredConversionRow(ar));
           leadObj._fromConversionsDb = true;
           convLeads.push(leadObj);
         }
@@ -3884,9 +3957,9 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
               snapshotLeads.length = 0;
               for (const fl of freshLeads) snapshotLeads.push(fl);
               bridgeState.syncedLeads = freshLeads;
-              saveLeadsSnapshotToSupabase(freshLeads).catch(() => { });
+              saveLeadsSnapshotToSupabase(freshLeads).catch(() => {});
             }
-          } catch (_fetchErr) { }
+          } catch (_fetchErr) {}
         }
       } else if (!loadedFromConversionsDb && effectiveKey) {
         try {
@@ -3903,7 +3976,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             bridgeState.syncedLeads = freshLeads;
             saveLeadsSnapshotToSupabase(freshLeads).catch(() => {});
           }
-        } catch (_ignoreFetchErr) { }
+        } catch (_ignoreFetchErr) {}
       }
     } catch (_convErr) {}
   }
@@ -3940,10 +4013,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   };
 
   for (const lead of sourceLeads) {
-    const subs = lead && lead.subs ? lead.subs : {};
-    const leadRefVal = lead._fromConversionsDb
-      ? String(lead.ctvRef || subs[ctvField] || subs.sub2 || subs.utm_campaign || "").trim().toLowerCase()
-      : String(subs[ctvField] || lead.ctvRef || subs.sub2 || subs.utm_campaign || "").trim().toLowerCase();
+    const leadRefVal = resolveLeadRefWithFallbackServer(lead, ctvField, ctvRefsSet, leadCtvMap);
     if (leadRefVal !== ctvRefLower) continue;
 
     const status = mapViewOrderStatus(lead.statusKey);
@@ -4007,1097 +4077,1102 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
     });
   }
 
-  const cfg = bridgeState.ctvLinkConfig || {};
-  const projectName =
-    (orders[0] && orders[0].campaign) ||
-    (typeof cfg.projectName === "string" && cfg.projectName.trim()) ||
-    "Sản phẩm tài chính AccessTrade";
+        const cfg = bridgeState.ctvLinkConfig || {};
+        const projectName =
+          (orders[0] && orders[0].campaign) ||
+          (typeof cfg.projectName === "string" && cfg.projectName.trim()) ||
+          "Sản phẩm tài chính AccessTrade";
 
-  const projectLinks = {};
-  const projectsMap = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
-  const allProjectKeys = new Set(["vietcredit", "tnex", ...Object.keys(projectsMap)]);
-  for (const pKey of allProjectKeys) {
-    const pLink = findSalesLinkForCtv(ctv, reqOrigin, pKey);
-    if (pLink) {
-      projectLinks[pKey] = pLink;
-    }
-  }
+        const projectLinks = {};
+        const projectsMap = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
+        const allProjectKeys = new Set(["vietcredit", "tnex", ...Object.keys(projectsMap)]);
+        for (const pKey of allProjectKeys) {
+          const pLink = findSalesLinkForCtv(ctv, reqOrigin, pKey);
+          if (pLink) {
+            projectLinks[pKey] = pLink;
+          }
+        }
 
-  return {
-    name: String(ctv.name || "bạn"),
-    ref: String(ctv.ref || ""),
-    updated_at: new Date().toISOString(),
-    last_click_at: clickInfo.lastClickAt,
-    totals,
-    orders,
-    short_link: findSalesLinkForCtv(ctv, reqOrigin) || (reqOrigin ? reqOrigin + "/l/" + encodeURIComponent(ctv.ref) : ""),
-    project_links: projectLinks,
-    project: {
-      name: projectName,
-      note: DEFAULT_PROJECT_NOTE
-    },
-    commission_policy: {
-      low: Number(ctvRates.low) > 0 ? Number(ctvRates.low) : DEFAULT_CTV_RATES.low,
-      medium: Number(ctvRates.medium) > 0 ? Number(ctvRates.medium) : DEFAULT_CTV_RATES.medium,
-      high: Number(ctvRates.high) > 0 ? Number(ctvRates.high) : DEFAULT_CTV_RATES.high
-    },
-    badges: (bridgeState.policy && bridgeState.policy.ctvBadges) || null,
-    extra_stats: (bridgeState.policy && bridgeState.policy.ctvExtraStats && bridgeState.policy.ctvExtraStats[ctv.ref]) || null
-  };
-}
-
-const server = http.createServer(async (req, res) => {
-  const reqMethod = (req.method || "GET").toUpperCase();
-  const parsedUrl = new URL(req.url || "/", "http://127.0.0.1");
-  const pathname = parsedUrl.pathname;
-
-  if (reqMethod === "OPTIONS") {
-    setCorsHeaders(res);
-    res.writeHead(204);
-    res.end();
-    return;
-  }
-
-  if (reqMethod === "GET" && (pathname === "/" || pathname === "/index.html")) {
-    serveHtmlFile(res, INDEX_HTML_PATH, "Không đọc được tệp index.html cùng thư mục.");
-    return;
-  }
-
-  if (
-    reqMethod === "GET" &&
-    (pathname === "/ctv-view.html" ||
-      pathname === "/xem" ||
-      pathname === "/x" ||
-      pathname.startsWith("/xem/") ||
-      pathname.startsWith("/x/") ||
-      /\/(?:xem|x)\/[a-z0-9]{1,64}\/?$/i.test(pathname))
-  ) {
-    serveHtmlFile(res, CTV_VIEW_HTML_PATH, "Không đọc được tệp ctv-view.html cùng thư mục.");
-    return;
-  }
-
-  if ((reqMethod === "GET" || reqMethod === "HEAD") && pathname.startsWith("/l/")) {
-    const rawPath = decodeURIComponent(pathname.slice(3)).replace(/\/+$/, "").trim();
-    if (!rawPath) {
-      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><title>Link không hợp lệ</title><body><h1>Link không hợp lệ</h1><p>Đường dẫn giới thiệu không đúng định dạng.</p></body></html>");
-      return;
-    }
-
-    const slashIdx = rawPath.indexOf("/");
-    const rawRef = (slashIdx > 0 ? rawPath.slice(0, slashIdx) : rawPath).trim();
-    const reqProjectKey = (slashIdx > 0 ? rawPath.slice(slashIdx + 1).trim() : (parsedUrl.searchParams.get("p") || parsedUrl.searchParams.get("project") || "")).trim().toLowerCase();
-
-    if (!/^[a-z0-9_]{3,40}$/i.test(rawRef)) {
-      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link không hợp lệ</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link không hợp lệ</h1><p>Đường dẫn giới thiệu này không đúng định dạng hoặc đã hết hạn.</p></body></html>");
-      return;
-    }
-
-    const rawRefLower = rawRef.toLowerCase();
-    const existingCtv = bridgeState.ctvList.find(
-      (c) => c && (
-        String(c.ref || "").toLowerCase() === rawRefLower ||
-        String(c.view || "").toLowerCase() === rawRefLower
-      )
-    );
-    if (existingCtv && existingCtv.active === false) {
-      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link tạm ngừng</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link bán hàng chưa sẵn sàng</h1><p>Mã cộng tác viên này đã ngừng hoạt động. Vui lòng liên hệ người quản lý.</p></body></html>");
-      return;
-    }
-
-    let matchedCtv = existingCtv && existingCtv.active !== false ? existingCtv : null;
-
-    if (!matchedCtv && bridgeState.mode !== "demo") {
-      const dbCtv = await getCtvByRefFromSupabase(rawRef);
-      if (dbCtv && dbCtv.active) {
-        matchedCtv = dbCtv;
-        bridgeState.ctvList.push(dbCtv);
+        return {
+          name: String(ctv.name || "bạn"),
+          ref: String(ctv.ref || ""),
+          updated_at: new Date().toISOString(),
+          last_click_at: clickInfo.lastClickAt,
+          totals,
+          orders,
+          short_link: findSalesLinkForCtv(ctv, reqOrigin) || (reqOrigin ? reqOrigin + "/l/" + encodeURIComponent(ctv.ref) : ""),
+          project_links: projectLinks,
+          project: {
+            name: projectName,
+            note: DEFAULT_PROJECT_NOTE
+          },
+          commission_policy: {
+            low: Number(ctvRates.low) > 0 ? Number(ctvRates.low) : DEFAULT_CTV_RATES.low,
+            medium: Number(ctvRates.medium) > 0 ? Number(ctvRates.medium) : DEFAULT_CTV_RATES.medium,
+            high: Number(ctvRates.high) > 0 ? Number(ctvRates.high) : DEFAULT_CTV_RATES.high
+          },
+          badges: (bridgeState.policy && bridgeState.policy.ctvBadges) || null,
+          extra_stats: (bridgeState.policy && bridgeState.policy.ctvExtraStats && bridgeState.policy.ctvExtraStats[ctv.ref]) || null
+        };
       }
-    }
-    if (!matchedCtv && bridgeState.mode !== "demo") {
-      const dbCtvByView = await getCtvByViewCodeFromSupabase(rawRef);
-      if (dbCtvByView && dbCtvByView.active) {
-        matchedCtv = dbCtvByView;
-        bridgeState.ctvList.push(dbCtvByView);
-      }
-    }
-    if (!matchedCtv && bridgeState.mode !== "demo") {
-      // Thử nạp danh sách CTV từ app_settings trên Supabase nếu Vercel vừa khởi động lại
-      const dbSettingsForCtv = await getSettingsFromSupabase();
-      if (dbSettingsForCtv && Array.isArray(dbSettingsForCtv.ctvList)) {
-        for (const sc of dbSettingsForCtv.ctvList) {
-          if (!sc) continue;
-          if (String(sc.ref || "").toLowerCase() === rawRefLower || String(sc.view || "").toLowerCase() === rawRefLower) {
-            if (sc.active !== false) {
-              matchedCtv = sc;
+
+      const server = http.createServer(async (req, res) => {
+        const reqMethod = (req.method || "GET").toUpperCase();
+        const parsedUrl = new URL(req.url || "/", "http://127.0.0.1");
+        const pathname = parsedUrl.pathname;
+
+        if (reqMethod === "OPTIONS") {
+          setCorsHeaders(res);
+          res.writeHead(204);
+          res.end();
+          return;
+        }
+
+        if (reqMethod === "GET" && (pathname === "/" || pathname === "/index.html")) {
+          serveHtmlFile(res, INDEX_HTML_PATH, "Không đọc được tệp index.html cùng thư mục.");
+          return;
+        }
+
+        if (
+          reqMethod === "GET" &&
+          (pathname === "/ctv-view.html" ||
+            pathname === "/xem" ||
+            pathname === "/x" ||
+            pathname.startsWith("/xem/") ||
+            pathname.startsWith("/x/") ||
+            /\/(?:xem|x)\/[a-z0-9]{1,64}\/?$/i.test(pathname))
+        ) {
+          serveHtmlFile(res, CTV_VIEW_HTML_PATH, "Không đọc được tệp ctv-view.html cùng thư mục.");
+          return;
+        }
+
+        if ((reqMethod === "GET" || reqMethod === "HEAD") && pathname.startsWith("/l/")) {
+          const rawPath = decodeURIComponent(pathname.slice(3)).replace(/\/+$/, "").trim();
+          if (!rawPath) {
+            res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+            res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><title>Link không hợp lệ</title><body><h1>Link không hợp lệ</h1><p>Đường dẫn giới thiệu không đúng định dạng.</p></body></html>");
+            return;
+          }
+
+          const slashIdx = rawPath.indexOf("/");
+          const rawRef = (slashIdx > 0 ? rawPath.slice(0, slashIdx) : rawPath).trim();
+          const reqProjectKey = (slashIdx > 0 ? rawPath.slice(slashIdx + 1).trim() : (parsedUrl.searchParams.get("p") || parsedUrl.searchParams.get("project") || "")).trim().toLowerCase();
+
+          if (!/^[a-z0-9_]{3,40}$/i.test(rawRef)) {
+            res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+            res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link không hợp lệ</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link không hợp lệ</h1><p>Đường dẫn giới thiệu này không đúng định dạng hoặc đã hết hạn.</p></body></html>");
+            return;
+          }
+
+          const rawRefLower = rawRef.toLowerCase();
+          const existingCtv = bridgeState.ctvList.find(
+            (c) => c && (
+              String(c.ref || "").toLowerCase() === rawRefLower ||
+              String(c.view || "").toLowerCase() === rawRefLower
+            )
+          );
+          if (existingCtv && existingCtv.active === false) {
+            res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+            res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link tạm ngừng</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link bán hàng chưa sẵn sàng</h1><p>Mã cộng tác viên này đã ngừng hoạt động. Vui lòng liên hệ người quản lý.</p></body></html>");
+            return;
+          }
+
+          let matchedCtv = existingCtv && existingCtv.active !== false ? existingCtv : null;
+
+          if (!matchedCtv && bridgeState.mode !== "demo") {
+            const dbCtv = await getCtvByRefFromSupabase(rawRef);
+            if (dbCtv && dbCtv.active) {
+              matchedCtv = dbCtv;
+              bridgeState.ctvList.push(dbCtv);
             }
           }
-          const exIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === sc.ref);
-          if (exIdx >= 0) {
-            bridgeState.ctvList[exIdx] = { ...bridgeState.ctvList[exIdx], ...sc };
-          } else {
-            bridgeState.ctvList.push(sc);
-          }
-        }
-      }
-    }
-    if (!matchedCtv) {
-      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link tạm ngừng</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link bán hàng chưa sẵn sàng</h1><p>Mã cộng tác viên này chưa được đồng bộ hoặc đã ngừng hoạt động. Vui lòng liên hệ người quản lý.</p></body></html>");
-      return;
-    }
-
-    const field = normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField);
-    let destUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig || {}, matchedCtv.ref, field, reqProjectKey);
-    let destObj = null;
-    try {
-      destObj = destUrl ? new URL(destUrl) : null;
-    } catch (_e) {
-      destObj = null;
-    }
-
-    // Nếu chưa cấu hình link AccessTrade hợp lệ → load lại settings từ Supabase rồi thử lại
-    if (!destObj || destObj.protocol !== "https:" || !isAllowedOutboundSalesHost(destObj.hostname)) {
-      const dbSettingsForLink = await getSettingsFromSupabase();
-      if (dbSettingsForLink && dbSettingsForLink.ctvLinkConfig) {
-        bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, dbSettingsForLink.ctvLinkConfig, false);
-        if (dbSettingsForLink.policy) bridgeState.policy = { ...bridgeState.policy, ...dbSettingsForLink.policy };
-        const retryUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig, matchedCtv.ref,
-          normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField), reqProjectKey);
-        try {
-          const retryObj = retryUrl ? new URL(retryUrl) : null;
-          if (retryObj && retryObj.protocol === "https:" && isAllowedOutboundSalesHost(retryObj.hostname)) {
-            destObj = retryObj;
-          }
-        } catch (_e2) { }
-      }
-    }
-
-    if (!destObj || destObj.protocol !== "https:" || !isAllowedOutboundSalesHost(destObj.hostname)) {
-      res.writeHead(503, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Chưa cấu hình link</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Liên kết chưa sẵn sàng</h1><p>Quản trị viên chưa cấu hình link chiến dịch AccessTrade. Vui lòng liên hệ người quản lý để được hỗ trợ.</p></body></html>");
-      return;
-    }
-
-    if (isRealHumanClickRequest(req)) {
-      recordRealClick(matchedCtv.ref);
-      await Promise.race([triggerClickPersistToSupabase(matchedCtv.ref), sleepMs(450)]);
-    }
-
-    res.writeHead(302, {
-      Location: destObj.toString(),
-      "Cache-Control": "no-store, no-cache, must-revalidate, private",
-      Pragma: "no-cache",
-      "Referrer-Policy": "no-referrer"
-    });
-    res.end();
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/admin/bootstrap") {
-    if (!requireAdminAuth(req, res)) return;
-
-    let ctvList = bridgeState.ctvList;
-    let dbSettings = null;
-    let hasAccessKeyOnServer = Boolean(ENV_ACCESSTRADE_KEY || bridgeRuntimeKey);
-    try {
-      const dbCtvs = await getCtvsFromSupabase();
-      if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
-        ctvList = dbCtvs;
-        bridgeState.ctvList = dbCtvs;
-      }
-      const fetchedSettings = await getSettingsFromSupabase();
-      if (fetchedSettings) {
-        dbSettings = fetchedSettings;
-        if (fetchedSettings.policy) bridgeState.policy = { ...bridgeState.policy, ...fetchedSettings.policy };
-        if (fetchedSettings.ctvLinkConfig) bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, fetchedSettings.ctvLinkConfig, false);
-        if (fetchedSettings.ctvShortLinks) bridgeState.ctvShortLinks = mergeShortLinksImmutable(fetchedSettings.ctvShortLinks, bridgeState.ctvShortLinks);
-        if (fetchedSettings.legacyViews) bridgeState.legacyViews = mergeLegacyViewsMaps(fetchedSettings.legacyViews, bridgeState.legacyViews);
-        if (fetchedSettings.accessKey) {
-          hasAccessKeyOnServer = true;
-          if (!bridgeRuntimeKey) {
-            bridgeRuntimeKey = fetchedSettings.accessKey;
-          }
-        }
-      }
-      const dbClicks = await getClicksFromSupabase();
-      if (dbClicks) {
-        for (const [k, v] of Object.entries(dbClicks)) {
-          if (!bridgeState.clickStats[k] || (v.total > (bridgeState.clickStats[k].total || 0))) {
-            bridgeState.clickStats[k] = v;
-          }
-        }
-      }
-    } catch (_e) { }
-
-    // Tuyệt đối không trả accessKey hay mã xem bí mật (view) qua /api/admin/bootstrap
-    const sanitizedCtvList = (Array.isArray(ctvList) ? ctvList : []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      ref: c.ref,
-      active: c.active !== false
-    }));
-
-    let sanitizedSettings = null;
-    if (dbSettings && typeof dbSettings === "object") {
-      const { accessKey: _droppedKey, ctvList: _droppedCtvList, ...safeRest } = dbSettings;
-      sanitizedSettings = {
-        ...safeRest,
-        ctvShortLinks: stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks),
-        legacyViews: sanitizeLegacyViewsMap(bridgeState.legacyViews),
-        hasAccessKey: Boolean(dbSettings.accessKey || ENV_ACCESSTRADE_KEY || bridgeRuntimeKey)
-      };
-    }
-
-    sendJson(res, 200, {
-      ok: true,
-      adminAuthEnabled: Boolean(ADMIN_SECRET),
-      hasAccessKey: hasAccessKeyOnServer,
-      ctvList: sanitizedCtvList,
-      settings: sanitizedSettings,
-      clicksByRef: buildClicksSummaryMap()
-    });
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/admin/ctv-views") {
-    if (!requireAdminAuth(req, res)) return;
-
-    let ctvList = Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : [];
-    try {
-      const dbCtvs = await getCtvsFromSupabase();
-      if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
-        ctvList = dbCtvs;
-        bridgeState.ctvList = dbCtvs;
-      }
-      await hydrateBridgeSettingsFromSupabase(false);
-      if (bridgeState.mode !== "demo") {
-        const healed = await healAndPreserveCtvViews(ctvList, { targetMode: bridgeState.mode });
-        ctvList = healed.list;
-        bridgeState.ctvList = healed.list;
-        if (healed.healedAny && SUPABASE_URL && SUPABASE_KEY) {
-          saveCtvsToSupabase(ctvList, false).catch(() => { });
-        }
-      }
-    } catch (_e) { }
-
-    const viewsByRef = {};
-    for (const c of ctvList) {
-      if (c && c.ref && c.view && c.active !== false) {
-        viewsByRef[String(c.ref).toLowerCase()] = String(c.view);
-      }
-    }
-    sendJson(res, 200, {
-      ok: true,
-      viewsByRef,
-      legacyViewsByRef: sanitizeLegacyViewsMap(bridgeState.legacyViews)
-    });
-    return;
-  }
-
-  if (reqMethod === "POST" && pathname === "/api/admin/restore-legacy-view") {
-    if (!requireAdminAuth(req, res)) return;
-    let body;
-    try {
-      body = await readJsonBody(req, 16384);
-    } catch (readErr) {
-      sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
-        error: readErr && readErr.message ? readErr.message : "Dữ liệu khôi phục link không hợp lệ."
-      });
-      return;
-    }
-
-    const refLower = String(body.ref || "").trim().toLowerCase();
-    const oldLink = typeof body.oldLink === "string" ? body.oldLink.trim() : "";
-    const promotePrimary = body.promotePrimary !== false;
-
-    if (!/^[a-z0-9]{4,20}$/.test(refLower)) {
-      sendJson(res, 400, { error: "Mã CTV (ref) không hợp lệ." });
-      return;
-    }
-
-    if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
-      try {
-        const dbCtvs = await getCtvsFromSupabase();
-        if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
-          bridgeState.ctvList = dbCtvs;
-        }
-        await hydrateBridgeSettingsFromSupabase(false);
-      } catch (_e) { }
-    }
-
-    const ctvIdx = (Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : []).findIndex(
-      (c) => c && String(c.ref || "").toLowerCase() === refLower
-    );
-    if (ctvIdx < 0) {
-      sendJson(res, 404, { error: "Không tìm thấy CTV với mã " + refLower + "." });
-      return;
-    }
-    const targetCtv = bridgeState.ctvList[ctvIdx];
-    if (targetCtv.active === false) {
-      sendJson(res, 400, { error: "CTV này đang nghỉ. Hãy bấm 'Cho làm lại' trước khi khôi phục link." });
-      return;
-    }
-
-    let resolved;
-    try {
-      resolved = await resolveLegacyViewInput(oldLink, resolveRequestOrigin(req));
-    } catch (resolveErr) {
-      const status = resolveErr && resolveErr.statusCode ? resolveErr.statusCode : 400;
-      sendJson(res, status, { error: resolveErr && resolveErr.message ? resolveErr.message : "Không thể giải mã link cũ." });
-      return;
-    }
-
-    const restoredCode = resolved.viewCode;
-    // Kiểm tra trùng với CTV khác
-    for (const c of bridgeState.ctvList) {
-      if (!c) continue;
-      const otherRef = String(c.ref || "").toLowerCase();
-      if (otherRef === refLower) continue;
-      if (otherRef === restoredCode || (c.view && c.view.toLowerCase() === restoredCode)) {
-        sendJson(res, 409, { error: "Mã xem này đang thuộc về CTV khác (" + (c.name || otherRef) + ")." });
-        return;
-      }
-      if (isCodeInLegacyViews(otherRef, restoredCode, bridgeState.legacyViews)) {
-        sendJson(res, 409, { error: "Mã xem này đã gắn cho CTV khác (" + (c.name || otherRef) + ")." });
-        return;
-      }
-    }
-
-    const previousPrimaryView = String(targetCtv.view || "").trim().toLowerCase();
-    let updatedLegacy = addLegacyViewCode(bridgeState.legacyViews, refLower, restoredCode);
-    if (previousPrimaryView && previousPrimaryView !== restoredCode) {
-      updatedLegacy = addLegacyViewCode(updatedLegacy, refLower, previousPrimaryView);
-    }
-    bridgeState.legacyViews = updatedLegacy;
-
-    if (promotePrimary) {
-      bridgeState.ctvList[ctvIdx] = {
-        ...targetCtv,
-        view: restoredCode
-      };
-    }
-
-    let storedShortEntry = null;
-    const reqOrigin = resolveRequestOrigin(req);
-    const fallbackOrigin =
-      (bridgeState.ctvLinkConfig && bridgeState.ctvLinkConfig.viewBase) ||
-      reqOrigin ||
-      "https://fintrack-dashboard-wine.vercel.app";
-    let targetOrigin = fallbackOrigin;
-    if (resolved.resolvedUrl) {
-      try {
-        targetOrigin = new URL(resolved.resolvedUrl).origin;
-      } catch (_ignoreOrigin) { }
-    }
-    const canonicalFullViewUrl = targetOrigin.replace(/\/+$/, "") + "/xem/" + restoredCode;
-    const deleteShortKeys = [];
-    if (resolved.shortUrl) {
-      const shortStoreKey = "short_auto|" + canonicalFullViewUrl;
-      const targetNorm = normalizeComparableShortTargetUrl(canonicalFullViewUrl);
-      for (const existingKey of Object.keys(bridgeState.ctvShortLinks || {})) {
-        const ent = bridgeState.ctvShortLinks[existingKey];
-        const entUrl = resolveKeyTargetUrlFromEntry(existingKey, ent);
-        if (normalizeComparableShortTargetUrl(entUrl) === targetNorm && existingKey !== shortStoreKey) {
-          deleteShortKeys.push(existingKey);
-          delete bridgeState.ctvShortLinks[existingKey];
-        }
-      }
-      storedShortEntry = {
-        shortUrl: resolved.shortUrl,
-        fullUrl: canonicalFullViewUrl,
-        provider: resolved.provider || "isgd",
-        providerLabel: resolved.providerLabel || "is.gd (Dashboard)",
-        createdAt: new Date().toISOString(),
-        forceUpdated: true
-      };
-      bridgeState.ctvShortLinks[shortStoreKey] = storedShortEntry;
-    }
-
-    saveBridgeStateToDisk();
-    if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
-      await Promise.all([
-        promotePrimary ? saveCtvsToSupabase([bridgeState.ctvList[ctvIdx]], false) : Promise.resolve(true),
-        persistBridgeSettingsSafe({ deleteShortKeys })
-      ]).catch(() => { });
-    }
-    bridgeState.ctvShortLinks = stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks);
-
-    sendJson(res, 200, {
-      ok: true,
-      ref: refLower,
-      restoredCode,
-      view: bridgeState.ctvList[ctvIdx].view,
-      shortUrl: resolved.shortUrl || "",
-      shortCacheKey: resolved.shortUrl ? ("short_auto|" + canonicalFullViewUrl) : "",
-      shortEntry: storedShortEntry
-        ? {
-          shortUrl: storedShortEntry.shortUrl,
-          fullUrl: storedShortEntry.fullUrl,
-          provider: storedShortEntry.provider,
-          providerLabel: storedShortEntry.providerLabel,
-          createdAt: storedShortEntry.createdAt
-        }
-        : null,
-      legacyViews: bridgeState.legacyViews[refLower] || []
-    });
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/ctv-clicks") {
-    if (!requireAdminAuth(req, res)) return;
-    if (bridgeState.mode !== "demo") {
-      try {
-        const dbClicks = await getClicksFromSupabase();
-        if (dbClicks) {
-          for (const [k, v] of Object.entries(dbClicks)) {
-            if (!bridgeState.clickStats[k] || (v.total > (bridgeState.clickStats[k].total || 0))) {
-              bridgeState.clickStats[k] = v;
+          if (!matchedCtv && bridgeState.mode !== "demo") {
+            const dbCtvByView = await getCtvByViewCodeFromSupabase(rawRef);
+            if (dbCtvByView && dbCtvByView.active) {
+              matchedCtv = dbCtvByView;
+              bridgeState.ctvList.push(dbCtvByView);
             }
           }
+          if (!matchedCtv && bridgeState.mode !== "demo") {
+            // Thử nạp danh sách CTV từ app_settings trên Supabase nếu Vercel vừa khởi động lại
+            const dbSettingsForCtv = await getSettingsFromSupabase();
+            if (dbSettingsForCtv && Array.isArray(dbSettingsForCtv.ctvList)) {
+              for (const sc of dbSettingsForCtv.ctvList) {
+                if (!sc) continue;
+                if (String(sc.ref || "").toLowerCase() === rawRefLower || String(sc.view || "").toLowerCase() === rawRefLower) {
+                  if (sc.active !== false) {
+                    matchedCtv = sc;
+                  }
+                }
+                const exIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === sc.ref);
+                if (exIdx >= 0) {
+                  bridgeState.ctvList[exIdx] = { ...bridgeState.ctvList[exIdx], ...sc };
+                } else {
+                  bridgeState.ctvList.push(sc);
+                }
+              }
+            }
+          }
+          if (!matchedCtv) {
+            res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+            res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link tạm ngừng</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link bán hàng chưa sẵn sàng</h1><p>Mã cộng tác viên này chưa được đồng bộ hoặc đã ngừng hoạt động. Vui lòng liên hệ người quản lý.</p></body></html>");
+            return;
+          }
+
+          const field = normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField);
+          let destUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig || {}, matchedCtv.ref, field, reqProjectKey);
+          let destObj = null;
+          try {
+            destObj = destUrl ? new URL(destUrl) : null;
+          } catch (_e) {
+            destObj = null;
+          }
+
+          // Nếu chưa cấu hình link AccessTrade hợp lệ → load lại settings từ Supabase rồi thử lại
+          if (!destObj || destObj.protocol !== "https:" || !isAllowedOutboundSalesHost(destObj.hostname)) {
+            const dbSettingsForLink = await getSettingsFromSupabase();
+            if (dbSettingsForLink && dbSettingsForLink.ctvLinkConfig) {
+              bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, dbSettingsForLink.ctvLinkConfig, false);
+              if (dbSettingsForLink.policy) bridgeState.policy = { ...bridgeState.policy, ...dbSettingsForLink.policy };
+              const retryUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig, matchedCtv.ref,
+                normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField), reqProjectKey);
+              try {
+                const retryObj = retryUrl ? new URL(retryUrl) : null;
+                if (retryObj && retryObj.protocol === "https:" && isAllowedOutboundSalesHost(retryObj.hostname)) {
+                  destObj = retryObj;
+                }
+              } catch (_e2) { }
+            }
+          }
+
+          if (!destObj || destObj.protocol !== "https:" || !isAllowedOutboundSalesHost(destObj.hostname)) {
+            res.writeHead(503, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+            res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Chưa cấu hình link</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Liên kết chưa sẵn sàng</h1><p>Quản trị viên chưa cấu hình link chiến dịch AccessTrade. Vui lòng liên hệ người quản lý để được hỗ trợ.</p></body></html>");
+            return;
+          }
+
+          if (isRealHumanClickRequest(req)) {
+            recordRealClick(matchedCtv.ref);
+            await Promise.race([triggerClickPersistToSupabase(matchedCtv.ref), sleepMs(450)]);
+          }
+
+          res.writeHead(302, {
+            Location: destObj.toString(),
+            "Cache-Control": "no-store, no-cache, must-revalidate, private",
+            Pragma: "no-cache",
+            "Referrer-Policy": "no-referrer"
+          });
+          res.end();
+          return;
         }
-      } catch (_e) { }
-    }
-    sendJson(res, 200, {
-      ok: true,
-      serverTime: new Date().toISOString(),
-      clicksByRef: buildClicksSummaryMap()
-    });
-    return;
-  }
 
-  if (reqMethod === "POST" && pathname === "/api/ctv-bridge/sync") {
-    if (!requireAdminAuth(req, res)) return;
-    let body;
-    try {
-      body = await readJsonBody(req, 524288);
-    } catch (readErr) {
-      sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
-        error: readErr && readErr.message ? readErr.message : "Dữ liệu đồng bộ không hợp lệ."
+        if (reqMethod === "GET" && pathname === "/api/admin/bootstrap") {
+          if (!requireAdminAuth(req, res)) return;
+
+          let ctvList = bridgeState.ctvList;
+          let dbSettings = null;
+          let hasAccessKeyOnServer = Boolean(ENV_ACCESSTRADE_KEY || bridgeRuntimeKey);
+          try {
+            const dbCtvs = await getCtvsFromSupabase();
+            if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
+              ctvList = dbCtvs;
+              bridgeState.ctvList = dbCtvs;
+            }
+            const fetchedSettings = await getSettingsFromSupabase();
+            if (fetchedSettings) {
+              dbSettings = fetchedSettings;
+              if (fetchedSettings.policy) bridgeState.policy = { ...bridgeState.policy, ...fetchedSettings.policy };
+              if (fetchedSettings.ctvLinkConfig) bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, fetchedSettings.ctvLinkConfig, false);
+              if (fetchedSettings.ctvShortLinks) bridgeState.ctvShortLinks = mergeShortLinksImmutable(fetchedSettings.ctvShortLinks, bridgeState.ctvShortLinks);
+              if (fetchedSettings.legacyViews) bridgeState.legacyViews = mergeLegacyViewsMaps(fetchedSettings.legacyViews, bridgeState.legacyViews);
+              if (fetchedSettings.accessKey) {
+                hasAccessKeyOnServer = true;
+                if (!bridgeRuntimeKey) {
+                  bridgeRuntimeKey = fetchedSettings.accessKey;
+                }
+              }
+            }
+            const dbClicks = await getClicksFromSupabase();
+            if (dbClicks) {
+              for (const [k, v] of Object.entries(dbClicks)) {
+                if (!bridgeState.clickStats[k] || (v.total > (bridgeState.clickStats[k].total || 0))) {
+                  bridgeState.clickStats[k] = v;
+                }
+              }
+            }
+          } catch (_e) { }
+
+          // Tuyệt đối không trả accessKey hay mã xem bí mật (view) qua /api/admin/bootstrap
+          const sanitizedCtvList = (Array.isArray(ctvList) ? ctvList : []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            ref: c.ref,
+            active: c.active !== false
+          }));
+
+          let sanitizedSettings = null;
+          if (dbSettings && typeof dbSettings === "object") {
+            const { accessKey: _droppedKey, ctvList: _droppedCtvList, ...safeRest } = dbSettings;
+            sanitizedSettings = {
+              ...safeRest,
+              ctvShortLinks: stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks),
+              legacyViews: sanitizeLegacyViewsMap(bridgeState.legacyViews),
+              hasAccessKey: Boolean(dbSettings.accessKey || ENV_ACCESSTRADE_KEY || bridgeRuntimeKey)
+            };
+          }
+
+          sendJson(res, 200, {
+            ok: true,
+            adminAuthEnabled: Boolean(ADMIN_SECRET),
+            hasAccessKey: hasAccessKeyOnServer,
+            ctvList: sanitizedCtvList,
+            settings: sanitizedSettings,
+            clicksByRef: buildClicksSummaryMap()
+          });
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname === "/api/admin/ctv-views") {
+          if (!requireAdminAuth(req, res)) return;
+
+          let ctvList = Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : [];
+          try {
+            const dbCtvs = await getCtvsFromSupabase();
+            if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
+              ctvList = dbCtvs;
+              bridgeState.ctvList = dbCtvs;
+            }
+            await hydrateBridgeSettingsFromSupabase(false);
+            if (bridgeState.mode !== "demo") {
+              const healed = await healAndPreserveCtvViews(ctvList, { targetMode: bridgeState.mode });
+              ctvList = healed.list;
+              bridgeState.ctvList = healed.list;
+              if (healed.healedAny && SUPABASE_URL && SUPABASE_KEY) {
+                saveCtvsToSupabase(ctvList, false).catch(() => { });
+              }
+            }
+          } catch (_e) { }
+
+          const viewsByRef = {};
+          for (const c of ctvList) {
+            if (c && c.ref && c.view && c.active !== false) {
+              viewsByRef[String(c.ref).toLowerCase()] = String(c.view);
+            }
+          }
+          sendJson(res, 200, {
+            ok: true,
+            viewsByRef,
+            legacyViewsByRef: sanitizeLegacyViewsMap(bridgeState.legacyViews)
+          });
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/admin/restore-legacy-view") {
+          if (!requireAdminAuth(req, res)) return;
+          let body;
+          try {
+            body = await readJsonBody(req, 16384);
+          } catch (readErr) {
+            sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
+              error: readErr && readErr.message ? readErr.message : "Dữ liệu khôi phục link không hợp lệ."
+            });
+            return;
+          }
+
+          const refLower = String(body.ref || "").trim().toLowerCase();
+          const oldLink = typeof body.oldLink === "string" ? body.oldLink.trim() : "";
+          const promotePrimary = body.promotePrimary !== false;
+
+          if (!/^[a-z0-9]{4,20}$/.test(refLower)) {
+            sendJson(res, 400, { error: "Mã CTV (ref) không hợp lệ." });
+            return;
+          }
+
+          if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
+            try {
+              const dbCtvs = await getCtvsFromSupabase();
+              if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
+                bridgeState.ctvList = dbCtvs;
+              }
+              await hydrateBridgeSettingsFromSupabase(false);
+            } catch (_e) { }
+          }
+
+          const ctvIdx = (Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : []).findIndex(
+            (c) => c && String(c.ref || "").toLowerCase() === refLower
+          );
+          if (ctvIdx < 0) {
+            sendJson(res, 404, { error: "Không tìm thấy CTV với mã " + refLower + "." });
+            return;
+          }
+          const targetCtv = bridgeState.ctvList[ctvIdx];
+          if (targetCtv.active === false) {
+            sendJson(res, 400, { error: "CTV này đang nghỉ. Hãy bấm 'Cho làm lại' trước khi khôi phục link." });
+            return;
+          }
+
+          let resolved;
+          try {
+            resolved = await resolveLegacyViewInput(oldLink, resolveRequestOrigin(req));
+          } catch (resolveErr) {
+            const status = resolveErr && resolveErr.statusCode ? resolveErr.statusCode : 400;
+            sendJson(res, status, { error: resolveErr && resolveErr.message ? resolveErr.message : "Không thể giải mã link cũ." });
+            return;
+          }
+
+          const restoredCode = resolved.viewCode;
+          // Kiểm tra trùng với CTV khác
+          for (const c of bridgeState.ctvList) {
+            if (!c) continue;
+            const otherRef = String(c.ref || "").toLowerCase();
+            if (otherRef === refLower) continue;
+            if (otherRef === restoredCode || (c.view && c.view.toLowerCase() === restoredCode)) {
+              sendJson(res, 409, { error: "Mã xem này đang thuộc về CTV khác (" + (c.name || otherRef) + ")." });
+              return;
+            }
+            if (isCodeInLegacyViews(otherRef, restoredCode, bridgeState.legacyViews)) {
+              sendJson(res, 409, { error: "Mã xem này đã gắn cho CTV khác (" + (c.name || otherRef) + ")." });
+              return;
+            }
+          }
+
+          const previousPrimaryView = String(targetCtv.view || "").trim().toLowerCase();
+          let updatedLegacy = addLegacyViewCode(bridgeState.legacyViews, refLower, restoredCode);
+          if (previousPrimaryView && previousPrimaryView !== restoredCode) {
+            updatedLegacy = addLegacyViewCode(updatedLegacy, refLower, previousPrimaryView);
+          }
+          bridgeState.legacyViews = updatedLegacy;
+
+          if (promotePrimary) {
+            bridgeState.ctvList[ctvIdx] = {
+              ...targetCtv,
+              view: restoredCode
+            };
+          }
+
+          let storedShortEntry = null;
+          const reqOrigin = resolveRequestOrigin(req);
+          const fallbackOrigin =
+            (bridgeState.ctvLinkConfig && bridgeState.ctvLinkConfig.viewBase) ||
+            reqOrigin ||
+            "https://fintrack-dashboard-wine.vercel.app";
+          let targetOrigin = fallbackOrigin;
+          if (resolved.resolvedUrl) {
+            try {
+              targetOrigin = new URL(resolved.resolvedUrl).origin;
+            } catch (_ignoreOrigin) { }
+          }
+          const canonicalFullViewUrl = targetOrigin.replace(/\/+$/, "") + "/xem/" + restoredCode;
+          const deleteShortKeys = [];
+          if (resolved.shortUrl) {
+            const shortStoreKey = "short_auto|" + canonicalFullViewUrl;
+            const targetNorm = normalizeComparableShortTargetUrl(canonicalFullViewUrl);
+            for (const existingKey of Object.keys(bridgeState.ctvShortLinks || {})) {
+              const ent = bridgeState.ctvShortLinks[existingKey];
+              const entUrl = resolveKeyTargetUrlFromEntry(existingKey, ent);
+              if (normalizeComparableShortTargetUrl(entUrl) === targetNorm && existingKey !== shortStoreKey) {
+                deleteShortKeys.push(existingKey);
+                delete bridgeState.ctvShortLinks[existingKey];
+              }
+            }
+            storedShortEntry = {
+              shortUrl: resolved.shortUrl,
+              fullUrl: canonicalFullViewUrl,
+              provider: resolved.provider || "isgd",
+              providerLabel: resolved.providerLabel || "is.gd (Dashboard)",
+              createdAt: new Date().toISOString(),
+              forceUpdated: true
+            };
+            bridgeState.ctvShortLinks[shortStoreKey] = storedShortEntry;
+          }
+
+          saveBridgeStateToDisk();
+          if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
+            await Promise.all([
+              promotePrimary ? saveCtvsToSupabase([bridgeState.ctvList[ctvIdx]], false) : Promise.resolve(true),
+              persistBridgeSettingsSafe({ deleteShortKeys })
+            ]).catch(() => { });
+          }
+          bridgeState.ctvShortLinks = stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks);
+
+          sendJson(res, 200, {
+            ok: true,
+            ref: refLower,
+            restoredCode,
+            view: bridgeState.ctvList[ctvIdx].view,
+            shortUrl: resolved.shortUrl || "",
+            shortCacheKey: resolved.shortUrl ? ("short_auto|" + canonicalFullViewUrl) : "",
+            shortEntry: storedShortEntry
+              ? {
+                shortUrl: storedShortEntry.shortUrl,
+                fullUrl: storedShortEntry.fullUrl,
+                provider: storedShortEntry.provider,
+                providerLabel: storedShortEntry.providerLabel,
+                createdAt: storedShortEntry.createdAt
+              }
+              : null,
+            legacyViews: bridgeState.legacyViews[refLower] || []
+          });
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname === "/api/ctv-clicks") {
+          if (!requireAdminAuth(req, res)) return;
+          if (bridgeState.mode !== "demo") {
+            try {
+              const dbClicks = await getClicksFromSupabase();
+              if (dbClicks) {
+                for (const [k, v] of Object.entries(dbClicks)) {
+                  if (!bridgeState.clickStats[k] || (v.total > (bridgeState.clickStats[k].total || 0))) {
+                    bridgeState.clickStats[k] = v;
+                  }
+                }
+              }
+            } catch (_e) { }
+          }
+          sendJson(res, 200, {
+            ok: true,
+            serverTime: new Date().toISOString(),
+            clicksByRef: buildClicksSummaryMap()
+          });
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/ctv-bridge/sync") {
+          if (!requireAdminAuth(req, res)) return;
+          let body;
+          try {
+            body = await readJsonBody(req, 524288);
+          } catch (readErr) {
+            sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
+              error: readErr && readErr.message ? readErr.message : "Dữ liệu đồng bộ không hợp lệ."
+            });
+            return;
+          }
+
+          const headerKeyRaw = req.headers["x-accesstrade-key"];
+          if (typeof headerKeyRaw === "string" && headerKeyRaw.trim()) {
+            bridgeRuntimeKey = headerKeyRaw.trim();
+          } else if (body.mode === "demo") {
+            bridgeRuntimeKey = "";
+          }
+
+          const cleanCtvListRaw = [];
+          if (Array.isArray(body.ctvList)) {
+            for (const c of body.ctvList) {
+              if (!c || typeof c !== "object") continue;
+              const ref = typeof c.ref === "string" ? c.ref.trim() : "";
+              const view = typeof c.view === "string" ? c.view.trim() : "";
+              const name = typeof c.name === "string" ? c.name.trim().slice(0, 40) : "";
+              if (!name || !/^[a-z0-9]{4,20}$/.test(ref)) continue;
+              cleanCtvListRaw.push({
+                id: String(c.id || ref),
+                name,
+                ref,
+                view: c.active !== false && /^[a-z0-9]{10,40}$/.test(view) ? view : "",
+                active: c.active !== false
+              });
+            }
+          }
+
+          const targetModePre = body.mode === "demo" ? "demo" : "real";
+          const healedCtvResult = await healAndPreserveCtvViews(cleanCtvListRaw, { targetMode: targetModePre });
+          const cleanCtvList = healedCtvResult.list;
+
+          const rawCfg = body.ctvLinkConfig && typeof body.ctvLinkConfig === "object" ? body.ctvLinkConfig : {};
+          const rawPolicy = body.policy && typeof body.policy === "object" ? body.policy : {};
+          const rawAtRates = rawPolicy.atRates && typeof rawPolicy.atRates === "object" ? rawPolicy.atRates : {};
+          const rawCtvRates = rawPolicy.ctvRates && typeof rawPolicy.ctvRates === "object" ? rawPolicy.ctvRates : {};
+
+          const cleanLeads = [];
+          if (Array.isArray(body.leads)) {
+            for (const l of body.leads.slice(0, 2000)) {
+              if (!l || typeof l !== "object") continue;
+              cleanLeads.push(sanitizeSnapshotLead(l));
+            }
+          }
+
+          const targetMode = body.mode === "demo" ? "demo" : "real";
+          const incomingProjects = sanitizeProjectsMap(rawCfg.projects);
+          const hasIncomingProjects = Object.keys(incomingProjects).some((k) => hasProjectConfigData(incomingProjects[k]));
+          let baseLinkCfg = bridgeState.ctvLinkConfig || {};
+          const hasMemoryProjects = baseLinkCfg.projects && Object.keys(baseLinkCfg.projects).some((k) => hasProjectConfigData(baseLinkCfg.projects[k]));
+
+          let baseShortLinks = bridgeState.ctvShortLinks || {};
+          let baseLegacyViews = bridgeState.legacyViews || {};
+
+          // Khi đồng bộ chế độ thật, nạp settings từ Supabase để merge bất biến ctvShortLinks & legacyViews (tránh trình duyệt mất cache làm ghi đè rỗng)
+          if (targetMode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
+            const existingDbSettings = await getSettingsFromSupabase().catch(() => null);
+            if (existingDbSettings && typeof existingDbSettings === "object") {
+              if (!hasIncomingProjects && !hasMemoryProjects && existingDbSettings.ctvLinkConfig) {
+                baseLinkCfg = mergeCtvLinkConfigs(baseLinkCfg, existingDbSettings.ctvLinkConfig, false);
+              }
+              if (existingDbSettings.ctvShortLinks) {
+                baseShortLinks = mergeShortLinksImmutable(existingDbSettings.ctvShortLinks, baseShortLinks);
+              }
+              if (existingDbSettings.legacyViews) {
+                baseLegacyViews = mergeLegacyViewsMaps(existingDbSettings.legacyViews, baseLegacyViews);
+              }
+            }
+          }
+
+          const mergedShortLinks = mergeShortLinksImmutable(baseShortLinks, body.ctvShortLinks);
+          let nextLegacyViews = mergeLegacyViewsMaps(baseLegacyViews, body.legacyViews);
+          const revokeLegacyRefLower = typeof body.revokeLegacyRef === "string" ? body.revokeLegacyRef.trim().toLowerCase() : "";
+          if (revokeLegacyRefLower) {
+            delete nextLegacyViews[revokeLegacyRefLower];
+          }
+
+          const syncCfgPayload = body.ctvLinkConfig && typeof body.ctvLinkConfig === "object"
+            ? { ...rawCfg, trackClicks: rawCfg.trackClicks === true }
+            : rawCfg;
+
+          bridgeState = {
+            mode: targetMode,
+            ctvList: cleanCtvList,
+            ctvLinkConfig: mergeCtvLinkConfigs(baseLinkCfg, syncCfgPayload, true),
+            ctvShortLinks: mergedShortLinks,
+            legacyViews: nextLegacyViews,
+            clickStats: sanitizeClickStatsMap(bridgeState.clickStats),
+            policy: {
+              ownerName: typeof rawPolicy.ownerName === "string" && rawPolicy.ownerName.trim() ? rawPolicy.ownerName.trim() : "Dasboard Fin",
+              ctvField: normalizeCtvFieldServer(rawPolicy.ctvField),
+              defaultRisk: normalizeRiskTier(rawPolicy.defaultRisk) || "high",
+              atRates: {
+                low: Number(rawAtRates.low) > 0 ? Number(rawAtRates.low) : DEFAULT_AT_RATES.low,
+                medium: Number(rawAtRates.medium) > 0 ? Number(rawAtRates.medium) : DEFAULT_AT_RATES.medium,
+                high: Number(rawAtRates.high) > 0 ? Number(rawAtRates.high) : DEFAULT_AT_RATES.high
+              },
+              ctvRates: {
+                low: Number(rawCtvRates.low) >= 0 ? Number(rawCtvRates.low) : DEFAULT_CTV_RATES.low,
+                medium: Number(rawCtvRates.medium) >= 0 ? Number(rawCtvRates.medium) : DEFAULT_CTV_RATES.medium,
+                high: Number(rawCtvRates.high) >= 0 ? Number(rawCtvRates.high) : DEFAULT_CTV_RATES.high
+              },
+              leadRisks:
+                rawPolicy.leadRisks && typeof rawPolicy.leadRisks === "object" && !Array.isArray(rawPolicy.leadRisks)
+                  ? rawPolicy.leadRisks
+                  : {},
+              leadCtvMap: sanitizeLeadCtvMapServer(
+                rawPolicy.leadCtvMap && typeof rawPolicy.leadCtvMap === "object"
+                  ? rawPolicy.leadCtvMap
+                  : (bridgeState.policy && bridgeState.policy.leadCtvMap)
+              ),
+              ctvBadges:
+                rawPolicy.ctvBadges && typeof rawPolicy.ctvBadges === "object" && !Array.isArray(rawPolicy.ctvBadges)
+                  ? rawPolicy.ctvBadges
+                  : (bridgeState.policy && bridgeState.policy.ctvBadges) || null,
+              ctvExtraStats:
+                rawPolicy.ctvExtraStats && typeof rawPolicy.ctvExtraStats === "object" && !Array.isArray(rawPolicy.ctvExtraStats)
+                  ? rawPolicy.ctvExtraStats
+                  : (bridgeState.policy && bridgeState.policy.ctvExtraStats) || {}
+            },
+            syncedLeads: cleanLeads,
+            accessKey: bridgeRuntimeKey || (bridgeState && bridgeState.accessKey) || ""
+          };
+          saveBridgeStateToDisk();
+
+          // Chỉ đồng bộ lên Supabase ở chế độ thật và chờ hoàn tất trước khi phản hồi để Vercel serverless không đóng tiến trình sớm
+          if (bridgeState.mode !== "demo") {
+            const supaPromises = [
+              saveCtvsToSupabase(cleanCtvList, Boolean(body.replaceCtvList)),
+              saveSettingsToSupabase({
+                mode: bridgeState.mode,
+                policy: bridgeState.policy,
+                ctvLinkConfig: bridgeState.ctvLinkConfig,
+                ctvShortLinks: bridgeState.ctvShortLinks,
+                legacyViews: bridgeState.legacyViews,
+                accessKey: bridgeState.accessKey,
+                ctvList: cleanCtvList
+              })
+            ];
+            if (cleanLeads.length > 0) {
+              supaPromises.push(saveLeadsSnapshotToSupabase(cleanLeads));
+            }
+            await Promise.all(supaPromises).catch(() => { });
+          }
+
+          sendJson(res, 200, {
+            ok: true,
+            count: cleanCtvList.length,
+            clicksByRef: buildClicksSummaryMap()
+          });
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/ctv-bridge/delete") {
+          if (!requireAdminAuth(req, res)) return;
+          let body = {};
+          try {
+            body = await readJsonBody(req, 16384);
+          } catch (_e) { }
+          const ctvId = String(body.ctvId || body.id || "").trim();
+          const ref = String(body.ref || "").trim();
+          if (ctvId || ref) {
+            bridgeState.ctvList = bridgeState.ctvList.filter((c) => c && c.id !== ctvId && c.ref !== ref);
+            if (ref && bridgeState.clickStats) {
+              delete bridgeState.clickStats[ref];
+            }
+            if (ref && bridgeState.legacyViews) {
+              delete bridgeState.legacyViews[String(ref).toLowerCase()];
+            }
+            saveBridgeStateToDisk();
+            if (SUPABASE_URL && SUPABASE_KEY) {
+              const delTasks = [];
+              if (ctvId) delTasks.push(supabaseFetch(`ctvs?id=eq.${encodeURIComponent(ctvId)}`, { method: "DELETE" }));
+              if (ref) {
+                delTasks.push(supabaseFetch(`ctvs?ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE" }));
+                delTasks.push(supabaseFetch(`ctv_clicks?ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE" }));
+              }
+              delTasks.push(saveSettingsToSupabase({
+                mode: bridgeState.mode,
+                policy: bridgeState.policy,
+                ctvLinkConfig: bridgeState.ctvLinkConfig,
+                ctvShortLinks: bridgeState.ctvShortLinks,
+                legacyViews: bridgeState.legacyViews,
+                accessKey: bridgeState.accessKey,
+                ctvList: bridgeState.ctvList
+              }));
+              await Promise.all(delTasks).catch(() => { });
+            }
+          }
+          sendJson(res, 200, { ok: true, count: bridgeState.ctvList.length });
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname.startsWith("/api/view/")) {
+          res.setHeader("X-CTV-Bridge", "1");
+          if (!checkViewRateLimit(req)) {
+            sendJson(res, 429, { error: "Bạn thao tác hơi nhanh, thử lại sau ít phút." });
+            return;
+          }
+
+          const viewCode = decodeURIComponent(pathname.slice("/api/view/".length)).trim().toLowerCase();
+          if (!/^[a-z0-9_]{3,64}$/i.test(viewCode)) {
+            sendJson(res, 404, { error: "Link không hợp lệ." });
+            return;
+          }
+
+          const matchCtvByViewOrLegacy = (c) =>
+            c &&
+            c.active !== false &&
+            ((c.view && c.view.toLowerCase() === viewCode) ||
+              (c.ref && c.ref.toLowerCase() === viewCode) ||
+              isCodeInLegacyViews(c.ref, viewCode, bridgeState.legacyViews));
+
+          let matchedCtv = bridgeState.ctvList.find(matchCtvByViewOrLegacy);
+
+          // Đồng bộ policy, legacyViews, cấu hình badge toggle và danh sách CTV từ Supabase (nếu có và không ở mode demo)
+          if (bridgeState.mode !== "demo") {
+            const dbSettings = await getSettingsFromSupabase();
+            if (dbSettings) {
+              if (dbSettings.policy) bridgeState.policy = { ...bridgeState.policy, ...dbSettings.policy };
+              if (dbSettings.ctvLinkConfig) bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, dbSettings.ctvLinkConfig, false);
+              if (dbSettings.legacyViews) bridgeState.legacyViews = mergeLegacyViewsMaps(dbSettings.legacyViews, bridgeState.legacyViews);
+              if (dbSettings.ctvShortLinks) bridgeState.ctvShortLinks = mergeShortLinksImmutable(dbSettings.ctvShortLinks, bridgeState.ctvShortLinks);
+              if (dbSettings.accessKey && !bridgeRuntimeKey) {
+                bridgeRuntimeKey = dbSettings.accessKey;
+              }
+              if (Array.isArray(dbSettings.ctvList)) {
+                for (const sc of dbSettings.ctvList) {
+                  if (!sc) continue;
+                  const exIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === sc.ref);
+                  if (exIdx >= 0) {
+                    bridgeState.ctvList[exIdx] = { ...bridgeState.ctvList[exIdx], ...sc };
+                  } else {
+                    bridgeState.ctvList.push(sc);
+                  }
+                }
+              }
+            }
+          }
+
+          // Nếu chưa tìm thấy trong RAM, kiểm tra lại sau khi đã nạp dbSettings (bao gồm legacyViews)
+          if (!matchedCtv) {
+            matchedCtv = bridgeState.ctvList.find(matchCtvByViewOrLegacy);
+          }
+
+          // Nếu khớp trong legacyViews nhưng CTV chưa nằm trong bridgeState.ctvList, tra bảng ctvs theo ref
+          if (!matchedCtv && bridgeState.legacyViews && typeof bridgeState.legacyViews === "object") {
+            for (const legacyRef of Object.keys(bridgeState.legacyViews)) {
+              if (isCodeInLegacyViews(legacyRef, viewCode, bridgeState.legacyViews)) {
+                const dbLegacyCtv = await getCtvByRefFromSupabase(legacyRef);
+                if (dbLegacyCtv && dbLegacyCtv.active) {
+                  matchedCtv = dbLegacyCtv;
+                  bridgeState.ctvList.push(dbLegacyCtv);
+                  break;
+                }
+              }
+            }
+          }
+
+          // Nếu vẫn chưa thấy theo view, đọc tiếp từ bảng ctvs
+          if (!matchedCtv) {
+            const dbCtv = await getCtvByViewCodeFromSupabase(viewCode);
+            if (dbCtv && dbCtv.active) {
+              matchedCtv = dbCtv;
+              const existIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === dbCtv.ref);
+              if (existIdx >= 0) {
+                bridgeState.ctvList[existIdx] = dbCtv;
+              } else {
+                bridgeState.ctvList.push(dbCtv);
+              }
+            }
+          }
+
+          // Nếu vẫn chưa thấy theo viewCode, thử tìm theo ref từ bảng ctvs
+          if (!matchedCtv) {
+            const dbCtvByRef = await getCtvByRefFromSupabase(viewCode);
+            if (dbCtvByRef && dbCtvByRef.active) {
+              matchedCtv = dbCtvByRef;
+              const existIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === dbCtvByRef.ref);
+              if (existIdx >= 0) {
+                bridgeState.ctvList[existIdx] = dbCtvByRef;
+              } else {
+                bridgeState.ctvList.push(dbCtvByRef);
+              }
+            }
+          }
+
+          if (!matchedCtv) {
+            sendJson(res, 404, { error: "Không tìm thấy hồ sơ CTV tương ứng." });
+            return;
+          }
+
+          try {
+            const payload = await buildCtvViewPayload(matchedCtv, resolveRequestOrigin(req));
+            sendJson(res, 200, payload);
+          } catch (_err) {
+            sendJson(res, 502, { error: "Không tải được dữ liệu hồ sơ lúc này." });
+          }
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname === "/api/health") {
+          sendJson(res, 200, {
+            ok: true,
+            hasServerKey: Boolean(ENV_ACCESSTRADE_KEY)
+          });
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname === "/api/conversions") {
+          if (!requireAdminAuth(req, res)) return;
+          try {
+            const [convResult, syncState] = await Promise.all([
+              getConversionsFromSupabase({ limit: 1000 }),
+              SUPABASE_SERVICE_ROLE_KEY ? getSyncStateRow().catch(() => null) : Promise.resolve(null)
+            ]);
+            if (!convResult) {
+              sendJson(res, 200, { ok: true, available: false, totalInSupabase: 0, rows: [], syncState });
+              return;
+            }
+            sendJson(res, 200, {
+              ok: true,
+              available: true,
+              totalInSupabase: convResult.totalInSupabase,
+              rows: convResult.rows,
+              syncState
+            });
+          } catch (err) {
+            sendJson(res, 502, { error: err && err.message ? err.message : "Không đọc được dữ liệu Supabase conversions." });
+          }
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/conversions/sync") {
+          const auth = verifySyncSecretAuth(req, SYNC_SECRET, ["x-sync-secret", "authorization"]);
+          if (!auth.ok) {
+            sendJson(res, auth.status, { error: auth.error });
+            return;
+          }
+          let body = {};
+          try {
+            body = await readJsonBody(req, 16384);
+          } catch (_e) { }
+          const mode = body && body.mode === "backfill" ? "backfill" : "incremental";
+          const weekIndex = body && body.weekIndex != null ? body.weekIndex : 0;
+          const limit = body && body.limit != null ? body.limit : 200;
+          try {
+            const result = await runConversionsSync({ mode, source: "manual", weekIndex, limit });
+            sendJson(res, 200, result);
+          } catch (err) {
+            const status = err && err.statusCode ? err.statusCode : 502;
+            sendJson(res, status, {
+              ok: false,
+              stop: true,
+              error: err && err.message ? err.message : "Đồng bộ thất bại."
+            });
+          }
+          return;
+        }
+
+        if ((reqMethod === "GET" || reqMethod === "POST") && pathname === "/api/conversions/cron") {
+          const auth = verifySyncSecretAuth(req, CRON_SECRET, ["authorization", "x-cron-secret"]);
+          if (!auth.ok) {
+            sendJson(res, auth.status, { error: auth.error });
+            return;
+          }
+          const modeParam = parsedUrl.searchParams.get("mode") || "incremental";
+          const weekParam = parsedUrl.searchParams.get("weekIndex") || "0";
+          const limitParam = parsedUrl.searchParams.get("limit") || "200";
+          try {
+            const result = await runConversionsSync({
+              mode: modeParam === "backfill" ? "backfill" : "incremental",
+              source: "cron",
+              weekIndex: Number(weekParam) || 0,
+              limit: Number(limitParam) || 200
+            });
+            sendJson(res, 200, result);
+          } catch (err) {
+            const status = err && err.statusCode ? err.statusCode : 502;
+            sendJson(res, status, {
+              ok: false,
+              stop: true,
+              error: err && err.message ? err.message : "Đồng bộ tự động thất bại."
+            });
+          }
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname === "/api/orders") {
+          if (!requireAdminAuth(req, res)) return;
+          const since = parsedUrl.searchParams.get("since") || "";
+          const until = parsedUrl.searchParams.get("until") || "";
+
+          if (!isValidDateYmd(since) || !isValidDateYmd(until) || since > until) {
+            sendJson(res, 400, {
+              error: "Tham số ngày since và until phải đúng định dạng YYYY-MM-DD và since <= until."
+            });
+            return;
+          }
+
+          const effectiveKey = await resolveEffectiveAccessKey(req);
+          if (!effectiveKey) {
+            sendJson(res, 400, {
+              error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
+            });
+            return;
+          }
+
+          try {
+            const data = await getCachedOrdersList(since, until, effectiveKey);
+            const sanitizedData = Array.isArray(data) ? data.map(sanitizeTransactionItemForClient) : [];
+            sendJson(res, 200, { data: sanitizedData });
+          } catch (err) {
+            const safeMessage =
+              err && typeof err.message === "string"
+                ? err.message
+                : "Lỗi khi lấy danh sách đơn hàng từ AccessTrade.";
+            console.error("[API /api/orders] Lỗi:", safeMessage);
+            sendJson(res, 502, { error: safeMessage });
+          }
+          return;
+        }
+
+        if (reqMethod === "GET" && pathname === "/api/transactions") {
+          if (!requireAdminAuth(req, res)) return;
+          const since = parsedUrl.searchParams.get("since") || "";
+          const until = parsedUrl.searchParams.get("until") || "";
+
+          if (!isValidDateYmd(since) || !isValidDateYmd(until) || since > until) {
+            sendJson(res, 400, {
+              error: "Tham số ngày since và until phải đúng định dạng YYYY-MM-DD và since <= until."
+            });
+            return;
+          }
+
+          const effectiveKey = await resolveEffectiveAccessKey(req);
+
+          if (!effectiveKey) {
+            sendJson(res, 400, {
+              error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
+            });
+            return;
+          }
+
+          try {
+            const data = await getCachedTransactions(since, until, effectiveKey);
+            const sanitizedData = Array.isArray(data) ? data.map(sanitizeTransactionItemForClient) : [];
+            if (sanitizedData.length > 0 && bridgeState.mode !== "demo") {
+              const normalized = sanitizedData.map(normalizeServerRawTransaction);
+              saveLeadsSnapshotToSupabase(normalized).catch(() => { });
+            }
+            sendJson(res, 200, { data: sanitizedData });
+          } catch (err) {
+            const status = err && err.statusCode === 502 ? 502 : 502;
+            const safeMessage =
+              err && typeof err.message === "string"
+                ? err.message
+                : "Lỗi khi lấy dữ liệu từ AccessTrade.";
+            console.error("[API /api/transactions] Lỗi:", safeMessage);
+            sendJson(res, status, { error: safeMessage });
+          }
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/create-link") {
+          if (!requireAdminAuth(req, res)) return;
+          let body;
+          try {
+            body = await readJsonBody(req, 16384);
+          } catch (readErr) {
+            sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
+              error: readErr && readErr.message ? readErr.message : "Dữ liệu không hợp lệ."
+            });
+            return;
+          }
+
+          const campaignId = typeof body.campaign_id === "string" ? body.campaign_id.trim() : "";
+          const targetUrl = typeof body.target_url === "string" ? body.target_url.trim() : "";
+
+          if (!/^\d{4,30}$/.test(campaignId)) {
+            sendJson(res, 400, {
+              error: "Mã chiến dịch (campaign_id) phải là dãy số hợp lệ từ AccessTrade."
+            });
+            return;
+          }
+
+          if (targetUrl) {
+            try {
+              const parsedTarget = new URL(targetUrl);
+              if (parsedTarget.protocol !== "http:" && parsedTarget.protocol !== "https:") {
+                throw new Error("invalid protocol");
+              }
+            } catch (_urlErr) {
+              sendJson(res, 400, {
+                error: "Link đích (target_url) phải bắt đầu bằng http:// hoặc https://."
+              });
+              return;
+            }
+          }
+
+          const effectiveKey = await resolveEffectiveAccessKey(req);
+
+          if (!effectiveKey) {
+            sendJson(res, 400, {
+              error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
+            });
+            return;
+          }
+
+          try {
+            const result = await createAccessTradeTrackingLink({
+              campaignId,
+              targetUrl,
+              accessKey: effectiveKey
+            });
+            sendJson(res, 200, result);
+          } catch (err) {
+            const status = err && err.statusCode ? err.statusCode : 502;
+            const safeMessage =
+              err && typeof err.message === "string"
+                ? err.message
+                : "Lỗi khi gọi API tạo link AccessTrade.";
+            console.error("[API /api/create-link] Lỗi:", safeMessage);
+            sendJson(res, status, { error: safeMessage });
+          }
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/resolve-short-link") {
+          if (!requireAdminAuth(req, res)) return;
+          let body;
+          try {
+            body = await readJsonBody(req, 8192);
+          } catch (readErr) {
+            sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
+              error: readErr && readErr.message ? readErr.message : "Dữ liệu không hợp lệ."
+            });
+            return;
+          }
+
+          const shortUrl = typeof body.url === "string" ? body.url.trim() : "";
+          if (!shortUrl) {
+            sendJson(res, 400, { error: "Vui lòng gửi kèm link rút gọn cần giải mã." });
+            return;
+          }
+
+          try {
+            const resolved = await resolveAccessTradeShortLink(shortUrl, resolveRequestOrigin(req));
+            sendJson(res, 200, resolved);
+          } catch (err) {
+            const status = err && err.statusCode ? err.statusCode : 502;
+            const safeMessage =
+              err && typeof err.message === "string"
+                ? err.message
+                : "Không thể giải mã link rút gọn.";
+            console.error("[API /api/resolve-short-link] Lỗi:", safeMessage);
+            sendJson(res, status, { error: safeMessage });
+          }
+          return;
+        }
+
+        if (reqMethod === "POST" && pathname === "/api/shorten-link") {
+          if (!requireAdminAuth(req, res)) return;
+          let body;
+          try {
+            body = await readJsonBody(req, 16384);
+          } catch (readErr) {
+            sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
+              error: readErr && readErr.message ? readErr.message : "Dữ liệu không hợp lệ."
+            });
+            return;
+          }
+
+          const fullUrl = typeof body.full_url === "string" ? body.full_url.trim() : "";
+          const provider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
+          const campaignId = typeof body.campaign_id === "string" ? body.campaign_id.trim() : "";
+          const targetUrl = typeof body.target_url === "string" ? body.target_url.trim() : "";
+          const rawSubField = typeof body.sub_field === "string" ? body.sub_field.trim().toLowerCase() : "sub2";
+          const subField =
+            rawSubField === "sub1" || rawSubField === "sub2" || rawSubField === "sub3" || rawSubField === "sub4"
+              ? rawSubField
+              : "sub2";
+          const subValue = typeof body.sub_value === "string" ? body.sub_value.trim() : "";
+          const projectKey = typeof body.project_key === "string" ? body.project_key.trim().toLowerCase() : "";
+          const forceRefresh = body.force_refresh === true;
+
+          if (!fullUrl) {
+            sendJson(res, 400, { error: "Thiếu link bán hàng đầy đủ (full_url) để rút gọn." });
+            return;
+          }
+
+          const effectiveKey = await resolveEffectiveAccessKey(req);
+
+          try {
+            const shortened = await createShortTrackingLink({
+              fullUrl,
+              provider,
+              campaignId,
+              targetUrl,
+              subField,
+              subValue,
+              projectKey,
+              accessKey: effectiveKey,
+              forceRefresh
+            });
+            sendJson(res, 200, shortened);
+          } catch (err) {
+            const status = err && err.statusCode ? err.statusCode : 502;
+            const safeMessage =
+              err && typeof err.message === "string"
+                ? err.message
+                : "Không thể tạo link rút gọn cho CTV.";
+            console.error("[API /api/shorten-link] Lỗi:", safeMessage);
+            sendJson(res, status, { error: safeMessage });
+          }
+          return;
+        }
+
+        sendJson(res, 404, { error: "Không tìm thấy đường dẫn yêu cầu." });
       });
-      return;
-    }
 
-    const headerKeyRaw = req.headers["x-accesstrade-key"];
-    if (typeof headerKeyRaw === "string" && headerKeyRaw.trim()) {
-      bridgeRuntimeKey = headerKeyRaw.trim();
-    } else if (body.mode === "demo") {
-      bridgeRuntimeKey = "";
-    }
-
-    const cleanCtvListRaw = [];
-    if (Array.isArray(body.ctvList)) {
-      for (const c of body.ctvList) {
-        if (!c || typeof c !== "object") continue;
-        const ref = typeof c.ref === "string" ? c.ref.trim() : "";
-        const view = typeof c.view === "string" ? c.view.trim() : "";
-        const name = typeof c.name === "string" ? c.name.trim().slice(0, 40) : "";
-        if (!name || !/^[a-z0-9]{4,20}$/.test(ref)) continue;
-        cleanCtvListRaw.push({
-          id: String(c.id || ref),
-          name,
-          ref,
-          view: c.active !== false && /^[a-z0-9]{10,40}$/.test(view) ? view : "",
-          active: c.active !== false
+      if (!process.env.VERCEL && require.main === module) {
+        server.listen(PORT, "0.0.0.0", () => {
+          console.log("Dasboard Fin đang chạy tại http://localhost:" + PORT);
         });
       }
-    }
 
-    const targetModePre = body.mode === "demo" ? "demo" : "real";
-    const healedCtvResult = await healAndPreserveCtvViews(cleanCtvListRaw, { targetMode: targetModePre });
-    const cleanCtvList = healedCtvResult.list;
-
-    const rawCfg = body.ctvLinkConfig && typeof body.ctvLinkConfig === "object" ? body.ctvLinkConfig : {};
-    const rawPolicy = body.policy && typeof body.policy === "object" ? body.policy : {};
-    const rawAtRates = rawPolicy.atRates && typeof rawPolicy.atRates === "object" ? rawPolicy.atRates : {};
-    const rawCtvRates = rawPolicy.ctvRates && typeof rawPolicy.ctvRates === "object" ? rawPolicy.ctvRates : {};
-
-    const cleanLeads = [];
-    if (Array.isArray(body.leads)) {
-      for (const l of body.leads.slice(0, 2000)) {
-        if (!l || typeof l !== "object") continue;
-        cleanLeads.push(sanitizeSnapshotLead(l));
-      }
-    }
-
-    const targetMode = body.mode === "demo" ? "demo" : "real";
-    const incomingProjects = sanitizeProjectsMap(rawCfg.projects);
-    const hasIncomingProjects = Object.keys(incomingProjects).some((k) => hasProjectConfigData(incomingProjects[k]));
-    let baseLinkCfg = bridgeState.ctvLinkConfig || {};
-    const hasMemoryProjects = baseLinkCfg.projects && Object.keys(baseLinkCfg.projects).some((k) => hasProjectConfigData(baseLinkCfg.projects[k]));
-
-    let baseShortLinks = bridgeState.ctvShortLinks || {};
-    let baseLegacyViews = bridgeState.legacyViews || {};
-
-    // Khi đồng bộ chế độ thật, nạp settings từ Supabase để merge bất biến ctvShortLinks & legacyViews (tránh trình duyệt mất cache làm ghi đè rỗng)
-    if (targetMode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
-      const existingDbSettings = await getSettingsFromSupabase().catch(() => null);
-      if (existingDbSettings && typeof existingDbSettings === "object") {
-        if (!hasIncomingProjects && !hasMemoryProjects && existingDbSettings.ctvLinkConfig) {
-          baseLinkCfg = mergeCtvLinkConfigs(baseLinkCfg, existingDbSettings.ctvLinkConfig, false);
-        }
-        if (existingDbSettings.ctvShortLinks) {
-          baseShortLinks = mergeShortLinksImmutable(existingDbSettings.ctvShortLinks, baseShortLinks);
-        }
-        if (existingDbSettings.legacyViews) {
-          baseLegacyViews = mergeLegacyViewsMaps(existingDbSettings.legacyViews, baseLegacyViews);
-        }
-      }
-    }
-
-    const mergedShortLinks = mergeShortLinksImmutable(baseShortLinks, body.ctvShortLinks);
-    let nextLegacyViews = mergeLegacyViewsMaps(baseLegacyViews, body.legacyViews);
-    const revokeLegacyRefLower = typeof body.revokeLegacyRef === "string" ? body.revokeLegacyRef.trim().toLowerCase() : "";
-    if (revokeLegacyRefLower) {
-      delete nextLegacyViews[revokeLegacyRefLower];
-    }
-
-    const syncCfgPayload = body.ctvLinkConfig && typeof body.ctvLinkConfig === "object"
-      ? { ...rawCfg, trackClicks: rawCfg.trackClicks === true }
-      : rawCfg;
-
-    bridgeState = {
-      mode: targetMode,
-      ctvList: cleanCtvList,
-      ctvLinkConfig: mergeCtvLinkConfigs(baseLinkCfg, syncCfgPayload, true),
-      ctvShortLinks: mergedShortLinks,
-      legacyViews: nextLegacyViews,
-      clickStats: sanitizeClickStatsMap(bridgeState.clickStats),
-      policy: {
-        ownerName: typeof rawPolicy.ownerName === "string" && rawPolicy.ownerName.trim() ? rawPolicy.ownerName.trim() : "Dasboard Fin",
-        ctvField: normalizeCtvFieldServer(rawPolicy.ctvField),
-        defaultRisk: normalizeRiskTier(rawPolicy.defaultRisk) || "high",
-        atRates: {
-          low: Number(rawAtRates.low) > 0 ? Number(rawAtRates.low) : DEFAULT_AT_RATES.low,
-          medium: Number(rawAtRates.medium) > 0 ? Number(rawAtRates.medium) : DEFAULT_AT_RATES.medium,
-          high: Number(rawAtRates.high) > 0 ? Number(rawAtRates.high) : DEFAULT_AT_RATES.high
-        },
-        ctvRates: {
-          low: Number(rawCtvRates.low) >= 0 ? Number(rawCtvRates.low) : DEFAULT_CTV_RATES.low,
-          medium: Number(rawCtvRates.medium) >= 0 ? Number(rawCtvRates.medium) : DEFAULT_CTV_RATES.medium,
-          high: Number(rawCtvRates.high) >= 0 ? Number(rawCtvRates.high) : DEFAULT_CTV_RATES.high
-        },
-        leadRisks:
-          rawPolicy.leadRisks && typeof rawPolicy.leadRisks === "object" && !Array.isArray(rawPolicy.leadRisks)
-            ? rawPolicy.leadRisks
-            : {},
-        ctvBadges:
-          rawPolicy.ctvBadges && typeof rawPolicy.ctvBadges === "object" && !Array.isArray(rawPolicy.ctvBadges)
-            ? rawPolicy.ctvBadges
-            : (bridgeState.policy && bridgeState.policy.ctvBadges) || null,
-        ctvExtraStats:
-          rawPolicy.ctvExtraStats && typeof rawPolicy.ctvExtraStats === "object" && !Array.isArray(rawPolicy.ctvExtraStats)
-            ? rawPolicy.ctvExtraStats
-            : (bridgeState.policy && bridgeState.policy.ctvExtraStats) || {}
-      },
-      syncedLeads: cleanLeads,
-      accessKey: bridgeRuntimeKey || (bridgeState && bridgeState.accessKey) || ""
-    };
-    saveBridgeStateToDisk();
-
-    // Chỉ đồng bộ lên Supabase ở chế độ thật và chờ hoàn tất trước khi phản hồi để Vercel serverless không đóng tiến trình sớm
-    if (bridgeState.mode !== "demo") {
-      const supaPromises = [
-        saveCtvsToSupabase(cleanCtvList, Boolean(body.replaceCtvList)),
-        saveSettingsToSupabase({
-          mode: bridgeState.mode,
-          policy: bridgeState.policy,
-          ctvLinkConfig: bridgeState.ctvLinkConfig,
-          ctvShortLinks: bridgeState.ctvShortLinks,
-          legacyViews: bridgeState.legacyViews,
-          accessKey: bridgeState.accessKey,
-          ctvList: cleanCtvList
-        })
-      ];
-      if (cleanLeads.length > 0) {
-        supaPromises.push(saveLeadsSnapshotToSupabase(cleanLeads));
-      }
-      await Promise.all(supaPromises).catch(() => { });
-    }
-
-    sendJson(res, 200, {
-      ok: true,
-      count: cleanCtvList.length,
-      clicksByRef: buildClicksSummaryMap()
-    });
-    return;
-  }
-
-  if (reqMethod === "POST" && pathname === "/api/ctv-bridge/delete") {
-    if (!requireAdminAuth(req, res)) return;
-    let body = {};
-    try {
-      body = await readJsonBody(req, 16384);
-    } catch (_e) { }
-    const ctvId = String(body.ctvId || body.id || "").trim();
-    const ref = String(body.ref || "").trim();
-    if (ctvId || ref) {
-      bridgeState.ctvList = bridgeState.ctvList.filter((c) => c && c.id !== ctvId && c.ref !== ref);
-      if (ref && bridgeState.clickStats) {
-        delete bridgeState.clickStats[ref];
-      }
-      if (ref && bridgeState.legacyViews) {
-        delete bridgeState.legacyViews[String(ref).toLowerCase()];
-      }
-      saveBridgeStateToDisk();
-      if (SUPABASE_URL && SUPABASE_KEY) {
-        const delTasks = [];
-        if (ctvId) delTasks.push(supabaseFetch(`ctvs?id=eq.${encodeURIComponent(ctvId)}`, { method: "DELETE" }));
-        if (ref) {
-          delTasks.push(supabaseFetch(`ctvs?ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE" }));
-          delTasks.push(supabaseFetch(`ctv_clicks?ref=eq.${encodeURIComponent(ref)}`, { method: "DELETE" }));
-        }
-        delTasks.push(saveSettingsToSupabase({
-          mode: bridgeState.mode,
-          policy: bridgeState.policy,
-          ctvLinkConfig: bridgeState.ctvLinkConfig,
-          ctvShortLinks: bridgeState.ctvShortLinks,
-          legacyViews: bridgeState.legacyViews,
-          accessKey: bridgeState.accessKey,
-          ctvList: bridgeState.ctvList
-        }));
-        await Promise.all(delTasks).catch(() => { });
-      }
-    }
-    sendJson(res, 200, { ok: true, count: bridgeState.ctvList.length });
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname.startsWith("/api/view/")) {
-    res.setHeader("X-CTV-Bridge", "1");
-    if (!checkViewRateLimit(req)) {
-      sendJson(res, 429, { error: "Bạn thao tác hơi nhanh, thử lại sau ít phút." });
-      return;
-    }
-
-    const viewCode = decodeURIComponent(pathname.slice("/api/view/".length)).trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,64}$/i.test(viewCode)) {
-      sendJson(res, 404, { error: "Link không hợp lệ." });
-      return;
-    }
-
-    const matchCtvByViewOrLegacy = (c) =>
-      c &&
-      c.active !== false &&
-      ((c.view && c.view.toLowerCase() === viewCode) ||
-        (c.ref && c.ref.toLowerCase() === viewCode) ||
-        isCodeInLegacyViews(c.ref, viewCode, bridgeState.legacyViews));
-
-    let matchedCtv = bridgeState.ctvList.find(matchCtvByViewOrLegacy);
-
-    // Đồng bộ policy, legacyViews, cấu hình badge toggle và danh sách CTV từ Supabase (nếu có và không ở mode demo)
-    if (bridgeState.mode !== "demo") {
-      const dbSettings = await getSettingsFromSupabase();
-      if (dbSettings) {
-        if (dbSettings.policy) bridgeState.policy = { ...bridgeState.policy, ...dbSettings.policy };
-        if (dbSettings.ctvLinkConfig) bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, dbSettings.ctvLinkConfig, false);
-        if (dbSettings.legacyViews) bridgeState.legacyViews = mergeLegacyViewsMaps(dbSettings.legacyViews, bridgeState.legacyViews);
-        if (dbSettings.ctvShortLinks) bridgeState.ctvShortLinks = mergeShortLinksImmutable(dbSettings.ctvShortLinks, bridgeState.ctvShortLinks);
-        if (dbSettings.accessKey && !bridgeRuntimeKey) {
-          bridgeRuntimeKey = dbSettings.accessKey;
-        }
-        if (Array.isArray(dbSettings.ctvList)) {
-          for (const sc of dbSettings.ctvList) {
-            if (!sc) continue;
-            const exIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === sc.ref);
-            if (exIdx >= 0) {
-              bridgeState.ctvList[exIdx] = { ...bridgeState.ctvList[exIdx], ...sc };
-            } else {
-              bridgeState.ctvList.push(sc);
-            }
-          }
-        }
-      }
-    }
-
-    // Nếu chưa tìm thấy trong RAM, kiểm tra lại sau khi đã nạp dbSettings (bao gồm legacyViews)
-    if (!matchedCtv) {
-      matchedCtv = bridgeState.ctvList.find(matchCtvByViewOrLegacy);
-    }
-
-    // Nếu khớp trong legacyViews nhưng CTV chưa nằm trong bridgeState.ctvList, tra bảng ctvs theo ref
-    if (!matchedCtv && bridgeState.legacyViews && typeof bridgeState.legacyViews === "object") {
-      for (const legacyRef of Object.keys(bridgeState.legacyViews)) {
-        if (isCodeInLegacyViews(legacyRef, viewCode, bridgeState.legacyViews)) {
-          const dbLegacyCtv = await getCtvByRefFromSupabase(legacyRef);
-          if (dbLegacyCtv && dbLegacyCtv.active) {
-            matchedCtv = dbLegacyCtv;
-            bridgeState.ctvList.push(dbLegacyCtv);
-            break;
-          }
-        }
-      }
-    }
-
-    // Nếu vẫn chưa thấy theo view, đọc tiếp từ bảng ctvs
-    if (!matchedCtv) {
-      const dbCtv = await getCtvByViewCodeFromSupabase(viewCode);
-      if (dbCtv && dbCtv.active) {
-        matchedCtv = dbCtv;
-        const existIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === dbCtv.ref);
-        if (existIdx >= 0) {
-          bridgeState.ctvList[existIdx] = dbCtv;
-        } else {
-          bridgeState.ctvList.push(dbCtv);
-        }
-      }
-    }
-
-    // Nếu vẫn chưa thấy theo viewCode, thử tìm theo ref từ bảng ctvs
-    if (!matchedCtv) {
-      const dbCtvByRef = await getCtvByRefFromSupabase(viewCode);
-      if (dbCtvByRef && dbCtvByRef.active) {
-        matchedCtv = dbCtvByRef;
-        const existIdx = bridgeState.ctvList.findIndex((c) => c && c.ref === dbCtvByRef.ref);
-        if (existIdx >= 0) {
-          bridgeState.ctvList[existIdx] = dbCtvByRef;
-        } else {
-          bridgeState.ctvList.push(dbCtvByRef);
-        }
-      }
-    }
-
-    if (!matchedCtv) {
-      sendJson(res, 404, { error: "Không tìm thấy hồ sơ CTV tương ứng." });
-      return;
-    }
-
-    try {
-      const payload = await buildCtvViewPayload(matchedCtv, resolveRequestOrigin(req));
-      sendJson(res, 200, payload);
-    } catch (_err) {
-      sendJson(res, 502, { error: "Không tải được dữ liệu hồ sơ lúc này." });
-    }
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/health") {
-    sendJson(res, 200, {
-      ok: true,
-      hasServerKey: Boolean(ENV_ACCESSTRADE_KEY)
-    });
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/conversions") {
-    if (!requireAdminAuth(req, res)) return;
-    try {
-      const [convResult, syncState] = await Promise.all([
-        getConversionsFromSupabase({ limit: 1000 }),
-        SUPABASE_SERVICE_ROLE_KEY ? getSyncStateRow().catch(() => null) : Promise.resolve(null)
-      ]);
-      if (!convResult) {
-        sendJson(res, 200, { ok: true, available: false, totalInSupabase: 0, rows: [], syncState });
-        return;
-      }
-      sendJson(res, 200, {
-        ok: true,
-        available: true,
-        totalInSupabase: convResult.totalInSupabase,
-        rows: convResult.rows,
-        syncState
-      });
-    } catch (err) {
-      sendJson(res, 502, { error: err && err.message ? err.message : "Không đọc được dữ liệu Supabase conversions." });
-    }
-    return;
-  }
-
-  if (reqMethod === "POST" && pathname === "/api/conversions/sync") {
-    const auth = verifySyncSecretAuth(req, SYNC_SECRET, ["x-sync-secret", "authorization"]);
-    if (!auth.ok) {
-      sendJson(res, auth.status, { error: auth.error });
-      return;
-    }
-    let body = {};
-    try {
-      body = await readJsonBody(req, 16384);
-    } catch (_e) { }
-    const mode = body && body.mode === "backfill" ? "backfill" : "incremental";
-    const weekIndex = body && body.weekIndex != null ? body.weekIndex : 0;
-    const limit = body && body.limit != null ? body.limit : 200;
-    try {
-      const result = await runConversionsSync({ mode, source: "manual", weekIndex, limit });
-      sendJson(res, 200, result);
-    } catch (err) {
-      const status = err && err.statusCode ? err.statusCode : 502;
-      sendJson(res, status, {
-        ok: false,
-        stop: true,
-        error: err && err.message ? err.message : "Đồng bộ thất bại."
-      });
-    }
-    return;
-  }
-
-  if ((reqMethod === "GET" || reqMethod === "POST") && pathname === "/api/conversions/cron") {
-    const auth = verifySyncSecretAuth(req, CRON_SECRET, ["authorization", "x-cron-secret"]);
-    if (!auth.ok) {
-      sendJson(res, auth.status, { error: auth.error });
-      return;
-    }
-    const modeParam = parsedUrl.searchParams.get("mode") || "incremental";
-    const weekParam = parsedUrl.searchParams.get("weekIndex") || "0";
-    const limitParam = parsedUrl.searchParams.get("limit") || "200";
-    try {
-      const result = await runConversionsSync({
-        mode: modeParam === "backfill" ? "backfill" : "incremental",
-        source: "cron",
-        weekIndex: Number(weekParam) || 0,
-        limit: Number(limitParam) || 200
-      });
-      sendJson(res, 200, result);
-    } catch (err) {
-      const status = err && err.statusCode ? err.statusCode : 502;
-      sendJson(res, status, {
-        ok: false,
-        stop: true,
-        error: err && err.message ? err.message : "Đồng bộ tự động thất bại."
-      });
-    }
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/orders") {
-    if (!requireAdminAuth(req, res)) return;
-    const since = parsedUrl.searchParams.get("since") || "";
-    const until = parsedUrl.searchParams.get("until") || "";
-
-    if (!isValidDateYmd(since) || !isValidDateYmd(until) || since > until) {
-      sendJson(res, 400, {
-        error: "Tham số ngày since và until phải đúng định dạng YYYY-MM-DD và since <= until."
-      });
-      return;
-    }
-
-    const effectiveKey = await resolveEffectiveAccessKey(req);
-    if (!effectiveKey) {
-      sendJson(res, 400, {
-        error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
-      });
-      return;
-    }
-
-    try {
-      const data = await getCachedOrdersList(since, until, effectiveKey);
-      const sanitizedData = Array.isArray(data) ? data.map(sanitizeTransactionItemForClient) : [];
-      sendJson(res, 200, { data: sanitizedData });
-    } catch (err) {
-      const safeMessage =
-        err && typeof err.message === "string"
-          ? err.message
-          : "Lỗi khi lấy danh sách đơn hàng từ AccessTrade.";
-      console.error("[API /api/orders] Lỗi:", safeMessage);
-      sendJson(res, 502, { error: safeMessage });
-    }
-    return;
-  }
-
-  if (reqMethod === "GET" && pathname === "/api/transactions") {
-    if (!requireAdminAuth(req, res)) return;
-    const since = parsedUrl.searchParams.get("since") || "";
-    const until = parsedUrl.searchParams.get("until") || "";
-
-    if (!isValidDateYmd(since) || !isValidDateYmd(until) || since > until) {
-      sendJson(res, 400, {
-        error: "Tham số ngày since và until phải đúng định dạng YYYY-MM-DD và since <= until."
-      });
-      return;
-    }
-
-    const effectiveKey = await resolveEffectiveAccessKey(req);
-
-    if (!effectiveKey) {
-      sendJson(res, 400, {
-        error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
-      });
-      return;
-    }
-
-    try {
-      const data = await getCachedTransactions(since, until, effectiveKey);
-      const sanitizedData = Array.isArray(data) ? data.map(sanitizeTransactionItemForClient) : [];
-      if (sanitizedData.length > 0 && bridgeState.mode !== "demo") {
-        const normalized = sanitizedData.map(normalizeServerRawTransaction);
-        saveLeadsSnapshotToSupabase(normalized).catch(() => { });
-      }
-      sendJson(res, 200, { data: sanitizedData });
-    } catch (err) {
-      const status = err && err.statusCode === 502 ? 502 : 502;
-      const safeMessage =
-        err && typeof err.message === "string"
-          ? err.message
-          : "Lỗi khi lấy dữ liệu từ AccessTrade.";
-      console.error("[API /api/transactions] Lỗi:", safeMessage);
-      sendJson(res, status, { error: safeMessage });
-    }
-    return;
-  }
-
-  if (reqMethod === "POST" && pathname === "/api/create-link") {
-    if (!requireAdminAuth(req, res)) return;
-    let body;
-    try {
-      body = await readJsonBody(req, 16384);
-    } catch (readErr) {
-      sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
-        error: readErr && readErr.message ? readErr.message : "Dữ liệu không hợp lệ."
-      });
-      return;
-    }
-
-    const campaignId = typeof body.campaign_id === "string" ? body.campaign_id.trim() : "";
-    const targetUrl = typeof body.target_url === "string" ? body.target_url.trim() : "";
-
-    if (!/^\d{4,30}$/.test(campaignId)) {
-      sendJson(res, 400, {
-        error: "Mã chiến dịch (campaign_id) phải là dãy số hợp lệ từ AccessTrade."
-      });
-      return;
-    }
-
-    if (targetUrl) {
-      try {
-        const parsedTarget = new URL(targetUrl);
-        if (parsedTarget.protocol !== "http:" && parsedTarget.protocol !== "https:") {
-          throw new Error("invalid protocol");
-        }
-      } catch (_urlErr) {
-        sendJson(res, 400, {
-          error: "Link đích (target_url) phải bắt đầu bằng http:// hoặc https://."
-        });
-        return;
-      }
-    }
-
-    const effectiveKey = await resolveEffectiveAccessKey(req);
-
-    if (!effectiveKey) {
-      sendJson(res, 400, {
-        error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
-      });
-      return;
-    }
-
-    try {
-      const result = await createAccessTradeTrackingLink({
-        campaignId,
-        targetUrl,
-        accessKey: effectiveKey
-      });
-      sendJson(res, 200, result);
-    } catch (err) {
-      const status = err && err.statusCode ? err.statusCode : 502;
-      const safeMessage =
-        err && typeof err.message === "string"
-          ? err.message
-          : "Lỗi khi gọi API tạo link AccessTrade.";
-      console.error("[API /api/create-link] Lỗi:", safeMessage);
-      sendJson(res, status, { error: safeMessage });
-    }
-    return;
-  }
-
-  if (reqMethod === "POST" && pathname === "/api/resolve-short-link") {
-    if (!requireAdminAuth(req, res)) return;
-    let body;
-    try {
-      body = await readJsonBody(req, 8192);
-    } catch (readErr) {
-      sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
-        error: readErr && readErr.message ? readErr.message : "Dữ liệu không hợp lệ."
-      });
-      return;
-    }
-
-    const shortUrl = typeof body.url === "string" ? body.url.trim() : "";
-    if (!shortUrl) {
-      sendJson(res, 400, { error: "Vui lòng gửi kèm link rút gọn cần giải mã." });
-      return;
-    }
-
-    try {
-      const resolved = await resolveAccessTradeShortLink(shortUrl, resolveRequestOrigin(req));
-      sendJson(res, 200, resolved);
-    } catch (err) {
-      const status = err && err.statusCode ? err.statusCode : 502;
-      const safeMessage =
-        err && typeof err.message === "string"
-          ? err.message
-          : "Không thể giải mã link rút gọn.";
-      console.error("[API /api/resolve-short-link] Lỗi:", safeMessage);
-      sendJson(res, status, { error: safeMessage });
-    }
-    return;
-  }
-
-  if (reqMethod === "POST" && pathname === "/api/shorten-link") {
-    if (!requireAdminAuth(req, res)) return;
-    let body;
-    try {
-      body = await readJsonBody(req, 16384);
-    } catch (readErr) {
-      sendJson(res, readErr && readErr.statusCode ? readErr.statusCode : 400, {
-        error: readErr && readErr.message ? readErr.message : "Dữ liệu không hợp lệ."
-      });
-      return;
-    }
-
-    const fullUrl = typeof body.full_url === "string" ? body.full_url.trim() : "";
-    const provider = typeof body.provider === "string" ? body.provider.trim().toLowerCase() : "auto";
-    const campaignId = typeof body.campaign_id === "string" ? body.campaign_id.trim() : "";
-    const targetUrl = typeof body.target_url === "string" ? body.target_url.trim() : "";
-    const rawSubField = typeof body.sub_field === "string" ? body.sub_field.trim().toLowerCase() : "sub2";
-    const subField =
-      rawSubField === "sub1" || rawSubField === "sub2" || rawSubField === "sub3" || rawSubField === "sub4"
-        ? rawSubField
-        : "sub2";
-    const subValue = typeof body.sub_value === "string" ? body.sub_value.trim() : "";
-    const projectKey = typeof body.project_key === "string" ? body.project_key.trim().toLowerCase() : "";
-    const forceRefresh = body.force_refresh === true;
-
-    if (!fullUrl) {
-      sendJson(res, 400, { error: "Thiếu link bán hàng đầy đủ (full_url) để rút gọn." });
-      return;
-    }
-
-    const effectiveKey = await resolveEffectiveAccessKey(req);
-
-    try {
-      const shortened = await createShortTrackingLink({
-        fullUrl,
-        provider,
-        campaignId,
-        targetUrl,
-        subField,
-        subValue,
-        projectKey,
-        accessKey: effectiveKey,
-        forceRefresh
-      });
-      sendJson(res, 200, shortened);
-    } catch (err) {
-      const status = err && err.statusCode ? err.statusCode : 502;
-      const safeMessage =
-        err && typeof err.message === "string"
-          ? err.message
-          : "Không thể tạo link rút gọn cho CTV.";
-      console.error("[API /api/shorten-link] Lỗi:", safeMessage);
-      sendJson(res, status, { error: safeMessage });
-    }
-    return;
-  }
-
-  sendJson(res, 404, { error: "Không tìm thấy đường dẫn yêu cầu." });
-});
-
-if (!process.env.VERCEL && require.main === module) {
-  server.listen(PORT, "0.0.0.0", () => {
-    console.log("Dasboard Fin đang chạy tại http://localhost:" + PORT);
-  });
-}
-
-server.maskOrderId = maskOrderId;
-module.exports = server;
+      server.maskOrderId = maskOrderId;
+      module.exports = server;
