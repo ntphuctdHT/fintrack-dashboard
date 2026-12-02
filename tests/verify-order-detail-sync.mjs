@@ -483,4 +483,34 @@ test("index.html and ctv-view.html client normalization handles Category ID and 
   assert.equal(ctvPayload.orders[0].clickTimeText, undefined);
   assert.equal(ctvPayload.orders[0].rejectionReason, undefined);
   assert.equal(ctvPayload.orders[1].customerRiskRating, "High");
+
+  // Even when orders is empty ([]), CTV page must still render the 5-column table header
+  const renderedNodes = new Map();
+  const makeMockEl = (id) => {
+    const node = { id, innerHTML: "", textContent: "", hidden: false, style: {}, setAttribute() {}, querySelectorAll: () => [] };
+    renderedNodes.set(id, node);
+    return node;
+  };
+  let ctvDomApi = null;
+  const ctvDomCtx = vm.createContext({
+    __CTV_VIEW_TEST_HOOK__: (api) => { ctvDomApi = api; },
+    window: { location: { protocol: "https:", pathname: "/", search: "", hash: "", href: "https://viewer.example.vn/" }, history: { replaceState() {} }, setTimeout, clearTimeout, setInterval: () => 0, fetch: async () => { throw new Error("unexpected fetch"); } },
+    document: {
+      visibilityState: "visible",
+      getElementById: (id) => renderedNodes.get(id) || makeMockEl(id),
+      querySelectorAll: () => [],
+      createElement: () => makeMockEl("tmp")
+    },
+    navigator: {}, Intl, Date, Number, String, Array, Math, URL, URLSearchParams, JSON, encodeURIComponent, decodeURIComponent
+  });
+  vm.runInContext(ctvMatch[1], ctvDomCtx);
+  const emptyPayload = ctvDomApi.normalizeBridgePayload({ name: "AA002", orders: [] });
+  ctvDomApi.getState().data = emptyPayload;
+  ctvDomApi.getState().filterStatus = "all";
+  ctvDomApi.renderOrdersList();
+  const emptyHtml = renderedNodes.get("order-list-box").innerHTML;
+  for (const col of ["Sales time", "Order ID", "Order Value", "Advertiser", "Customer Risk Rating"]) {
+    assert.ok(emptyHtml.includes(`<th>${col}</th>`), `empty CTV view missing header column: ${col}`);
+  }
+  assert.ok(emptyHtml.includes("Chưa có hồ sơ nào phát sinh."));
 });

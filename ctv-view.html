@@ -693,6 +693,13 @@
       white-space: nowrap;
     }
 
+    .ctv-empty-cell {
+      text-align: center;
+      padding: var(--space-5) var(--space-3) !important;
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+    }
+
     /* Responsive mở rộng trên Desktop */
     @media (min-width: 640px) {
       .page-wrap {
@@ -1880,25 +1887,14 @@
         var showMoreBtn = document.getElementById("btn-show-more");
         if (!box) return;
 
-        if (data.orders.length === 0) {
-          box.innerHTML =
-            '<div class="empty-box">Chưa có hồ sơ nào phát sinh.</div>';
-          if (showMoreBtn) showMoreBtn.hidden = true;
-          return;
-        }
-
         var filtered =
-          state.filterStatus === "all"
-            ? data.orders
-            : data.orders.filter(function (o) {
-              return o.statusKey === state.filterStatus;
-            });
-
-        if (filtered.length === 0) {
-          box.innerHTML = '<div class="empty-box">Chưa có hồ sơ ở trạng thái này.</div>';
-          if (showMoreBtn) showMoreBtn.hidden = true;
-          return;
-        }
+          data.orders.length === 0
+            ? []
+            : state.filterStatus === "all"
+              ? data.orders
+              : data.orders.filter(function (o) {
+                return o.statusKey === state.filterStatus;
+              });
 
         var sliceEnd = Math.min(state.visibleLimit, filtered.length);
         var rowsHtml =
@@ -1911,40 +1907,46 @@
           '<th>Customer Risk Rating</th>' +
           '</tr></thead><tbody>';
 
-        for (var k = 0; k < sliceEnd; k++) {
-          var order = filtered[k];
-          var stepCls = order.statusDetailKey === "rejected"
-            ? "order-step-pill order-step-pill-rejected"
-            : order.statusDetailKey === "form_filled"
-              ? "order-step-pill order-step-pill-form"
-              : "order-step-pill";
-          var showStepInline = Boolean(
-            order.statusDetail &&
-            order.statusDetail !== order.statusLabel &&
-            (order.statusDetailKey === "form_filled" || order.statusDetailKey === "rejected")
-          );
-          var riskCellHtml = order.customerRiskRating
-            ? '<span class="order-risk-pill">' + escapeHtml(order.customerRiskRating) + '</span>'
-            : '<span class="order-meta">—</span>';
+        if (data.orders.length === 0) {
+          rowsHtml += '<tr><td colspan="5" class="ctv-empty-cell">Chưa có hồ sơ nào phát sinh.</td></tr>';
+        } else if (filtered.length === 0) {
+          rowsHtml += '<tr><td colspan="5" class="ctv-empty-cell">Chưa có hồ sơ ở trạng thái này.</td></tr>';
+        } else {
+          for (var k = 0; k < sliceEnd; k++) {
+            var order = filtered[k];
+            var stepCls = order.statusDetailKey === "rejected"
+              ? "order-step-pill order-step-pill-rejected"
+              : order.statusDetailKey === "form_filled"
+                ? "order-step-pill order-step-pill-form"
+                : "order-step-pill";
+            var showStepInline = Boolean(
+              order.statusDetail &&
+              order.statusDetail !== order.statusLabel &&
+              (order.statusDetailKey === "form_filled" || order.statusDetailKey === "rejected")
+            );
+            var riskCellHtml = order.customerRiskRating
+              ? '<span class="order-risk-pill">' + escapeHtml(order.customerRiskRating) + '</span>'
+              : '<span class="order-meta">—</span>';
 
-          rowsHtml +=
-            '<tr id="order-row-' + k + '">' +
-            '<td><div class="ctv-cell-main">' + escapeHtml(order.timeFullText || order.dayMonth) + '</div>' +
-            '<div class="ctv-cell-sub"><span class="status-badge ' + escapeHtml(order.badgeClass) + '">' + escapeHtml(order.statusLabel) + '</span>' +
-            (showStepInline ? '<span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') +
-            '</div></td>' +
-            '<td><span class="ctv-order-id-code">' + escapeHtml(order.id) + '</span></td>' +
-            '<td class="ctv-cell-num">' + (order.orderValue > 0 ? escapeHtml(formatVnd(order.orderValue)) : "—") + '</td>' +
-            '<td><div class="ctv-cell-main">' + escapeHtml(order.campaign) + '</div></td>' +
-            '<td>' + riskCellHtml + '</td>' +
-            '</tr>';
+            rowsHtml +=
+              '<tr id="order-row-' + k + '">' +
+              '<td><div class="ctv-cell-main">' + escapeHtml(order.timeFullText || order.dayMonth) + '</div>' +
+              '<div class="ctv-cell-sub"><span class="status-badge ' + escapeHtml(order.badgeClass) + '">' + escapeHtml(order.statusLabel) + '</span>' +
+              (showStepInline ? '<span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') +
+              '</div></td>' +
+              '<td><span class="ctv-order-id-code">' + escapeHtml(order.id) + '</span></td>' +
+              '<td class="ctv-cell-num">' + (order.orderValue > 0 ? escapeHtml(formatVnd(order.orderValue)) : "—") + '</td>' +
+              '<td><div class="ctv-cell-main">' + escapeHtml(order.campaign) + '</div></td>' +
+              '<td>' + riskCellHtml + '</td>' +
+              '</tr>';
+          }
         }
         rowsHtml += "</tbody></table></div>";
         box.innerHTML = rowsHtml;
         box.onclick = null;
 
         if (showMoreBtn) {
-          showMoreBtn.hidden = sliceEnd >= filtered.length;
+          showMoreBtn.hidden = filtered.length === 0 || sliceEnd >= filtered.length;
         }
       }
 
@@ -2370,7 +2372,9 @@
           resolveStatusMeta: resolveStatusMeta,
           readViewLocation: readViewLocation,
           normalizeBridgePayload: normalizeBridgePayload,
-          buildDemoData: buildDemoData
+          buildDemoData: buildDemoData,
+          renderOrdersList: renderOrdersList,
+          getState: function () { return state; }
         });
         return;
       }
