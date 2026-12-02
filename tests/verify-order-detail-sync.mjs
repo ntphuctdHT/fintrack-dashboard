@@ -14,6 +14,7 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /id="order-detail-dialog"/);
   assert.match(INDEX_HTML, /data-open-order-detail/);
   assert.match(INDEX_HTML, /data-toggle-lead-ctv/);
+  assert.doesNotMatch(INDEX_HTML, /Chỉnh rủi ro/);
   assert.match(INDEX_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Category ID<\/th>[\s\S]*?<th>Commission<\/th>/);
   assert.match(INDEX_HTML, /colspan="6"/);
   assert.match(INDEX_HTML, /Estimation approved date/);

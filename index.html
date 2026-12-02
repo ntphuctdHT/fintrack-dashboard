@@ -7468,7 +7468,6 @@
           var item = filtered[j];
           var split = computeLeadSplit(item, policy);
           var ctvCode = getLeadCtvCode(item, state.ctvField);
-          var isEditing = state.editingLeadId === item.conversionId;
           var isCancelled = item.statusInfo.key === "cancelled";
           var commClass = isCancelled
             ? "lead-commission lead-commission-cancelled"
@@ -7502,10 +7501,7 @@
             : '<div class="conversions-cell-title"><span class="status-label ' + split.riskMeta.cssClass + '">' +
               escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
               '</span></div>' +
-              '<div class="conversions-cell-sub">' +
-              (item.categoryId && item.categoryId !== "None" && !split.isManual ? '<span>Từ AT · </span>' : '') +
-              '<button type="button" class="btn-inline-risk" data-toggle-lead="' + escapeHtml(item.conversionId) + '" aria-expanded="' + (isEditing ? "true" : "false") + '">' +
-              (isEditing ? "Đóng chỉnh" : "Chỉnh rủi ro") + '</button></div>';
+              (item.categoryId && item.categoryId !== "None" && !split.isManual ? '<div class="conversions-cell-sub"><span>Từ AT</span></div>' : '');
 
           html +=
             '<tr class="conversions-row-main">' +
@@ -7557,87 +7553,9 @@
               '</form></td></tr>';
           }
 
-          if (isEditing && !isTnex) {
-            var editorIdRisk = "edit-risk-" + j;
-            html +=
-              '<tr><td colspan="6" class="conversions-editor-cell">' +
-              '<form class="lead-editor" data-lead-form="' +
-              escapeHtml(item.conversionId) +
-              '">' +
-              '<div class="field-group">' +
-              '<label class="field-label" for="' +
-              editorIdRisk +
-              '">Mức rủi ro</label>' +
-              '<select class="select-input" id="' +
-              editorIdRisk +
-              '" name="riskLevel">' +
-              '<option value="low"' +
-              (split.riskKey === "low" ? " selected" : "") +
-              ">Low (CTV " +
-              state.ctvRates.low.toFixed(2) +
-              "% / AT " +
-              state.atRates.low.toFixed(2) +
-              "%)</option>" +
-              '<option value="medium"' +
-              (split.riskKey === "medium" ? " selected" : "") +
-              ">Medium (CTV " +
-              state.ctvRates.medium.toFixed(2) +
-              "% / AT " +
-              state.atRates.medium.toFixed(2) +
-              "%)</option>" +
-              '<option value="high"' +
-              (split.riskKey === "high" ? " selected" : "") +
-              ">High (CTV " +
-              state.ctvRates.high.toFixed(2) +
-              "% / AT " +
-              state.atRates.high.toFixed(2) +
-              "%)</option>" +
-              "</select>" +
-              "</div>" +
-              '<div class="lead-editor-actions">' +
-              '<button type="submit" class="primary-btn">Lưu mức rủi ro</button>' +
-              '<button type="button" class="secondary-btn" data-cancel-lead>Đóng</button>' +
-              "</div>" +
-              "</form></td></tr>";
-          }
         }
         html += "</tbody></table></div>";
         container.innerHTML = html;
-
-        var toggleBtns = container.querySelectorAll("[data-toggle-lead]");
-        for (var t = 0; t < toggleBtns.length; t++) {
-          toggleBtns[t].addEventListener("click", function (ev) {
-            var cid = ev.currentTarget.getAttribute("data-toggle-lead");
-            state.editingLeadId = state.editingLeadId === cid ? null : cid;
-            renderLeads();
-          });
-        }
-
-        var editForms = container.querySelectorAll("[data-lead-form]");
-        for (var f = 0; f < editForms.length; f++) {
-          editForms[f].addEventListener("submit", function (ev) {
-            ev.preventDefault();
-            var form = ev.currentTarget;
-            var cid = form.getAttribute("data-lead-form");
-            var riskVal = form.elements.riskLevel ? form.elements.riskLevel.value : "";
-            var nextRisk = normalizeRiskLevel(riskVal) || state.defaultRisk;
-
-            state.leadRisks[cid] = nextRisk;
-            saveLeadRisksToStorage();
-            state.editingLeadId = null;
-            renderOverview();
-            renderLeads();
-            syncCtvBridgeToServer();
-          });
-        }
-
-        var cancelBtns = container.querySelectorAll("[data-cancel-lead]");
-        for (var c = 0; c < cancelBtns.length; c++) {
-          cancelBtns[c].addEventListener("click", function () {
-            state.editingLeadId = null;
-            renderLeads();
-          });
-        }
 
         var toggleCtvBtns = container.querySelectorAll("[data-toggle-lead-ctv]");
         for (var tc = 0; tc < toggleCtvBtns.length; tc++) {
@@ -10562,7 +10480,7 @@
             loadConversionsFromSupabase().then(function (dbRes) {
               if (dbRes && dbRes.available && Array.isArray(dbRes.rows)) {
                 state.leads = normalizeAndSortLeads(dbRes.rows);
-                if (!state.editingLeadId) {
+                if (!state.editingLeadId && !state.editingLeadCtvId) {
                   renderOverview();
                   renderLeads();
                   renderCtvListOnly();

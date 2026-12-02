@@ -103,7 +103,10 @@ test("ctv-view.html complies strictly with isolation, privacy, accessibility, an
   // Required accessibility & UX attributes/copy
   assert.equal((CTV_VIEW_HTML.match(/<h1\b/gi) || []).length, 1);
   assert.match(CTV_VIEW_HTML, /role="status"/);
-  assert.match(CTV_VIEW_HTML, /aria-pressed="true"/);
+  assert.doesNotMatch(CTV_VIEW_HTML, /id="filter-bar"/);
+  for (const header of ["Sales time", "Order ID", "Order Value", "Advertiser", "Customer Risk Rating"]) {
+    assert.ok(CTV_VIEW_HTML.includes(`<th>${header}</th>`), `Missing 5-column CTV header: ${header}`);
+  }
   assert.match(CTV_VIEW_HTML, /rel="noopener noreferrer"/);
   assert.match(CTV_VIEW_HTML, /const API_BASE = "";/);
   assert.match(CTV_VIEW_HTML, /AUTO_REFRESH_MS\s*=\s*15000/);

@@ -1326,13 +1326,6 @@
     <!-- Đơn hàng / Transactions -->
     <section class="card" aria-labelledby="orders-section-title" id="section-orders" hidden>
       <h2 class="section-title" id="orders-section-title">Lịch sử đơn hàng của bạn</h2>
-      <div class="filter-bar" id="filter-bar" role="group" aria-label="Lọc theo trạng thái đơn hàng">
-        <button type="button" class="filter-btn" data-status="all" aria-pressed="true">Tất cả</button>
-        <button type="button" class="filter-btn" data-status="pending" aria-pressed="false">⏳ Chờ duyệt</button>
-        <button type="button" class="filter-btn" data-status="approved" aria-pressed="false">✔ Đã duyệt</button>
-        <button type="button" class="filter-btn" data-status="reconciled" aria-pressed="false">✔✔ Đã đối soát</button>
-        <button type="button" class="filter-btn" data-status="cancelled" aria-pressed="false">✖ Đã huỷ</button>
-      </div>
       <div class="order-list-box" id="order-list-box"></div>
       <button type="button" class="btn-secondary btn-full" id="btn-show-more" hidden>Xem thêm</button>
     </section>
@@ -1877,24 +1870,11 @@
         var data = state.data;
         if (!data) return;
 
-        var filterBtns = document.querySelectorAll("#filter-bar .filter-btn");
-        for (var i = 0; i < filterBtns.length; i++) {
-          var st = filterBtns[i].getAttribute("data-status");
-          filterBtns[i].setAttribute("aria-pressed", st === state.filterStatus ? "true" : "false");
-        }
-
         var box = document.getElementById("order-list-box");
         var showMoreBtn = document.getElementById("btn-show-more");
         if (!box) return;
 
-        var filtered =
-          data.orders.length === 0
-            ? []
-            : state.filterStatus === "all"
-              ? data.orders
-              : data.orders.filter(function (o) {
-                return o.statusKey === state.filterStatus;
-              });
+        var filtered = data.orders;
 
         var sliceEnd = Math.min(state.visibleLimit, filtered.length);
         var rowsHtml =
@@ -2226,17 +2206,6 @@
       }
 
       function bindEvents() {
-        var filterBar = document.getElementById("filter-bar");
-        if (filterBar) {
-          filterBar.addEventListener("click", function (ev) {
-            var btn = ev.target.closest(".filter-btn[data-status]");
-            if (!btn) return;
-            state.filterStatus = btn.getAttribute("data-status") || "all";
-            state.visibleLimit = PAGE_SIZE;
-            renderOrdersList();
-          });
-        }
-
         var showMoreBtn = document.getElementById("btn-show-more");
         if (showMoreBtn) {
           showMoreBtn.addEventListener("click", function () {
