@@ -39,7 +39,7 @@ function loadLocalEnvFile() {
         }
       }
     }
-  } catch (_e) {}
+  } catch (_e) { }
 }
 loadLocalEnvFile();
 
@@ -604,26 +604,52 @@ async function getLeadsSnapshotFromSupabase() {
   }
 }
 
+function sanitizeSnapshotLead(l) {
+  const item = l && typeof l === "object" ? l : {};
+  const subs = item.subs && typeof item.subs === "object" ? item.subs : {};
+  const rawOrderId = item.orderId != null && String(item.orderId).trim() !== ""
+    ? String(item.orderId).trim()
+    : (item.order_id != null && String(item.order_id).trim() !== "" ? String(item.order_id).trim() : "");
+  const parsedTx = parseAccessTradeTransactionString(rawOrderId);
+  const cleanOrderRaw = parsedTx.orderIdToken || rawOrderId;
+  const sub2 = typeof subs.sub2 === "string" ? subs.sub2.trim() : "";
+  const utmCamp = typeof subs.utm_campaign === "string" ? subs.utm_campaign.trim() : "";
+  const ctvRef = typeof item.ctvRef === "string" && item.ctvRef.trim()
+    ? item.ctvRef.trim().toLowerCase()
+    : (sub2 || utmCamp).toLowerCase();
+  const categoryId = normalizeCategoryLabel(item.categoryId != null ? item.categoryId : item.category_id);
+  const apiRiskLevel =
+    normalizeRiskTier(item.apiRiskLevel) ||
+    normalizeRiskTier(categoryId);
+  return {
+    conversionId: String(item.conversionId || item.conversion_id || ""),
+    orderId: cleanOrderRaw ? maskOrderId(cleanOrderRaw) : "",
+    orderValue: Number.isFinite(Number(item.orderValue != null ? item.orderValue : item.order_value))
+      ? Math.round(Number(item.orderValue != null ? item.orderValue : item.order_value))
+      : 0,
+    campaignName: String(item.campaignName || item.advertiser || "Sản phẩm tài chính"),
+    timeRaw: String(item.timeRaw || item.sales_time || ""),
+    commission: Number.isFinite(Number(item.commission)) ? Math.round(Number(item.commission)) : 0,
+    statusKey: String(item.statusKey || "pending"),
+    ctvRef,
+    subs: {
+      sub1: typeof subs.sub1 === "string" ? subs.sub1.trim() : "",
+      sub2,
+      sub3: typeof subs.sub3 === "string" ? subs.sub3.trim() : "",
+      sub4: typeof subs.sub4 === "string" ? subs.sub4.trim() : "",
+      utm_campaign: utmCamp
+    },
+    apiRiskLevel,
+    categoryId,
+    statusDetail: normalizeStringField(item.statusDetail != null ? item.statusDetail : item.status_detail, 120),
+    statusDetailKey: normalizeStringField(item.statusDetailKey != null ? item.statusDetailKey : item.status_detail_key, 40)
+  };
+}
+
 async function saveLeadsSnapshotToSupabase(leadsList) {
   if (!Array.isArray(leadsList) || leadsList.length === 0) return false;
   try {
-    const clean = leadsList.slice(0, 2000).map((l) => {
-      const subs = l && l.subs && typeof l.subs === "object" ? l.subs : {};
-      return {
-        conversionId: String(l.conversionId || ""),
-        campaignName: String(l.campaignName || "Sản phẩm tài chính"),
-        timeRaw: String(l.timeRaw || ""),
-        commission: Number.isFinite(Number(l.commission)) ? Math.round(Number(l.commission)) : 0,
-        statusKey: String(l.statusKey || "pending"),
-        subs: {
-          sub1: typeof subs.sub1 === "string" ? subs.sub1.trim() : "",
-          sub2: typeof subs.sub2 === "string" ? subs.sub2.trim() : "",
-          sub3: typeof subs.sub3 === "string" ? subs.sub3.trim() : "",
-          sub4: typeof subs.sub4 === "string" ? subs.sub4.trim() : ""
-        },
-        apiRiskLevel: normalizeRiskTier(l.apiRiskLevel)
-      };
-    });
+    const clean = leadsList.slice(0, 2000).map(sanitizeSnapshotLead);
     const now = new Date();
     // Snapshot TTL: 10 phút (giảm tải 100% việc gọi AccessTrade liên tục)
     const expires = new Date(now.getTime() + 10 * 60000);
@@ -688,7 +714,7 @@ async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {
       if (dbSettings && Array.isArray(dbSettings.ctvList)) {
         collectFromList(dbSettings.ctvList);
       }
-    } catch (_e) {}
+    } catch (_e) { }
   }
 
   let healedAny = false;
@@ -1200,11 +1226,11 @@ function extractOrderDetailMeta(item, existingTracking) {
   const statusKey = mapServerLeadStatus(src.status, src.is_confirmed);
   const rejectionReason = normalizeStringField(
     src.rejection_reason ||
-      src.reason_rejected ||
-      src.reason_reject ||
-      firstProd.rejection_reason ||
-      firstProd.reason_rejected ||
-      tracking.rejection_reason,
+    src.reason_rejected ||
+    src.reason_reject ||
+    firstProd.rejection_reason ||
+    firstProd.reason_rejected ||
+    tracking.rejection_reason,
     180
   );
 
@@ -1483,8 +1509,8 @@ function mapAccessTradeItemToConversionRow(item) {
     item.order_value != null && item.order_value !== ""
       ? Number(item.order_value)
       : item.transaction_value != null && item.transaction_value !== ""
-      ? Number(item.transaction_value)
-      : Number(item.billing);
+        ? Number(item.transaction_value)
+        : Number(item.billing);
   const orderValue = Number.isFinite(rawOrderVal) ? rawOrderVal : 0;
   const rawComm = Number(item.commission);
   const commission = Number.isFinite(rawComm) ? rawComm : 0;
@@ -1561,7 +1587,7 @@ async function upsertConversionsBatch(rows) {
           const txt = await res.text();
           if (txt) detail += ": " + txt.slice(0, 160);
         }
-      } catch (_e) {}
+      } catch (_e) { }
       throw new Error("Ghi dữ liệu vào Supabase conversions thất bại (" + detail + ").");
     }
     totalUpserted += chunk.length;
@@ -1606,9 +1632,9 @@ async function enforceSharedSyncRateBudget(syncState) {
   let checkNow = Date.now();
   let recent = Array.isArray(syncState.rate_budget.recent_requests)
     ? syncState.rate_budget.recent_requests
-        .map((t) => new Date(t).getTime())
-        .filter((ms) => Number.isFinite(ms) && checkNow - ms < 60000)
-        .sort((a, b) => a - b)
+      .map((t) => new Date(t).getTime())
+      .filter((ms) => Number.isFinite(ms) && checkNow - ms < 60000)
+      .sort((a, b) => a - b)
     : [];
 
   if (recent.length >= 10) {
@@ -1668,7 +1694,7 @@ async function fetchTransactionsSyncPageWithRetry(queryParams, accessKey, syncSt
         if (body429 && Number.isFinite(Number(body429.retry_after))) {
           retrySec = Math.max(1, Number(body429.retry_after));
         }
-      } catch (_e) {}
+      } catch (_e) { }
       if (attempt < maxAttempts - 1) {
         const cappedWait = process.env.SYNC_TEST_FAST === "1"
           ? Math.min(200, retrySec * 10)
@@ -1988,7 +2014,7 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
       expires_at: "",
       run_id: runId
     };
-    await saveSyncStateRow(syncState).catch(() => {});
+    await saveSyncStateRow(syncState).catch(() => { });
   }
 }
 
@@ -1999,7 +2025,7 @@ async function getConversionsFromSupabase({ ctvRef = "", limit = 1000 } = {}) {
   let pathStr = `conversions?select=*&order=sales_time.desc&limit=${maxRows}`;
   if (ctvRef) {
     const refSafe = encodeURIComponent(String(ctvRef).trim().toLowerCase());
-    pathStr = `conversions?or=(ctv_ref.eq.${refSafe},sub2.eq.${refSafe},utm_campaign.eq.${refSafe})&select=*&order=sales_time.desc&limit=${maxRows}`;
+    pathStr = `conversions?or=(ctv_ref.eq.${refSafe},sub2.ilike.${refSafe},utm_campaign.ilike.${refSafe})&select=*&order=sales_time.desc&limit=${maxRows}`;
   }
   const res = await fetcher(pathStr, {
     headers: { Prefer: "count=exact" }
@@ -2151,8 +2177,8 @@ async function fetchAccessTradeEndpoint(endpointPath, since, until, accessKey) {
       if (response.status === 401 || response.status === 403) {
         const authErr = new Error(
           "Access Key không hợp lệ hoặc không có quyền truy cập (HTTP " +
-            response.status +
-            "). Vui lòng kiểm tra lại tại pub.accesstrade.vn."
+          response.status +
+          "). Vui lòng kiểm tra lại tại pub.accesstrade.vn."
         );
         authErr.statusCode = 502;
         throw authErr;
@@ -2283,8 +2309,8 @@ async function createAccessTradeTrackingLink({ campaignId, targetUrl, accessKey,
     if (response.status === 401 || response.status === 403) {
       const authErr = new Error(
         "Access Key không hợp lệ hoặc không có quyền tạo link (HTTP " +
-          response.status +
-          "). Vui lòng kiểm tra lại tại pub.accesstrade.vn."
+        response.status +
+        "). Vui lòng kiểm tra lại tại pub.accesstrade.vn."
       );
       authErr.statusCode = 502;
       throw authErr;
@@ -2344,8 +2370,8 @@ async function createAccessTradeTrackingLink({ campaignId, targetUrl, accessKey,
     errorList.length > 0
       ? "AccessTrade không tạo được link cho chiến dịch/URL này. Hãy kiểm tra xem tài khoản đã đăng ký và được duyệt chiến dịch chưa."
       : typeof body.message === "string" && body.message.trim()
-      ? body.message.trim()
-      : "AccessTrade không trả về aff_link cho chiến dịch này.";
+        ? body.message.trim()
+        : "AccessTrade không trả về aff_link cho chiến dịch này.";
   const failErr = new Error(msg);
   failErr.statusCode = 502;
   throw failErr;
@@ -2450,7 +2476,7 @@ async function resolveAccessTradeShortLink(rawUrl, allowedOrigin) {
     }
 
     if (response.body && typeof response.body.cancel === "function") {
-      response.body.cancel().catch(() => {});
+      response.body.cancel().catch(() => { });
     }
 
     if (response.status >= 300 && response.status < 400) {
@@ -2940,7 +2966,7 @@ async function resolveLegacyViewInput(rawInput, allowedOrigin = "") {
             providerLabel: entry.providerLabel || "is.gd (Dashboard)"
           };
         }
-      } catch (_ignoreCacheUrl) {}
+      } catch (_ignoreCacheUrl) { }
     }
   }
 
@@ -2967,7 +2993,7 @@ async function resolveLegacyViewInput(rawInput, allowedOrigin = "") {
       throw err;
     }
     if (response.body && typeof response.body.cancel === "function") {
-      response.body.cancel().catch(() => {});
+      response.body.cancel().catch(() => { });
     }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
@@ -2992,7 +3018,7 @@ async function resolveLegacyViewInput(rawInput, allowedOrigin = "") {
             currentUrlObj = nextUrlObj;
             continue;
           }
-        } catch (_ignoreAllowed) {}
+        } catch (_ignoreAllowed) { }
       }
       currentUrlObj = getAllowedShortenerUrl(nextUrlObj.toString());
       continue;
@@ -3451,7 +3477,7 @@ function triggerClickPersistToSupabase(ref) {
   if (bridgeState.mode === "demo" || !SUPABASE_URL || !SUPABASE_KEY) {
     return Promise.resolve();
   }
-  return recordClickInSupabase(ref).catch(() => {});
+  return recordClickInSupabase(ref).catch(() => { });
 }
 
 function getClickSummaryForRef(ref) {
@@ -3649,8 +3675,8 @@ function normalizeServerRawTransaction(raw, idx) {
     item.conversion_id != null && item.conversion_id !== ""
       ? String(item.conversion_id)
       : item.id != null && item.id !== ""
-      ? String(item.id)
-      : "HS-" + (idx + 1);
+        ? String(item.id)
+        : "HS-" + (idx + 1);
   const campaign =
     item.merchant ||
     item.campaign_name ||
@@ -3662,8 +3688,8 @@ function normalizeServerRawTransaction(raw, idx) {
     a != null && String(a).trim() !== ""
       ? String(a).trim()
       : b != null && String(b).trim() !== ""
-      ? String(b).trim()
-      : "";
+        ? String(b).trim()
+        : "";
   const subs = {
     sub1: pickSub(item.sub1, extra.sub1),
     sub2: pickSub(item.sub2, extra.sub2),
@@ -3677,8 +3703,8 @@ function normalizeServerRawTransaction(raw, idx) {
     item.order_value != null && item.order_value !== ""
       ? Number(item.order_value)
       : item.transaction_value != null && item.transaction_value !== ""
-      ? Number(item.transaction_value)
-      : Number(item.billing);
+        ? Number(item.transaction_value)
+        : Number(item.billing);
   return {
     conversionId: id,
     orderId: maskOrderId(rawOrderId),
@@ -3801,20 +3827,26 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   const leadRisks = policy.leadRisks || {};
   const ctvRefLower = String(ctv.ref || "").trim().toLowerCase();
 
-  let sourceLeads = Array.isArray(bridgeState.syncedLeads) ? bridgeState.syncedLeads : [];
+  const convLeads = [];
+  const snapshotLeads = [];
   let loadedFromConversionsDb = false;
   const effectiveKey = bridgeState.mode === "demo" ? "" : (bridgeRuntimeKey || ENV_ACCESSTRADE_KEY || (bridgeState && bridgeState.accessKey));
 
   if (bridgeState.mode !== "demo") {
-    // Ưu tiên đọc song song conversions và lượt click thật mới nhất của đúng CTV từ Supabase (hỗ trợ realtime đa serverless instance)
+    // Ưu tiên đọc song song conversions, snapshot cache và lượt click thật mới nhất từ Supabase (hỗ trợ realtime & đồng bộ đầy đủ với Admin)
     try {
-      const [convResult, dbClickEntry] = await Promise.all([
+      const [convResult, dbCache, dbClickEntry] = await Promise.all([
         getConversionsFromSupabase({ ctvRef: ctvRefLower, limit: 1000 }).catch(() => null),
+        getLeadsSnapshotFromSupabase().catch(() => null),
         getClickForRefFromSupabase(ctv.ref).catch(() => null)
       ]);
       if (convResult && Array.isArray(convResult.rows) && convResult.rows.length > 0) {
         loadedFromConversionsDb = true;
-        sourceLeads = convResult.rows.map(normalizeConversionRowToLead);
+        for (const r of convResult.rows) {
+          const leadObj = normalizeConversionRowToLead(r);
+          leadObj._fromConversionsDb = true;
+          convLeads.push(leadObj);
+        }
       }
       if (dbClickEntry) {
         const prevMem = bridgeState.clickStats && bridgeState.clickStats[ctv.ref];
@@ -3822,13 +3854,6 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
           bridgeState.clickStats[ctv.ref] = dbClickEntry;
         }
       }
-    } catch (_convErr) {}
-
-    if (!loadedFromConversionsDb) {
-      let dbCache = null;
-      try {
-        dbCache = await getLeadsSnapshotFromSupabase();
-      } catch (_cacheErr) {}
 
       let cachedLeads = null;
       let expiresAt = null;
@@ -3840,14 +3865,12 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
           cachedLeads = dbCache;
         }
       }
-
       const isExpired = !expiresAt || Date.now() > new Date(expiresAt).getTime();
 
       if (cachedLeads && cachedLeads.length > 0) {
-        sourceLeads = cachedLeads;
+        for (const cl of cachedLeads) snapshotLeads.push(cl);
         bridgeState.syncedLeads = cachedLeads;
-
-        if (isExpired && effectiveKey) {
+        if (!loadedFromConversionsDb && isExpired && effectiveKey) {
           try {
             const now = new Date();
             const start = new Date(now.getTime() - 29 * 86400000);
@@ -3858,13 +3881,14 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             );
             const freshLeads = rawList.map(normalizeServerRawTransaction);
             if (freshLeads.length > 0) {
-              sourceLeads = freshLeads;
+              snapshotLeads.length = 0;
+              for (const fl of freshLeads) snapshotLeads.push(fl);
               bridgeState.syncedLeads = freshLeads;
-              saveLeadsSnapshotToSupabase(freshLeads).catch(() => {});
+              saveLeadsSnapshotToSupabase(freshLeads).catch(() => { });
             }
-          } catch (_fetchErr) {}
+          } catch (_fetchErr) { }
         }
-      } else if (effectiveKey) {
+      } else if (!loadedFromConversionsDb && effectiveKey) {
         try {
           const now = new Date();
           const start = new Date(now.getTime() - 29 * 86400000);
@@ -3873,15 +3897,34 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             formatServerYmdGmt7(now),
             effectiveKey
           );
-          sourceLeads = rawList.map(normalizeServerRawTransaction);
-          if (sourceLeads.length > 0) {
-            bridgeState.syncedLeads = sourceLeads;
-            saveLeadsSnapshotToSupabase(sourceLeads).catch(() => {});
+          const freshLeads = rawList.map(normalizeServerRawTransaction);
+          if (freshLeads.length > 0) {
+            for (const fl of freshLeads) snapshotLeads.push(fl);
+            bridgeState.syncedLeads = freshLeads;
+            saveLeadsSnapshotToSupabase(freshLeads).catch(() => {});
           }
-        } catch (_ignoreFetchErr) {}
+        } catch (_ignoreFetchErr) { }
       }
-    }
+    } catch (_convErr) {}
   }
+
+  // Hợp nhất dữ liệu từ conversions DB + snapshot/memory (khử trùng theo conversionId, ưu tiên conversions DB)
+  const memLeads = Array.isArray(bridgeState.syncedLeads) ? bridgeState.syncedLeads : [];
+  const sourceLeads = [];
+  const seenLeadIds = new Set();
+  const pushUniqueLead = (l) => {
+    if (!l || typeof l !== "object") return;
+    const cid = l.conversionId != null && String(l.conversionId).trim() !== "" ? String(l.conversionId).trim() : "";
+    const dedupKey = cid || ((l.orderId || "") + "|" + (l.timeRaw || "") + "|" + (l.campaignName || ""));
+    if (dedupKey && seenLeadIds.has(dedupKey)) return;
+    if (dedupKey) seenLeadIds.add(dedupKey);
+    sourceLeads.push(l);
+  };
+  for (const cl of convLeads) pushUniqueLead(cl);
+  if (bridgeState.mode !== "demo") {
+    for (const sl of snapshotLeads) pushUniqueLead(sl);
+  }
+  for (const ml of memLeads) pushUniqueLead(ml);
 
   const clickInfo = getClickSummaryForRef(ctv.ref);
   const orders = [];
@@ -3898,27 +3941,33 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
 
   for (const lead of sourceLeads) {
     const subs = lead && lead.subs ? lead.subs : {};
-    const leadRefVal = loadedFromConversionsDb
-      ? String(lead.ctvRef || subs.sub2 || subs.utm_campaign || "").trim().toLowerCase()
-      : String(subs[ctvField] || subs.utm_campaign || "").trim().toLowerCase();
+    const leadRefVal = lead._fromConversionsDb
+      ? String(lead.ctvRef || subs[ctvField] || subs.sub2 || subs.utm_campaign || "").trim().toLowerCase()
+      : String(subs[ctvField] || lead.ctvRef || subs.sub2 || subs.utm_campaign || "").trim().toLowerCase();
     if (leadRefVal !== ctvRefLower) continue;
 
     const status = mapViewOrderStatus(lead.statusKey);
     const leadProjectKey = resolveServerLeadProjectKey(lead.campaignName);
 
     let ctvComm = 0;
-    if (status !== "cancelled") {
-      if (leadProjectKey === "tnex") {
+    let effectiveRiskKey = "";
+    if (leadProjectKey === "tnex") {
+      if (status !== "cancelled") {
         ctvComm = Math.round((Number(lead.commission) || 0) * (2.0 / 2.5));
-      } else if (leadProjectKey === "vpbank") {
+      }
+    } else if (leadProjectKey === "vpbank") {
+      if (status !== "cancelled") {
         ctvComm = Math.round((Number(lead.commission) || 0) * (2.0 / 2.5));
-      } else {
-        const riskKey =
-          normalizeRiskTier(leadRisks[lead.conversionId]) ||
-          normalizeRiskTier(lead.apiRiskLevel) ||
-          defaultRisk;
-        const atRate = Number(atRates[riskKey]) > 0 ? Number(atRates[riskKey]) : DEFAULT_AT_RATES[riskKey];
-        const ctvRate = Number(ctvRates[riskKey]) >= 0 ? Number(ctvRates[riskKey]) : DEFAULT_CTV_RATES[riskKey];
+      }
+    } else {
+      effectiveRiskKey =
+        normalizeRiskTier(leadRisks[lead.conversionId]) ||
+        normalizeRiskTier(lead.apiRiskLevel) ||
+        normalizeRiskTier(lead.categoryId) ||
+        defaultRisk;
+      if (status !== "cancelled") {
+        const atRate = Number(atRates[effectiveRiskKey]) > 0 ? Number(atRates[effectiveRiskKey]) : DEFAULT_AT_RATES[effectiveRiskKey];
+        const ctvRate = Number(ctvRates[effectiveRiskKey]) >= 0 ? Number(ctvRates[effectiveRiskKey]) : DEFAULT_CTV_RATES[effectiveRiskKey];
         ctvComm = Math.round((Number(lead.commission) || 0) * (ctvRate / atRate));
       }
     }
@@ -3934,20 +3983,27 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       ? maskOrderId(String(lead.orderId).trim())
       : String(lead.conversionId || "").trim();
     const displayOrderId = rawOrderId.includes("****") ? rawOrderId.slice(0, 36) : rawOrderId.slice(0, 6);
+
+    // Ánh xạ Category ID từ dự án VietCredit (hoặc dự án có risk tier) sang Customer Risk Rating cho trang CTV
+    const riskCapitalized = effectiveRiskKey
+      ? effectiveRiskKey.charAt(0).toUpperCase() + effectiveRiskKey.slice(1)
+      : "";
+    const rawCatNorm = normalizeCategoryLabel(lead.categoryId);
+    const customerRiskRating =
+      leadProjectKey === "tnex"
+        ? ""
+        : (riskCapitalized || (rawCatNorm && rawCatNorm !== "None" ? rawCatNorm : ""));
+
     orders.push({
       id: displayOrderId,
       campaign: String(lead.campaignName || "Sản phẩm tài chính"),
       order_value: Number.isFinite(Number(lead.orderValue)) ? Number(lead.orderValue) : 0,
       time: String(lead.timeRaw || ""),
-      click_time: String(lead.clickTime || ""),
-      category_id: String(lead.categoryId || ""),
+      category_id: customerRiskRating,
+      customer_risk_rating: customerRiskRating,
       status,
       status_detail: String(lead.statusDetail || ""),
-      status_detail_key: String(lead.statusDetailKey || ""),
-      product_name: String(lead.productName || ""),
-      product_qty: Number(lead.productQty) || 0,
-      rejection_reason: String(lead.rejectionReason || ""),
-      est_approved_date: String(lead.estApprovedDate || "")
+      status_detail_key: String(lead.statusDetailKey || "")
     });
   }
 
@@ -3981,9 +4037,9 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       note: DEFAULT_PROJECT_NOTE
     },
     commission_policy: {
-      low:    Number(ctvRates.low)    > 0 ? Number(ctvRates.low)    : DEFAULT_CTV_RATES.low,
+      low: Number(ctvRates.low) > 0 ? Number(ctvRates.low) : DEFAULT_CTV_RATES.low,
       medium: Number(ctvRates.medium) > 0 ? Number(ctvRates.medium) : DEFAULT_CTV_RATES.medium,
-      high:   Number(ctvRates.high)   > 0 ? Number(ctvRates.high)   : DEFAULT_CTV_RATES.high
+      high: Number(ctvRates.high) > 0 ? Number(ctvRates.high) : DEFAULT_CTV_RATES.high
     },
     badges: (bridgeState.policy && bridgeState.policy.ctvBadges) || null,
     extra_stats: (bridgeState.policy && bridgeState.policy.ctvExtraStats && bridgeState.policy.ctvExtraStats[ctv.ref]) || null
@@ -4115,7 +4171,7 @@ const server = http.createServer(async (req, res) => {
           if (retryObj && retryObj.protocol === "https:" && isAllowedOutboundSalesHost(retryObj.hostname)) {
             destObj = retryObj;
           }
-        } catch (_e2) {}
+        } catch (_e2) { }
       }
     }
 
@@ -4174,7 +4230,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
-    } catch (_e) {}
+    } catch (_e) { }
 
     // Tuyệt đối không trả accessKey hay mã xem bí mật (view) qua /api/admin/bootstrap
     const sanitizedCtvList = (Array.isArray(ctvList) ? ctvList : []).map((c) => ({
@@ -4222,10 +4278,10 @@ const server = http.createServer(async (req, res) => {
         ctvList = healed.list;
         bridgeState.ctvList = healed.list;
         if (healed.healedAny && SUPABASE_URL && SUPABASE_KEY) {
-          saveCtvsToSupabase(ctvList, false).catch(() => {});
+          saveCtvsToSupabase(ctvList, false).catch(() => { });
         }
       }
-    } catch (_e) {}
+    } catch (_e) { }
 
     const viewsByRef = {};
     for (const c of ctvList) {
@@ -4269,7 +4325,7 @@ const server = http.createServer(async (req, res) => {
           bridgeState.ctvList = dbCtvs;
         }
         await hydrateBridgeSettingsFromSupabase(false);
-      } catch (_e) {}
+      } catch (_e) { }
     }
 
     const ctvIdx = (Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : []).findIndex(
@@ -4334,7 +4390,7 @@ const server = http.createServer(async (req, res) => {
     if (resolved.resolvedUrl) {
       try {
         targetOrigin = new URL(resolved.resolvedUrl).origin;
-      } catch (_ignoreOrigin) {}
+      } catch (_ignoreOrigin) { }
     }
     const canonicalFullViewUrl = targetOrigin.replace(/\/+$/, "") + "/xem/" + restoredCode;
     const deleteShortKeys = [];
@@ -4365,7 +4421,7 @@ const server = http.createServer(async (req, res) => {
       await Promise.all([
         promotePrimary ? saveCtvsToSupabase([bridgeState.ctvList[ctvIdx]], false) : Promise.resolve(true),
         persistBridgeSettingsSafe({ deleteShortKeys })
-      ]).catch(() => {});
+      ]).catch(() => { });
     }
     bridgeState.ctvShortLinks = stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks);
 
@@ -4378,12 +4434,12 @@ const server = http.createServer(async (req, res) => {
       shortCacheKey: resolved.shortUrl ? ("short_auto|" + canonicalFullViewUrl) : "",
       shortEntry: storedShortEntry
         ? {
-            shortUrl: storedShortEntry.shortUrl,
-            fullUrl: storedShortEntry.fullUrl,
-            provider: storedShortEntry.provider,
-            providerLabel: storedShortEntry.providerLabel,
-            createdAt: storedShortEntry.createdAt
-          }
+          shortUrl: storedShortEntry.shortUrl,
+          fullUrl: storedShortEntry.fullUrl,
+          provider: storedShortEntry.provider,
+          providerLabel: storedShortEntry.providerLabel,
+          createdAt: storedShortEntry.createdAt
+        }
         : null,
       legacyViews: bridgeState.legacyViews[refLower] || []
     });
@@ -4402,7 +4458,7 @@ const server = http.createServer(async (req, res) => {
             }
           }
         }
-      } catch (_e) {}
+      } catch (_e) { }
     }
     sendJson(res, 200, {
       ok: true,
@@ -4462,21 +4518,7 @@ const server = http.createServer(async (req, res) => {
     if (Array.isArray(body.leads)) {
       for (const l of body.leads.slice(0, 2000)) {
         if (!l || typeof l !== "object") continue;
-        const subs = l.subs && typeof l.subs === "object" ? l.subs : {};
-        cleanLeads.push({
-          conversionId: String(l.conversionId || ""),
-          campaignName: String(l.campaignName || "Sản phẩm tài chính"),
-          timeRaw: String(l.timeRaw || ""),
-          commission: Number.isFinite(Number(l.commission)) ? Math.round(Number(l.commission)) : 0,
-          statusKey: String(l.statusKey || "pending"),
-          subs: {
-            sub1: typeof subs.sub1 === "string" ? subs.sub1.trim() : "",
-            sub2: typeof subs.sub2 === "string" ? subs.sub2.trim() : "",
-            sub3: typeof subs.sub3 === "string" ? subs.sub3.trim() : "",
-            sub4: typeof subs.sub4 === "string" ? subs.sub4.trim() : ""
-          },
-          apiRiskLevel: normalizeRiskTier(l.apiRiskLevel)
-        });
+        cleanLeads.push(sanitizeSnapshotLead(l));
       }
     }
 
@@ -4572,7 +4614,7 @@ const server = http.createServer(async (req, res) => {
       if (cleanLeads.length > 0) {
         supaPromises.push(saveLeadsSnapshotToSupabase(cleanLeads));
       }
-      await Promise.all(supaPromises).catch(() => {});
+      await Promise.all(supaPromises).catch(() => { });
     }
 
     sendJson(res, 200, {
@@ -4588,7 +4630,7 @@ const server = http.createServer(async (req, res) => {
     let body = {};
     try {
       body = await readJsonBody(req, 16384);
-    } catch (_e) {}
+    } catch (_e) { }
     const ctvId = String(body.ctvId || body.id || "").trim();
     const ref = String(body.ref || "").trim();
     if (ctvId || ref) {
@@ -4616,7 +4658,7 @@ const server = http.createServer(async (req, res) => {
           accessKey: bridgeState.accessKey,
           ctvList: bridgeState.ctvList
         }));
-        await Promise.all(delTasks).catch(() => {});
+        await Promise.all(delTasks).catch(() => { });
       }
     }
     sendJson(res, 200, { ok: true, count: bridgeState.ctvList.length });
@@ -4772,7 +4814,7 @@ const server = http.createServer(async (req, res) => {
     let body = {};
     try {
       body = await readJsonBody(req, 16384);
-    } catch (_e) {}
+    } catch (_e) { }
     const mode = body && body.mode === "backfill" ? "backfill" : "incremental";
     const weekIndex = body && body.weekIndex != null ? body.weekIndex : 0;
     const limit = body && body.limit != null ? body.limit : 200;
@@ -4879,7 +4921,7 @@ const server = http.createServer(async (req, res) => {
       const sanitizedData = Array.isArray(data) ? data.map(sanitizeTransactionItemForClient) : [];
       if (sanitizedData.length > 0 && bridgeState.mode !== "demo") {
         const normalized = sanitizedData.map(normalizeServerRawTransaction);
-        saveLeadsSnapshotToSupabase(normalized).catch(() => {});
+        saveLeadsSnapshotToSupabase(normalized).catch(() => { });
       }
       sendJson(res, 200, { data: sanitizedData });
     } catch (err) {

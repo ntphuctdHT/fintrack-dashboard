@@ -13,10 +13,15 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   // 1. UI structure checks
   assert.match(INDEX_HTML, /id="order-detail-dialog"/);
   assert.match(INDEX_HTML, /data-open-order-detail/);
+  assert.match(INDEX_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Category ID<\/th>[\s\S]*?<th>Commission<\/th>/);
+  assert.match(INDEX_HTML, /colspan="6"/);
   assert.match(INDEX_HTML, /Estimation approved date/);
   assert.match(INDEX_HTML, /Rejection reason/);
+  assert.match(CTV_VIEW_HTML, /Customer Risk Rating:/);
   assert.match(CTV_VIEW_HTML, /Tiến độ hồ sơ:/);
-  assert.match(CTV_VIEW_HTML, /Lý do từ chối:/);
+  assert.doesNotMatch(CTV_VIEW_HTML, /Lý do từ chối:/);
+  assert.doesNotMatch(CTV_VIEW_HTML, /Thời gian nhấp:/);
+  assert.doesNotMatch(CTV_VIEW_HTML, /Dự kiến đối soát:/);
 
   const conversionsDb = new Map();
   const syncStateDb = {};
@@ -262,14 +267,50 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
 
     const vcViewOrder = viewJson.orders.find((o) => o.campaign === "vcredit2026");
     assert.equal(vcViewOrder.category_id, "Medium");
+    assert.equal(vcViewOrder.customer_risk_rating, "Medium");
     assert.equal(vcViewOrder.commission, undefined, "Per-order commission must stay hidden from CTV");
     assert.equal(vcViewOrder.device_type, undefined, "Device info must stay hidden from CTV");
+    assert.equal(vcViewOrder.click_time, undefined, "Order detail click_time must NOT be exposed on CTV view");
+    assert.equal(vcViewOrder.est_approved_date, undefined, "Order detail est_approved_date must NOT be exposed on CTV view");
 
     const tnexRejectView = viewJson.orders.find((o) => o.id === "ng*****uong039*******");
     assert.equal(tnexRejectView.status_detail, "❌ Hồ sơ bị từ chối");
-    assert.equal(tnexRejectView.rejection_reason, "Hồ sơ chưa đủ điều kiện");
-    assert.equal(tnexRejectView.click_time, "2026-11-27T16:07:57+07:00");
-    assert.equal(tnexRejectView.est_approved_date, "18/12/2026");
+    assert.equal(tnexRejectView.customer_risk_rating, "");
+    assert.equal(tnexRejectView.rejection_reason, undefined, "Order detail rejection_reason must NOT be exposed on CTV view");
+    assert.equal(tnexRejectView.click_time, undefined);
+    assert.equal(tnexRejectView.est_approved_date, undefined);
+
+    // Also verify Admin bridge sync leads (including orderId, orderValue, categoryId, statusDetail) merge seamlessly with conversions DB on CTV view
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [{ id: "c1", name: "Minh", ref: "aa001", view: "aa001viewcode998877", active: true }],
+        leads: [
+          {
+            conversionId: "8888881",
+            orderId: "130999888F1",
+            orderValue: 30000000,
+            campaignName: "vcredit2026",
+            timeRaw: "2026-11-28T10:00:00+07:00",
+            commission: 735000,
+            statusKey: "approved",
+            ctvRef: "aa001",
+            subs: { sub2: "aa001" },
+            categoryId: "Low",
+            apiRiskLevel: "low"
+          }
+        ]
+      })
+    });
+    const mergedViewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/aa001viewcode998877`);
+    assert.equal(mergedViewRes.status, 200);
+    const mergedViewJson = await mergedViewRes.json();
+    assert.equal(mergedViewJson.totals.total, 4, "CTV view must merge Admin snapshot leads + Supabase conversions without dropping either");
+    const extraBridgeOrder = mergedViewJson.orders.find((o) => o.id === "13*****88F1" || o.order_value === 30000000);
+    assert.ok(extraBridgeOrder, "Bridge-synced order must appear on CTV view with accurate order_value and Customer Risk Rating");
+    assert.equal(extraBridgeOrder.customer_risk_rating, "Low");
   } finally {
     child.kill();
     mockUpstream.close();
@@ -360,28 +401,25 @@ test("index.html and ctv-view.html client normalization handles Category ID and 
         campaign: "tnex_vay",
         order_value: 0,
         time: "2026-11-27T16:04:00+07:00",
-        click_time: "2026-11-27T16:07:57+07:00",
         category_id: "None",
         status: "cancelled",
         status_detail: "❌ Hồ sơ bị từ chối",
-        status_detail_key: "rejected",
-        rejection_reason: "Hồ sơ chưa đủ điều kiện",
-        est_approved_date: "18/12/2026"
+        status_detail_key: "rejected"
       },
       {
-        id: "130113733F3",
+        id: "13*****33F3",
         campaign: "vcredit2026",
         order_value: 15000000,
         time: "2026-11-26T13:32:26+07:00",
         category_id: "High",
+        customer_risk_rating: "High",
         status: "pending"
       }
     ]
   });
-  assert.equal(ctvPayload.orders[0].categoryId, ""); // "None" omitted cleanly on CTV UI
+  assert.equal(ctvPayload.orders[0].customerRiskRating, ""); // "None" omitted cleanly on CTV UI
   assert.equal(ctvPayload.orders[0].statusDetail, "❌ Hồ sơ bị từ chối");
-  assert.equal(ctvPayload.orders[0].rejectionReason, "Hồ sơ chưa đủ điều kiện");
-  assert.equal(ctvPayload.orders[0].estApprovedDate, "18/12/2026");
-  assert.equal(ctvPayload.orders[0].clickTimeText.length > 0, true);
-  assert.equal(ctvPayload.orders[1].categoryId, "High");
+  assert.equal(ctvPayload.orders[0].clickTimeText, undefined);
+  assert.equal(ctvPayload.orders[0].rejectionReason, undefined);
+  assert.equal(ctvPayload.orders[1].customerRiskRating, "High");
 });

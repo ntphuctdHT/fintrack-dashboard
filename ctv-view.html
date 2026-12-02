@@ -614,8 +614,17 @@
       background-color: var(--c-hover);
     }
 
-    .order-detail-note {
+    .order-risk-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background-color: var(--c-bg);
       color: var(--c-ink);
+      border: 1px solid var(--c-border);
+      white-space: nowrap;
     }
 
     /* Responsive mở rộng trên Desktop */
@@ -1523,9 +1532,10 @@
           }
 
           var rawOrderId = item.id != null ? String(item.id).trim() : String(i + 1);
-          var clickDt = item.click_time ? parseVietnamTime(item.click_time) : null;
-          var rawCat = typeof item.category_id === "string" ? item.category_id.trim() : "";
-          var displayCat = rawCat && rawCat.toLowerCase() !== "none" ? rawCat : "";
+          var rawRisk = typeof item.customer_risk_rating === "string" && item.customer_risk_rating.trim()
+            ? item.customer_risk_rating.trim()
+            : (typeof item.category_id === "string" ? item.category_id.trim() : "");
+          var customerRiskRating = rawRisk && rawRisk.toLowerCase() !== "none" ? rawRisk : "";
           orders.push({
             id: rawOrderId.indexOf("****") !== -1 ? rawOrderId.slice(0, 36) : rawOrderId.slice(0, 6),
             campaign:
@@ -1536,13 +1546,9 @@
             timestampMs: dt ? dt.getTime() : 0,
             dayMonth: formatVietnamDayMonth(dt),
             timeFullText: dt ? formatVietnamClockTime(dt) : "",
-            clickTimeText: clickDt ? formatVietnamClockTime(clickDt) : "",
-            categoryId: displayCat,
+            customerRiskRating: customerRiskRating,
             statusDetail: typeof item.status_detail === "string" ? item.status_detail.trim() : "",
             statusDetailKey: typeof item.status_detail_key === "string" ? item.status_detail_key.trim() : "",
-            productName: typeof item.product_name === "string" ? item.product_name.trim() : "",
-            estApprovedDate: typeof item.est_approved_date === "string" ? item.est_approved_date.trim() : "",
-            rejectionReason: typeof item.rejection_reason === "string" ? item.rejection_reason.trim() : "",
             statusKey: statusMeta.key,
             statusLabel: statusMeta.label,
             badgeClass: statusMeta.badgeClass,
@@ -1658,9 +1664,9 @@
             commission: 1250000
           },
           orders: [
-            { id: "494045812", campaign: "Tin Vay VietCredit", order_value: 20000000, time: isoDaysAgo(0, 11, 20), status: "pending", commission: 250000 },
-            { id: "494045799", campaign: "Mở tài khoản TNEX", order_value: 15000000, time: isoDaysAgo(0, 9, 15), status: "approved", commission: 300000 },
-            { id: "494045787", campaign: "Tin Vay VietCredit", order_value: 20000000, time: isoDaysAgo(1, 16, 40), status: "approved", commission: 250000 },
+            { id: "494045812", campaign: "Tin Vay VietCredit", order_value: 20000000, time: isoDaysAgo(0, 11, 20), customer_risk_rating: "High", status: "pending", commission: 250000 },
+            { id: "494045799", campaign: "Mở tài khoản TNEX", order_value: 15000000, time: isoDaysAgo(0, 9, 15), status: "approved", status_detail: "📝 Đã điền form", status_detail_key: "form_filled", commission: 300000 },
+            { id: "494045787", campaign: "Tin Vay VietCredit", order_value: 20000000, time: isoDaysAgo(1, 16, 40), customer_risk_rating: "Medium", status: "approved", commission: 250000 },
             { id: "494045764", campaign: "Mở tài khoản MB Bank", order_value: 0, time: isoDaysAgo(2, 14, 10), status: "reconciled", commission: 85000 },
             { id: "494045731", campaign: "Vay tiêu dùng Shinhan", order_value: 30000000, time: isoDaysAgo(3, 10, 5), status: "pending", commission: 200000 },
             { id: "494045708", campaign: "Thẻ tín dụng VIB", order_value: 0, time: isoDaysAgo(4, 15, 30), status: "cancelled", commission: 0 },
@@ -1842,30 +1848,19 @@
             order.statusDetail !== order.statusLabel &&
             (order.statusDetailKey === "form_filled" || order.statusDetailKey === "rejected")
           );
+          var riskInlineHtml = order.customerRiskRating
+            ? ' <span class="order-risk-pill">Customer Risk Rating: ' + escapeHtml(order.customerRiskRating) + '</span>'
+            : '';
           var drawerRows =
-            '<div class="order-detail-row"><span class="order-detail-label">Mã đơn:</span><span class="order-detail-val">' + escapeHtml(order.id) + '</span></div>' +
-            '<div class="order-detail-row"><span class="order-detail-label">Chiến dịch:</span><span class="order-detail-val">' + escapeHtml(order.campaign) + '</span></div>' +
-            (order.categoryId
-              ? '<div class="order-detail-row"><span class="order-detail-label">Hạng mục:</span><span class="order-detail-val">' + escapeHtml(order.categoryId) + '</span></div>'
-              : '') +
-            (order.statusDetail
+            '<div class="order-detail-row"><span class="order-detail-label">Sales time:</span><span class="order-detail-val">' + escapeHtml(order.timeFullText || order.dayMonth) + '</span></div>' +
+            '<div class="order-detail-row"><span class="order-detail-label">Order ID:</span><span class="order-detail-val">' + escapeHtml(order.id) + '</span></div>' +
+            '<div class="order-detail-row"><span class="order-detail-label">Order Value:</span><span class="order-detail-val">' + escapeHtml(order.orderValue > 0 ? formatVnd(order.orderValue) : "—") + '</span></div>' +
+            '<div class="order-detail-row"><span class="order-detail-label">Advertiser:</span><span class="order-detail-val">' + escapeHtml(order.campaign) + '</span></div>' +
+            '<div class="order-detail-row"><span class="order-detail-label">Customer Risk Rating:</span><span class="order-detail-val">' + escapeHtml(order.customerRiskRating || "—") + '</span></div>' +
+            (showStepInline
               ? '<div class="order-detail-row"><span class="order-detail-label">Tiến độ hồ sơ:</span><span class="order-detail-val">' + escapeHtml(order.statusDetail) + '</span></div>'
               : '') +
-            (order.productName
-              ? '<div class="order-detail-row"><span class="order-detail-label">Sản phẩm:</span><span class="order-detail-val">' + escapeHtml(order.productName) + '</span></div>'
-              : '') +
-            '<div class="order-detail-row"><span class="order-detail-label">Giá trị đơn:</span><span class="order-detail-val">' + escapeHtml(order.orderValue > 0 ? formatVnd(order.orderValue) : "—") + '</span></div>' +
-            (order.clickTimeText
-              ? '<div class="order-detail-row"><span class="order-detail-label">Thời gian nhấp:</span><span class="order-detail-val">' + escapeHtml(order.clickTimeText) + '</span></div>'
-              : '') +
-            '<div class="order-detail-row"><span class="order-detail-label">Thời gian phát sinh:</span><span class="order-detail-val">' + escapeHtml(order.timeFullText || order.dayMonth) + '</span></div>' +
-            (order.estApprovedDate
-              ? '<div class="order-detail-row"><span class="order-detail-label">Dự kiến đối soát:</span><span class="order-detail-val">' + escapeHtml(order.estApprovedDate) + '</span></div>'
-              : '') +
-            '<div class="order-detail-row"><span class="order-detail-label">Trạng thái:</span><span class="order-detail-val">' + escapeHtml(order.statusLabel) + '</span></div>' +
-            (order.rejectionReason
-              ? '<div class="order-detail-row"><span class="order-detail-label">Lý do từ chối:</span><span class="order-detail-val order-detail-note">' + escapeHtml(order.rejectionReason) + '</span></div>'
-              : '');
+            '<div class="order-detail-row"><span class="order-detail-label">Trạng thái:</span><span class="order-detail-val">' + escapeHtml(order.statusLabel) + '</span></div>';
 
           itemsHtml +=
             '<li class="order-item" id="order-card-' + k + '">' +
@@ -1875,7 +1870,7 @@
             '<span class="order-meta">' + (order.orderValue > 0 ? escapeHtml(formatVnd(order.orderValue)) : "—") + '</span>' +
             '</div>' +
             '<div class="order-bottom">' +
-            '<span class="order-meta">Mã ' + escapeHtml(order.id) + ' · ' + escapeHtml(order.dayMonth) + (showStepInline ? ' <span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') + '</span>' +
+            '<span class="order-meta">Mã ' + escapeHtml(order.id) + ' · ' + escapeHtml(order.dayMonth) + riskInlineHtml + (showStepInline ? ' <span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') + '</span>' +
             '<div class="order-status-wrap">' +
             '<span class="status-badge ' + escapeHtml(order.badgeClass) + '">' + escapeHtml(order.statusLabel) + '</span>' +
             '<span class="order-chevron" id="order-chevron-' + k + '">▾</span>' +

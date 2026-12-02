@@ -1757,7 +1757,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: var(--text-sm);
-      min-width: 720px;
+      min-width: 820px;
     }
 
     .conversions-table th {
@@ -6297,12 +6297,18 @@
           var compactLeads = (state.leads || []).slice(0, 1500).map(function (l) {
             return {
               conversionId: l.conversionId,
+              orderId: l.orderId || "",
+              orderValue: Number.isFinite(Number(l.orderValue)) ? Math.round(Number(l.orderValue)) : 0,
               campaignName: l.campaignName,
               timeRaw: l.timeRaw,
               commission: l.commission,
               statusKey: l.statusInfo ? l.statusInfo.key : "pending",
+              ctvRef: l.ctvRef || "",
               subs: l.subs || {},
-              apiRiskLevel: l.apiRiskLevel || ""
+              apiRiskLevel: l.apiRiskLevel || "",
+              categoryId: l.categoryId || "",
+              statusDetail: l.statusDetail || "",
+              statusDetailKey: l.statusDetailKey || ""
             };
           });
           return adminFetch(ep, {
@@ -7390,12 +7396,13 @@
           return;
         }
 
-        var html = '<div class="conversions-table-wrap"><table class="conversions-table" aria-label="Bảng hồ sơ giao dịch 5 cột">' +
+        var html = '<div class="conversions-table-wrap"><table class="conversions-table" aria-label="Bảng hồ sơ giao dịch 6 cột">' +
           '<thead><tr>' +
           '<th>Sales time</th>' +
           '<th>Order ID</th>' +
-          '<th>Order value</th>' +
+          '<th>Order Value</th>' +
           '<th>Advertiser</th>' +
+          '<th>Category ID</th>' +
           '<th>Commission</th>' +
           '</tr></thead><tbody>';
 
@@ -7428,6 +7435,17 @@
                 : "status-detail-pill";
           var showDetailPill = Boolean(item.statusDetail && (isTnex || item.productId || item.rejectionReason));
 
+          var categoryCellHtml = isTnex
+            ? '<div class="conversions-cell-title">' + escapeHtml(item.categoryId || "None") + '</div>' +
+              '<div class="conversions-cell-sub"><span>Cố định 2.0%</span></div>'
+            : '<div class="conversions-cell-title"><span class="status-label ' + split.riskMeta.cssClass + '">' +
+              escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
+              '</span></div>' +
+              '<div class="conversions-cell-sub">' +
+              (item.categoryId && item.categoryId !== "None" && !split.isManual ? '<span>Từ AT · </span>' : '') +
+              '<button type="button" class="btn-inline-risk" data-toggle-lead="' + escapeHtml(item.conversionId) + '" aria-expanded="' + (isEditing ? "true" : "false") + '">' +
+              (isEditing ? "Đóng chỉnh" : "Chỉnh rủi ro") + '</button></div>';
+
           html +=
             '<tr class="conversions-row-main">' +
             '<td><div class="conversions-cell-title">' + escapeHtml(item.displayTime || "—") + '</div>' +
@@ -7435,29 +7453,23 @@
             (showDetailPill ? '<span class="' + detailPillClass + '">' + escapeHtml(item.statusDetail) + '</span>' : '') +
             '</div></td>' +
             '<td><div class="conversions-cell-title"><button type="button" class="btn-order-detail-link" data-open-order-detail="' + escapeHtml(item.conversionId) + '" title="Xem chi tiết Order detail">' + escapeHtml(item.orderId || item.conversionId) + ' <span aria-hidden="true">🔍</span></button></div>' +
-            '<div class="conversions-cell-sub"><span>Conv #' + escapeHtml(item.conversionId) + '</span>' +
-            (item.categoryId ? '<span class="category-pill">Category: ' + escapeHtml(item.categoryId) + '</span>' : '') +
-            '</div></td>' +
+            '<div class="conversions-cell-sub"><span>Conv #' + escapeHtml(item.conversionId) + '</span></div></td>' +
             '<td class="conversions-cell-num">' + escapeHtml(formatVnd(item.orderValue || 0)) + '</td>' +
             '<td><div class="conversions-cell-title">' + escapeHtml(item.campaignName) + '</div>' +
             '<div class="conversions-cell-sub"><span>' + escapeHtml(ctvBadgeText) + '</span>' +
             (trackingNote ? '<span>· ' + escapeHtml(trackingNote) + '</span>' : '') +
             (item.ctvConflict ? '<span class="status-label status-cancelled">⚠ Lệch mã</span>' : '') +
             '</div></td>' +
+            '<td>' + categoryCellHtml + '</td>' +
             '<td><div class="' + commClass + '">' + escapeHtml(formatVnd(item.commission)) + '</div>' +
             '<div class="conversions-cell-sub"><span>CTV: ' + escapeHtml(formatVnd(split.ctvCommission)) + '</span> · <span>Tôi: ' + escapeHtml(formatVnd(split.ownerShare)) + '</span></div>' +
-            (!isTnex
-              ? '<div class="conversions-cell-sub"><span class="status-label ' + split.riskMeta.cssClass + '">' + escapeHtml(split.riskMeta.icon + " " + split.riskMeta.label) + '</span>' +
-                '<button type="button" class="btn-inline-risk" data-toggle-lead="' + escapeHtml(item.conversionId) + '" aria-expanded="' + (isEditing ? "true" : "false") + '">' +
-                (isEditing ? "Đóng chỉnh rủi ro" : "Chỉnh rủi ro") + '</button></div>'
-              : '<div class="conversions-cell-sub"><span>Hoa hồng cố định (2.0%)</span></div>') +
             '</td>' +
             '</tr>';
 
           if (isEditing && !isTnex) {
             var editorIdRisk = "edit-risk-" + j;
             html +=
-              '<tr><td colspan="5" class="conversions-editor-cell">' +
+              '<tr><td colspan="6" class="conversions-editor-cell">' +
               '<form class="lead-editor" data-lead-form="' +
               escapeHtml(item.conversionId) +
               '">' +
