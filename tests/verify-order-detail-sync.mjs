@@ -1,0 +1,387 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { spawn } from "node:child_process";
+
+const INDEX_HTML = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+const CTV_VIEW_HTML = fs.readFileSync(path.join(process.cwd(), "ctv-view.html"), "utf8");
+
+test("Order detail sync merges /v1/order-list + composite transaction_id into Supabase, Admin UI, and CTV view", async () => {
+  // 1. UI structure checks
+  assert.match(INDEX_HTML, /id="order-detail-dialog"/);
+  assert.match(INDEX_HTML, /data-open-order-detail/);
+  assert.match(INDEX_HTML, /Estimation approved date/);
+  assert.match(INDEX_HTML, /Rejection reason/);
+  assert.match(CTV_VIEW_HTML, /Tiến độ hồ sơ:/);
+  assert.match(CTV_VIEW_HTML, /Lý do từ chối:/);
+
+  const conversionsDb = new Map();
+  const syncStateDb = {};
+  const ctvsDb = [
+    { id: "c1", name: "Minh", ref: "aa001", view_code: "aa001viewcode998877", active: true }
+  ];
+
+  const mockUpstream = http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
+    const pathname = reqUrl.pathname;
+
+    if (req.method === "GET" && pathname === "/v1/transactions") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: [
+            {
+              conversion_id: 496157095,
+              transaction_id: "tnex_vay_496157095_nguyenthikimphuong039*******_khoan vay bi tu choi (rejected)",
+              order_id: "nguyenthikimphuong039*******",
+              transaction_time: "2026-11-27 16:04:00",
+              transaction_value: 0,
+              merchant: "tnex_vay",
+              commission: 0,
+              status: 2,
+              is_confirmed: 0,
+              _extra: { sub2: "aa001", utm_campaign: "aa001", device_brand: "PC" }
+            },
+            {
+              conversion_id: 495124535,
+              transaction_id: "tnex_vay_495124535_nguyenvananh094*******_da dien form",
+              transaction_time: "2026-11-26 00:00:00",
+              transaction_value: 0,
+              merchant: "tnex_vay",
+              commission: 0,
+              status: 1,
+              is_confirmed: 0,
+              _extra: { sub2: "aa001" }
+            },
+            {
+              conversion_id: 495080793,
+              transaction_id: "vcredit2026_495080793_130113733F3_MQp6Ds23mzaLSnTslDIludEMUIlotl6GDP7xpEW1795673102@vcredit2026@loan",
+              order_id: "130113733F3",
+              transaction_time: "2026-11-26 13:32:26",
+              transaction_value: 15000000,
+              merchant: "vcredit2026",
+              commission: 289500,
+              status: 1,
+              is_confirmed: 0,
+              _extra: { sub2: "aa001" }
+            }
+          ]
+        })
+      );
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/v1/order-list") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: [
+            {
+              order_id: "nguyenthikimphuong039*******",
+              merchant: "tnex_vay",
+              category_id: "None",
+              click_time: "2026-11-27 16:07:57",
+              confirmed_time: "18/12/2026",
+              device_type: "pc",
+              browser: "Other",
+              reason_rejected: "Hồ sơ chưa đủ điều kiện",
+              products: [
+                {
+                  product_id: "khoan vay bi tu choi (rejected)",
+                  product_name: "TNEX Vay",
+                  qty: 1
+                }
+              ]
+            },
+            {
+              order_id: "130113733F3",
+              merchant: "vcredit2026",
+              category_id: "Medium",
+              click_time: "2026-11-26 13:20:00",
+              confirmed_time: "18/12/2026",
+              device_type: "mobile",
+              browser: "Chrome"
+            }
+          ]
+        })
+      );
+      return;
+    }
+
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const rawBody = Buffer.concat(chunks).toString("utf8");
+      if (pathname === "/rest/v1/sync_state") {
+        if (req.method === "GET") {
+          const keyFilter = reqUrl.searchParams.get("key") || "eq.conversions_sync";
+          const k = keyFilter.replace(/^eq\./, "");
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(syncStateDb[k] ? [{ key: k, value: syncStateDb[k] }] : []));
+          return;
+        }
+        if (req.method === "POST") {
+          const body = JSON.parse(rawBody);
+          syncStateDb[body.key] = body.value;
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify([body]));
+          return;
+        }
+      }
+
+      if (pathname === "/rest/v1/conversions") {
+        if (req.method === "POST") {
+          const rows = JSON.parse(rawBody);
+          for (const r of rows) conversionsDb.set(String(r.conversion_id), r);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(rows));
+          return;
+        }
+        if (req.method === "GET") {
+          const list = Array.from(conversionsDb.values());
+          res.writeHead(200, {
+            "Content-Type": "application/json",
+            "Content-Range": `0-${Math.max(0, list.length - 1)}/${list.length}`
+          });
+          res.end(JSON.stringify(list));
+          return;
+        }
+      }
+
+      if (pathname === "/rest/v1/ctvs") {
+        const viewFilter = reqUrl.searchParams.get("view_code") || "";
+        const list = viewFilter.startsWith("eq.")
+          ? ctvsDb.filter((c) => c.view_code === viewFilter.slice(3))
+          : ctvsDb;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(list));
+        return;
+      }
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify([]));
+    });
+  });
+
+  await new Promise((resolve) => mockUpstream.listen(0, "127.0.0.1", resolve));
+  const mockPort = mockUpstream.address().port;
+
+  const child = spawn(process.execPath, ["server.js"], {
+    env: {
+      ...process.env,
+      PORT: "0",
+      AT_BASE: `http://127.0.0.1:${mockPort}`,
+      SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
+      SUPABASE_KEY: "mock-anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key",
+      ACCESSTRADE_KEY: "secret-at-token-order-detail",
+      SYNC_SECRET: "manual-sync-secret-od",
+      CRON_SECRET: "cron-auto-secret-od",
+      SYNC_PACE_MS: "10",
+      SYNC_TEST_FAST: "1"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  let serverPort = null;
+  const started = new Promise((resolve, reject) => {
+    child.stdout.on("data", (d) => {
+      const m = d.toString().match(/http:\/\/localhost:(\d+)/i);
+      if (m && !serverPort) {
+        serverPort = Number(m[1]);
+        resolve();
+      }
+    });
+    child.on("error", reject);
+    setTimeout(() => reject(new Error("server.js timed out")), 10000);
+  });
+
+  try {
+    await started;
+
+    // Trigger sync
+    const syncRes = await fetch(`http://127.0.0.1:${serverPort}/api/conversions/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Sync-Secret": "manual-sync-secret-od" },
+      body: JSON.stringify({ mode: "incremental", limit: 200 })
+    });
+    assert.equal(syncRes.status, 200);
+    const syncJson = await syncRes.json();
+    assert.equal(syncJson.upsertedCount, 3);
+
+    // Check stored conversion rows in Supabase
+    const tnexReject = conversionsDb.get("496157095");
+    assert.equal(tnexReject.order_id, "ng*****uong039*******");
+    assert.equal(tnexReject.tracking.category_id, "None");
+    assert.equal(tnexReject.tracking.product_id, "khoan vay bi tu choi (rejected)");
+    assert.equal(tnexReject.tracking.status_detail, "❌ Hồ sơ bị từ chối");
+    assert.equal(tnexReject.tracking.click_time, "2026-11-27T16:07:57+07:00");
+    assert.equal(tnexReject.tracking.est_approved_date, "18/12/2026");
+    assert.equal(tnexReject.tracking.rejection_reason, "Hồ sơ chưa đủ điều kiện");
+    assert.equal(tnexReject.tracking.device_type, "pc");
+    assert.equal(tnexReject.tracking.browser, "Other");
+    assert.equal("extra" in tnexReject.tracking, false);
+
+    const tnexForm = conversionsDb.get("495124535");
+    assert.equal(tnexForm.order_id, "ng*****vanh094*******".replace("vanh", "nanh")); // nguyenvananh094 -> ng*****nanh094*******
+    assert.equal(tnexForm.tracking.product_id, "da dien form");
+    assert.equal(tnexForm.tracking.status_detail, "📝 Đã điền form");
+
+    const vcMed = conversionsDb.get("495080793");
+    assert.equal(vcMed.tracking.category_id, "Medium");
+    assert.equal(vcMed.tracking.api_risk_level, "medium");
+
+    // Check /api/orders endpoint
+    const ordRes = await fetch(`http://127.0.0.1:${serverPort}/api/orders?since=2026-11-20&until=2026-11-28`);
+    assert.equal(ordRes.status, 200);
+    const ordJson = await ordRes.json();
+    assert.equal(ordJson.data.length, 2);
+    assert.equal(ordJson.data[0].order_id, "ng*****uong039*******");
+    assert.equal(ordJson.data[0].status_detail, "❌ Hồ sơ bị từ chối");
+
+    // Check CTV /api/view/:code payload preserves privacy & computes Medium commission (289500 * 1.28 / 1.93 = 192000)
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [{ id: "c1", name: "Minh", ref: "aa001", view: "aa001viewcode998877", active: true }]
+      })
+    });
+
+    const viewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/aa001viewcode998877`);
+    assert.equal(viewRes.status, 200);
+    const viewJson = await viewRes.json();
+    assert.equal(viewJson.totals.total, 3);
+    assert.equal(viewJson.totals.commission, 192000, "Medium category_id must apply 1.28/1.93 split automatically");
+
+    const vcViewOrder = viewJson.orders.find((o) => o.campaign === "vcredit2026");
+    assert.equal(vcViewOrder.category_id, "Medium");
+    assert.equal(vcViewOrder.commission, undefined, "Per-order commission must stay hidden from CTV");
+    assert.equal(vcViewOrder.device_type, undefined, "Device info must stay hidden from CTV");
+
+    const tnexRejectView = viewJson.orders.find((o) => o.id === "ng*****uong039*******");
+    assert.equal(tnexRejectView.status_detail, "❌ Hồ sơ bị từ chối");
+    assert.equal(tnexRejectView.rejection_reason, "Hồ sơ chưa đủ điều kiện");
+    assert.equal(tnexRejectView.click_time, "2026-11-27T16:07:57+07:00");
+    assert.equal(tnexRejectView.est_approved_date, "18/12/2026");
+  } finally {
+    child.kill();
+    mockUpstream.close();
+  }
+});
+
+test("index.html and ctv-view.html client normalization handles Category ID and TNEX product_id step labels", () => {
+  const indexMatch = INDEX_HTML.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(indexMatch);
+  const idxCtx = vm.createContext({
+    __FINTRACK_TEST_HOOK__: null,
+    window: {
+      location: { protocol: "https:", origin: "https://example.vn", pathname: "/", search: "", hash: "" },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      addEventListener() {},
+      setInterval: () => 0
+    },
+    document: {
+      visibilityState: "visible",
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener() {}
+    },
+    Intl, Date, Number, String, Array, Math, URL, URLSearchParams, JSON, Object,
+    encodeURIComponent, decodeURIComponent
+  });
+
+  // Expose normalizeLead and computeLeadSplit cleanly
+  const hookScript = indexMatch[1].replace(
+    "applyBranding();",
+    "globalThis.__IDX_API__ = { normalizeLead, computeLeadSplit }; return;"
+  );
+  vm.runInContext(hookScript, idxCtx);
+  const idxApi = idxCtx.__IDX_API__;
+
+  const leadVc = idxApi.normalizeLead({
+    conversion_id: "1001",
+    order_id: "130113733F3",
+    advertiser: "vcredit2026",
+    category_id: "Low",
+    order_value: 20000000,
+    commission: 490000,
+    status: 1,
+    click_time: "2026-11-26 13:20:00",
+    sales_time: "2026-11-26 13:32:26"
+  }, 0);
+  assert.equal(leadVc.categoryId, "Low");
+  assert.equal(leadVc.apiRiskLevel, "low");
+  assert.equal(leadVc.clickTimeDisplay.length > 0, true);
+  const splitVc = idxApi.computeLeadSplit(leadVc, {
+    atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+    ctvRates: { low: 1.8, medium: 1.28, high: 1.0 }
+  });
+  assert.equal(splitVc.ctvCommission, 360000);
+
+  const leadTnex = idxApi.normalizeLead({
+    conversion_id: "1002",
+    transaction_id: "tnex_vay_495124535_nguyenvananh094*******_da dien form",
+    advertiser: "tnex_vay",
+    status: 1
+  }, 1);
+  assert.equal(leadTnex.orderId, "nguyenvananh094*******");
+  assert.equal(leadTnex.productId, "da dien form");
+  assert.equal(leadTnex.statusDetail, "📝 Đã điền form");
+
+  // Also check ctv-view.html normalizeBridgePayload extracts new order detail fields
+  const ctvMatch = CTV_VIEW_HTML.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(ctvMatch);
+  let ctvApi = null;
+  const noopEl = () => ({
+    textContent: "", innerHTML: "", hidden: false, href: "", value: "", style: {},
+    setAttribute() {}, getAttribute() { return ""; }, addEventListener() {}, appendChild() {}, focus() {}, select() {}, setSelectionRange() {}
+  });
+  const ctvCtx = vm.createContext({
+    __CTV_VIEW_TEST_HOOK__: (api) => { ctvApi = api; },
+    window: { location: { protocol: "https:", pathname: "/", search: "", hash: "", href: "https://viewer.example.vn/" }, history: { replaceState() {} }, setTimeout, clearTimeout, setInterval: () => 0, fetch: async () => { throw new Error("unexpected fetch"); } },
+    document: { visibilityState: "visible", getElementById: noopEl, querySelectorAll: () => [], createElement: noopEl },
+    navigator: {}, Intl, Date, Number, String, Array, Math, URL, URLSearchParams, JSON, encodeURIComponent, decodeURIComponent
+  });
+  vm.runInContext(ctvMatch[1], ctvCtx);
+  const ctvPayload = ctvApi.normalizeBridgePayload({
+    name: "An",
+    orders: [
+      {
+        id: "ng*****uong039*******",
+        campaign: "tnex_vay",
+        order_value: 0,
+        time: "2026-11-27T16:04:00+07:00",
+        click_time: "2026-11-27T16:07:57+07:00",
+        category_id: "None",
+        status: "cancelled",
+        status_detail: "❌ Hồ sơ bị từ chối",
+        status_detail_key: "rejected",
+        rejection_reason: "Hồ sơ chưa đủ điều kiện",
+        est_approved_date: "18/12/2026"
+      },
+      {
+        id: "130113733F3",
+        campaign: "vcredit2026",
+        order_value: 15000000,
+        time: "2026-11-26T13:32:26+07:00",
+        category_id: "High",
+        status: "pending"
+      }
+    ]
+  });
+  assert.equal(ctvPayload.orders[0].categoryId, ""); // "None" omitted cleanly on CTV UI
+  assert.equal(ctvPayload.orders[0].statusDetail, "❌ Hồ sơ bị từ chối");
+  assert.equal(ctvPayload.orders[0].rejectionReason, "Hồ sơ chưa đủ điều kiện");
+  assert.equal(ctvPayload.orders[0].estApprovedDate, "18/12/2026");
+  assert.equal(ctvPayload.orders[0].clickTimeText.length > 0, true);
+  assert.equal(ctvPayload.orders[1].categoryId, "High");
+});

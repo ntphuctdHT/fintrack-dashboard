@@ -1034,39 +1034,329 @@ function maskOrderId(rawOrderId) {
   return core.slice(0, 2) + "*****" + core.slice(-4);
 }
 
+function normalizeStringField(val, maxLen = 180) {
+  if (val == null) return "";
+  const s = String(val).replace(/[\r\n\t]+/g, " ").trim();
+  if (!s) return "";
+  return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+function stripVietnameseDiacritics(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+}
+
+/**
+ * Tách chuỗi transaction_id ghép của AccessTrade dạng:
+ * - tnex_vay_496157095_nguyenthikimphuong039*******_khoan vay bi tu choi (rejected)
+ * - tnex_vay_495124535_nguyenvananh094*******_da dien form
+ * - vcredit2026_495080793_130113733F3_MQp6Ds...@vcredit2026@loan
+ * Không làm biến đổi các mã đứng độc lập như 494045787, nguyenminhhieu034*******, ORD1234567890.
+ */
+function parseAccessTradeTransactionString(rawTxId) {
+  const raw = normalizeStringField(rawTxId, 320);
+  if (!raw) return { advertiserToken: "", seqId: "", orderIdToken: "", suffixToken: "" };
+  const m = raw.match(/^([a-z0-9-]+(?:_[a-z0-9-]+)*)_(\d{6,})_([^_]+)(?:_(.+))?$/i);
+  if (!m) {
+    return { advertiserToken: "", seqId: "", orderIdToken: "", suffixToken: "" };
+  }
+  return {
+    advertiserToken: (m[1] || "").trim(),
+    seqId: (m[2] || "").trim(),
+    orderIdToken: (m[3] || "").trim(),
+    suffixToken: (m[4] || "").trim()
+  };
+}
+
+function isOpaqueInternalProductToken(rawProductId) {
+  const s = normalizeStringField(rawProductId, 200);
+  if (!s) return false;
+  if (s.includes("@") && !/\s/.test(s)) return true;
+  if (s.length >= 28 && !/\s/.test(s) && /[A-Z]/.test(s) && /[a-z]/.test(s) && /\d/.test(s)) return true;
+  return false;
+}
+
+function resolveFriendlyProductStatus(rawProductId, statusKey, rejectionReason) {
+  const raw = normalizeStringField(rawProductId, 160);
+  const opaque = isOpaqueInternalProductToken(raw);
+  const normalized = stripVietnameseDiacritics(raw).toLowerCase();
+  const rejectNorm = stripVietnameseDiacritics(rejectionReason).toLowerCase();
+
+  if (normalized) {
+    if (
+      normalized.includes("tu choi") ||
+      normalized.includes("rejected") ||
+      normalized.includes("reject") ||
+      normalized.includes("huy") ||
+      normalized.includes("cancel") ||
+      normalized.includes("fail")
+    ) {
+      return {
+        rawProductId: opaque ? "" : raw,
+        statusDetailKey: "rejected",
+        statusDetailLabel: "❌ Hồ sơ bị từ chối"
+      };
+    }
+    if (
+      normalized.includes("da dien form") ||
+      normalized.includes("dien form") ||
+      normalized.includes("submit") ||
+      normalized.includes("ekyc") ||
+      normalized.includes("hoan thanh form")
+    ) {
+      return {
+        rawProductId: opaque ? "" : raw,
+        statusDetailKey: "form_filled",
+        statusDetailLabel: "📝 Đã điền form"
+      };
+    }
+    if (
+      normalized.includes("giai ngan") ||
+      normalized.includes("disburs") ||
+      normalized.includes("da duyet") ||
+      normalized.includes("approved") ||
+      normalized.includes("thanh cong")
+    ) {
+      return {
+        rawProductId: opaque ? "" : raw,
+        statusDetailKey: "approved",
+        statusDetailLabel: "✅ Đã duyệt / Giải ngân"
+      };
+    }
+    if (!opaque && raw.length <= 80 && !/\b0\d{8,10}\b/.test(raw)) {
+      return {
+        rawProductId: raw,
+        statusDetailKey: statusKey || "pending",
+        statusDetailLabel: raw
+      };
+    }
+  }
+
+  if (rejectNorm || statusKey === "cancelled") {
+    return {
+      rawProductId: opaque ? "" : raw,
+      statusDetailKey: "rejected",
+      statusDetailLabel: "❌ Hồ sơ bị từ chối"
+    };
+  }
+  if (statusKey === "confirmed" || statusKey === "reconciled") {
+    return {
+      rawProductId: opaque ? "" : raw,
+      statusDetailKey: "reconciled",
+      statusDetailLabel: "✔✔ Đã đối soát"
+    };
+  }
+  if (statusKey === "approved") {
+    return {
+      rawProductId: opaque ? "" : raw,
+      statusDetailKey: "approved",
+      statusDetailLabel: "✅ Đã duyệt"
+    };
+  }
+  return {
+    rawProductId: opaque ? "" : raw,
+    statusDetailKey: "pending",
+    statusDetailLabel: "⏳ Đang chờ duyệt"
+  };
+}
+
+function normalizeCategoryLabel(rawVal) {
+  const s = normalizeStringField(rawVal, 60);
+  if (!s) return "";
+  const lower = s.toLowerCase();
+  if (lower === "high" || lower === "cao" || lower === "rủi ro cao") return "High";
+  if (lower === "medium" || lower === "med" || lower === "trung bình") return "Medium";
+  if (lower === "low" || lower === "thấp" || lower === "rủi ro thấp") return "Low";
+  if (lower === "none" || lower === "null" || lower === "n/a") return "None";
+  return s;
+}
+
+function extractOrderDetailMeta(item, existingTracking) {
+  const src = item && typeof item === "object" ? item : {};
+  const extra = src._extra && typeof src._extra === "object" ? src._extra : {};
+  const tracking = existingTracking && typeof existingTracking === "object" ? existingTracking : {};
+  const products = Array.isArray(src.products) ? src.products : [];
+  const firstProd = products[0] && typeof products[0] === "object" ? products[0] : {};
+  const parsedTx = parseAccessTradeTransactionString(src.transaction_id);
+
+  const rawCategory =
+    src.category_id ||
+    firstProd.category_id ||
+    src.category_name ||
+    src.product_category ||
+    tracking.category_id ||
+    "";
+  const categoryId = normalizeCategoryLabel(rawCategory);
+  const apiRiskLevel =
+    normalizeRiskTier(src.risk_level) ||
+    normalizeRiskTier(src.risk) ||
+    normalizeRiskTier(src.risk_tier) ||
+    normalizeRiskTier(categoryId) ||
+    normalizeRiskTier(tracking.api_risk_level);
+
+  const statusKey = mapServerLeadStatus(src.status, src.is_confirmed);
+  const rejectionReason = normalizeStringField(
+    src.rejection_reason ||
+      src.reason_rejected ||
+      src.reason_reject ||
+      firstProd.rejection_reason ||
+      firstProd.reason_rejected ||
+      tracking.rejection_reason,
+    180
+  );
+
+  const candidateProductId =
+    src.product_id ||
+    firstProd.product_id ||
+    (!isOpaqueInternalProductToken(parsedTx.suffixToken) ? parsedTx.suffixToken : "") ||
+    tracking.product_id ||
+    "";
+  const stepMeta = resolveFriendlyProductStatus(candidateProductId, statusKey, rejectionReason);
+
+  const productName = normalizeStringField(
+    src.product_name || firstProd.product_name || tracking.product_name,
+    120
+  );
+  const rawQty = Number(
+    src.product_quantity != null ? src.product_quantity : (firstProd.qty != null ? firstProd.qty : (firstProd.quantity != null ? firstProd.quantity : tracking.product_qty))
+  );
+  const rawOrderVal = Number(
+    src.order_value != null ? src.order_value : (src.transaction_value != null ? src.transaction_value : src.billing)
+  );
+  const productQty = Number.isFinite(rawQty) && rawQty > 0
+    ? Math.trunc(rawQty)
+    : (stepMeta.rawProductId || (Number.isFinite(rawOrderVal) && rawOrderVal > 0) ? 1 : 0);
+
+  const clickTime = ensureGmt7Iso(src.click_time || tracking.click_time) || "";
+  const estApprovedDate = normalizeStringField(
+    src.estimation_approved_date || src.confirmed_time || tracking.est_approved_date,
+    40
+  );
+  const deviceType = normalizeStringField(
+    src.device_type || src.device || src.top_device || extra.device_type || extra.device || tracking.device_type,
+    40
+  );
+  const browser = normalizeStringField(
+    src.browser || src.browsers || extra.browser || tracking.browser,
+    40
+  );
+
+  return {
+    parsedTx,
+    categoryId,
+    apiRiskLevel,
+    clickTime,
+    estApprovedDate,
+    productId: stepMeta.rawProductId,
+    productName,
+    productQty,
+    statusDetailKey: stepMeta.statusDetailKey,
+    statusDetailLabel: stepMeta.statusDetailLabel,
+    rejectionReason,
+    deviceType,
+    browser
+  };
+}
+
 function sanitizeTrackingForStorage(rawTracking) {
   const t = rawTracking && typeof rawTracking === "object" ? rawTracking : {};
-  const str = (v) => (v != null && String(v).trim() !== "" ? String(v).trim() : "");
-  return {
-    sub1: str(t.sub1),
-    sub2: str(t.sub2),
-    sub3: str(t.sub3),
-    sub4: str(t.sub4),
-    utm_source: str(t.utm_source),
-    utm_medium: str(t.utm_medium),
-    utm_campaign: str(t.utm_campaign),
-    utm_content: str(t.utm_content)
+  const str = (v, maxLen = 180) => normalizeStringField(v, maxLen);
+  const clean = {
+    sub1: str(t.sub1, 80),
+    sub2: str(t.sub2, 80),
+    sub3: str(t.sub3, 80),
+    sub4: str(t.sub4, 80),
+    utm_source: str(t.utm_source, 80),
+    utm_medium: str(t.utm_medium, 80),
+    utm_campaign: str(t.utm_campaign, 80),
+    utm_content: str(t.utm_content, 80)
   };
+  const cat = normalizeCategoryLabel(t.category_id);
+  const risk = normalizeRiskTier(t.api_risk_level) || normalizeRiskTier(cat);
+  const clickTime = ensureGmt7Iso(t.click_time) || "";
+  const estApproved = str(t.est_approved_date, 40);
+  const prodId = isOpaqueInternalProductToken(t.product_id) ? "" : str(t.product_id, 120);
+  const prodName = str(t.product_name, 120);
+  const prodQty = Number.isFinite(Number(t.product_qty)) && Number(t.product_qty) > 0 ? Math.trunc(Number(t.product_qty)) : 0;
+  const detailKey = str(t.status_detail_key, 40);
+  const detailLabel = str(t.status_detail, 120);
+  const rejectReason = str(t.rejection_reason, 180);
+  const deviceType = str(t.device_type, 40);
+  const browser = str(t.browser, 40);
+
+  if (cat) clean.category_id = cat;
+  if (risk) clean.api_risk_level = risk;
+  if (clickTime) clean.click_time = clickTime;
+  if (estApproved) clean.est_approved_date = estApproved;
+  if (prodId) clean.product_id = prodId;
+  if (prodName) clean.product_name = prodName;
+  if (prodQty > 0) clean.product_qty = prodQty;
+  if (detailKey) clean.status_detail_key = detailKey;
+  if (detailLabel) clean.status_detail = detailLabel;
+  if (rejectReason) clean.rejection_reason = rejectReason;
+  if (deviceType) clean.device_type = deviceType;
+  if (browser) clean.browser = browser;
+  return clean;
 }
 
 function sanitizeStoredConversionRow(row) {
   if (!row || typeof row !== "object") return row;
+  const rawOrderOrTx = row.order_id != null && row.order_id !== "" ? String(row.order_id) : "";
+  const parsedTx = parseAccessTradeTransactionString(rawOrderOrTx);
+  const cleanOrderRaw = parsedTx.orderIdToken || rawOrderOrTx;
+  const trackingInput = {
+    ...(row.tracking && typeof row.tracking === "object" ? row.tracking : {})
+  };
+  if (parsedTx.suffixToken && !isOpaqueInternalProductToken(parsedTx.suffixToken) && !trackingInput.product_id) {
+    const step = resolveFriendlyProductStatus(
+      parsedTx.suffixToken,
+      mapServerLeadStatus(row.status, row.is_confirmed),
+      trackingInput.rejection_reason
+    );
+    if (step.rawProductId) trackingInput.product_id = step.rawProductId;
+    if (step.statusDetailKey) trackingInput.status_detail_key = step.statusDetailKey;
+    if (step.statusDetailLabel) trackingInput.status_detail = step.statusDetailLabel;
+  }
   return {
     ...row,
-    order_id: row.order_id != null && row.order_id !== "" ? maskOrderId(row.order_id) : "",
-    tracking: sanitizeTrackingForStorage(row.tracking)
+    order_id: cleanOrderRaw ? maskOrderId(cleanOrderRaw) : "",
+    tracking: sanitizeTrackingForStorage(trackingInput)
   };
 }
 
 function sanitizeTransactionItemForClient(rawItem) {
   if (!rawItem || typeof rawItem !== "object") return rawItem;
   const copy = { ...rawItem };
-  if (copy.transaction_id != null && copy.transaction_id !== "") {
-    copy.transaction_id = maskOrderId(copy.transaction_id);
+  const detail = extractOrderDetailMeta(rawItem, rawItem.tracking);
+
+  const explicitOrderRaw = copy.order_id != null && String(copy.order_id).trim() !== "" ? String(copy.order_id).trim() : "";
+  const explicitTxRaw = copy.transaction_id != null && String(copy.transaction_id).trim() !== "" ? String(copy.transaction_id).trim() : "";
+  const cleanOrderSource = explicitOrderRaw || detail.parsedTx.orderIdToken || explicitTxRaw;
+
+  if (cleanOrderSource) {
+    copy.order_id = maskOrderId(cleanOrderSource);
   }
-  if (copy.order_id != null && copy.order_id !== "") {
-    copy.order_id = maskOrderId(copy.order_id);
+  if (explicitTxRaw) {
+    copy.transaction_id = detail.parsedTx.orderIdToken
+      ? maskOrderId(detail.parsedTx.orderIdToken)
+      : maskOrderId(explicitTxRaw);
   }
+  if (detail.categoryId) copy.category_id = detail.categoryId;
+  if (detail.apiRiskLevel) copy.risk_level = detail.apiRiskLevel;
+  if (detail.clickTime) copy.click_time = detail.clickTime;
+  if (detail.estApprovedDate) copy.estimation_approved_date = detail.estApprovedDate;
+  if (detail.productId) copy.product_id = detail.productId;
+  if (detail.productName) copy.product_name = detail.productName;
+  if (detail.productQty > 0) copy.product_quantity = detail.productQty;
+  if (detail.statusDetailKey) copy.status_detail_key = detail.statusDetailKey;
+  if (detail.statusDetailLabel) copy.status_detail = detail.statusDetailLabel;
+  if (detail.rejectionReason) copy.rejection_reason = detail.rejectionReason;
+  if (detail.deviceType) copy.device_type = detail.deviceType;
+  if (detail.browser) copy.browser = detail.browser;
+
   if (copy._extra && typeof copy._extra === "object") {
     const cleanedExtra = sanitizeTrackingForStorage({
       sub1: pickAtTrackingField(rawItem, "sub1"),
@@ -1076,11 +1366,92 @@ function sanitizeTransactionItemForClient(rawItem) {
       utm_source: pickAtTrackingField(rawItem, "utm_source"),
       utm_medium: pickAtTrackingField(rawItem, "utm_medium"),
       utm_campaign: pickAtTrackingField(rawItem, "utm_campaign"),
-      utm_content: pickAtTrackingField(rawItem, "utm_content")
+      utm_content: pickAtTrackingField(rawItem, "utm_content"),
+      device_type: detail.deviceType,
+      browser: detail.browser
     });
     copy._extra = cleanedExtra;
   }
   return copy;
+}
+
+function mergeOrderListIntoTransactionItems(txItems, orderListItems) {
+  if (!Array.isArray(txItems) || txItems.length === 0) return Array.isArray(txItems) ? txItems : [];
+  if (!Array.isArray(orderListItems) || orderListItems.length === 0) return txItems;
+
+  const byOrderAndMerchant = new Map();
+  const byMaskedAndMerchant = new Map();
+  const byOrderOnly = new Map();
+
+  for (const ord of orderListItems) {
+    if (!ord || typeof ord !== "object") continue;
+    const rawOid = normalizeStringField(ord.order_id, 120).toLowerCase();
+    if (!rawOid) continue;
+    const maskedOid = maskOrderId(rawOid).toLowerCase();
+    const merch = normalizeStringField(ord.merchant || ord.advertiser || ord.campaign_name, 80).toLowerCase();
+    if (merch) {
+      if (!byOrderAndMerchant.has(rawOid + "|" + merch)) byOrderAndMerchant.set(rawOid + "|" + merch, ord);
+      if (!byMaskedAndMerchant.has(maskedOid + "|" + merch)) byMaskedAndMerchant.set(maskedOid + "|" + merch, ord);
+    }
+    if (!byOrderOnly.has(rawOid)) byOrderOnly.set(rawOid, ord);
+  }
+
+  return txItems.map((tx) => {
+    if (!tx || typeof tx !== "object") return tx;
+    const parsedTx = parseAccessTradeTransactionString(tx.transaction_id);
+    const txOrderRaw = normalizeStringField(tx.order_id || parsedTx.orderIdToken || tx.transaction_id, 120).toLowerCase();
+    const txMasked = maskOrderId(txOrderRaw).toLowerCase();
+    const txMerch = normalizeStringField(tx.merchant || tx.advertiser || tx.campaign_name, 80).toLowerCase();
+
+    const match =
+      (txMerch && byOrderAndMerchant.get(txOrderRaw + "|" + txMerch)) ||
+      (txMerch && byMaskedAndMerchant.get(txMasked + "|" + txMerch)) ||
+      byOrderOnly.get(txOrderRaw);
+
+    if (!match) return tx;
+
+    const merged = { ...tx };
+    if (!merged.category_id && match.category_id != null && String(match.category_id).trim() !== "") {
+      merged.category_id = match.category_id;
+    }
+    if (!merged.category_name && match.category_name) {
+      merged.category_name = match.category_name;
+    }
+    if (!merged.click_time && match.click_time) {
+      merged.click_time = match.click_time;
+    }
+    if (!merged.confirmed_time && match.confirmed_time) {
+      merged.confirmed_time = match.confirmed_time;
+    }
+    if (!merged.estimation_approved_date && (match.estimation_approved_date || match.confirmed_time)) {
+      merged.estimation_approved_date = match.estimation_approved_date || match.confirmed_time;
+    }
+    if (!merged.rejection_reason && (match.rejection_reason || match.reason_rejected || match.reason_reject)) {
+      merged.rejection_reason = match.rejection_reason || match.reason_rejected || match.reason_reject;
+    }
+    if ((!Array.isArray(merged.products) || merged.products.length === 0) && Array.isArray(match.products)) {
+      merged.products = match.products;
+    }
+    if (!merged.product_id && match.product_id) {
+      merged.product_id = match.product_id;
+    }
+    if (!merged.product_name && match.product_name) {
+      merged.product_name = match.product_name;
+    }
+    if (!merged.device_type && (match.device_type || match.device || match.top_device)) {
+      merged.device_type = match.device_type || match.device || match.top_device;
+    }
+    if (!merged.browser && (match.browser || match.browsers)) {
+      merged.browser = match.browser || match.browsers;
+    }
+    for (const sk of ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+      if (!pickAtTrackingField(merged, sk)) {
+        const mv = pickAtTrackingField(match, sk);
+        if (mv) merged[sk] = mv;
+      }
+    }
+    return merged;
+  });
 }
 
 function mapAccessTradeItemToConversionRow(item) {
@@ -1108,14 +1479,21 @@ function mapAccessTradeItemToConversionRow(item) {
   const rawStatus = Number(item.status);
   const statusInt = Number.isFinite(rawStatus) ? Math.trunc(rawStatus) : 0;
   const isConfInt = item.is_confirmed === true ? 1 : (Number.isFinite(Number(item.is_confirmed)) ? Math.trunc(Number(item.is_confirmed)) : 0);
-  const rawOrderVal = item.transaction_value != null && item.transaction_value !== "" ? Number(item.transaction_value) : Number(item.billing);
+  const rawOrderVal =
+    item.order_value != null && item.order_value !== ""
+      ? Number(item.order_value)
+      : item.transaction_value != null && item.transaction_value !== ""
+      ? Number(item.transaction_value)
+      : Number(item.billing);
   const orderValue = Number.isFinite(rawOrderVal) ? rawOrderVal : 0;
   const rawComm = Number(item.commission);
   const commission = Number.isFinite(rawComm) ? rawComm : 0;
 
   const salesTime = ensureGmt7Iso(item.transaction_time || item.sales_time || item.click_time);
   const updateTime = ensureGmt7Iso(item.update_time || item.transaction_time || item.sales_time);
-  const rawOrderId = String(item.transaction_id != null && item.transaction_id !== "" ? item.transaction_id : (item.order_id || convIdNum)).trim();
+  const detail = extractOrderDetailMeta(item, item.tracking);
+  const explicitOrder = item.order_id != null && String(item.order_id).trim() !== "" ? String(item.order_id).trim() : "";
+  const rawOrderId = explicitOrder || detail.parsedTx.orderIdToken || String(item.transaction_id != null && item.transaction_id !== "" ? item.transaction_id : convIdNum).trim();
   const orderId = maskOrderId(rawOrderId);
   const advertiser = String(
     item.merchant ||
@@ -1138,7 +1516,7 @@ function mapAccessTradeItemToConversionRow(item) {
     ctv_ref: ctvRef,
     ctv_source: ctvSource,
     ctv_conflict: ctvConflict,
-    tracking: {
+    tracking: sanitizeTrackingForStorage({
       sub1: pickAtTrackingField(item, "sub1"),
       sub2,
       sub3: pickAtTrackingField(item, "sub3"),
@@ -1146,8 +1524,20 @@ function mapAccessTradeItemToConversionRow(item) {
       utm_source: pickAtTrackingField(item, "utm_source"),
       utm_medium: pickAtTrackingField(item, "utm_medium"),
       utm_campaign: utmCampaign,
-      utm_content: pickAtTrackingField(item, "utm_content")
-    },
+      utm_content: pickAtTrackingField(item, "utm_content"),
+      category_id: detail.categoryId,
+      api_risk_level: detail.apiRiskLevel,
+      click_time: detail.clickTime,
+      est_approved_date: detail.estApprovedDate,
+      product_id: detail.productId,
+      product_name: detail.productName,
+      product_qty: detail.productQty,
+      status_detail_key: detail.statusDetailKey,
+      status_detail: detail.statusDetailLabel,
+      rejection_reason: detail.rejectionReason,
+      device_type: detail.deviceType,
+      browser: detail.browser
+    }),
     synced_at: new Date().toISOString()
   };
 }
@@ -1190,10 +1580,11 @@ async function scrubLegacyConversionsInSupabase() {
   for (const row of rows) {
     if (!row || row.conversion_id == null) continue;
     const rawOrderId = row.order_id != null ? String(row.order_id) : "";
-    const maskedOrderId = rawOrderId ? maskOrderId(rawOrderId) : "";
+    const parsedTx = parseAccessTradeTransactionString(rawOrderId);
+    const maskedOrderId = rawOrderId ? maskOrderId(parsedTx.orderIdToken || rawOrderId) : "";
     const rawTracking = row.tracking && typeof row.tracking === "object" ? row.tracking : {};
     const hasExtraKey = Object.prototype.hasOwnProperty.call(rawTracking, "extra");
-    if (rawOrderId !== maskedOrderId || hasExtraKey) {
+    if (rawOrderId !== maskedOrderId || hasExtraKey || Boolean(parsedTx.orderIdToken)) {
       dirtyRows.push(sanitizeStoredConversionRow(row));
     }
   }
@@ -1242,11 +1633,11 @@ async function enforceSharedSyncRateBudget(syncState) {
   await saveSyncStateRow(syncState);
 }
 
-async function fetchTransactionsSyncPageWithRetry(queryParams, accessKey, syncState) {
+async function fetchTransactionsSyncPageWithRetry(queryParams, accessKey, syncState, endpointPath = "/v1/transactions") {
   const maxAttempts = 4; // 1 initial + max 3 retries
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     await enforceSharedSyncRateBudget(syncState);
-    const upstreamUrl = new URL(AT_BASE + "/v1/transactions");
+    const upstreamUrl = new URL(AT_BASE + endpointPath);
     for (const [k, v] of Object.entries(queryParams)) {
       if (v != null && String(v) !== "") {
         upstreamUrl.searchParams.set(k, String(v));
@@ -1364,6 +1755,38 @@ function buildBackfillWeeks60d(nowDate = new Date()) {
   return weeks;
 }
 
+async function fetchOrdersListForEnrichment(queryParams, accessKey, syncState) {
+  try {
+    const recent = Array.isArray(syncState && syncState.rate_budget && syncState.rate_budget.recent_requests)
+      ? syncState.rate_budget.recent_requests.filter((t) => Date.now() - new Date(t).getTime() < 60000)
+      : [];
+    if (recent.length >= 9) {
+      return [];
+    }
+    await enforceSharedSyncRateBudget(syncState);
+    const upstreamUrl = new URL(AT_BASE + "/v1/order-list");
+    for (const [k, v] of Object.entries(queryParams || {})) {
+      if (v != null && String(v) !== "") {
+        upstreamUrl.searchParams.set(k, String(v));
+      }
+    }
+    const response = await fetch(upstreamUrl.toString(), {
+      method: "GET",
+      headers: {
+        Authorization: "Token " + accessKey,
+        "Content-Type": "application/json"
+      },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+    });
+    if (!response || !response.ok) return [];
+    const payload = await response.json().catch(() => null);
+    if (!payload || payload.success === false || !Array.isArray(payload.data)) return [];
+    return payload.data;
+  } catch (_err) {
+    return [];
+  }
+}
+
 async function runConversionsSync({ mode = "incremental", source = "manual", weekIndex = 0, limit = 200 } = {}) {
   if (!ENV_ACCESSTRADE_KEY) {
     const err = new Error("Chưa cấu hình biến môi trường ACCESSTRADE_KEY trên máy chủ.");
@@ -1412,6 +1835,7 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
       const startIso = startDt.toISOString().replace(/\.\d{3}Z$/, "Z");
       const endIso = endDt.toISOString().replace(/\.\d{3}Z$/, "Z");
 
+      const rawTxItems = [];
       for (let page = 1; page <= MAX_PAGES; page += 1) {
         const pageItems = await fetchTransactionsSyncPageWithRetry(
           {
@@ -1425,10 +1849,25 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
         );
         pagesFetched += 1;
         for (const item of pageItems) {
-          const mapped = mapAccessTradeItemToConversionRow(item);
-          if (mapped) allRows.push(mapped);
+          rawTxItems.push(item);
         }
         if (pageItems.length < pageLimit) break;
+      }
+
+      let enrichedItems = rawTxItems;
+      if (rawTxItems.length > 0) {
+        const orderListItems = await fetchOrdersListForEnrichment(
+          { since: startIso, until: endIso, limit: pageLimit, page: 1 },
+          ENV_ACCESSTRADE_KEY,
+          syncState
+        );
+        if (orderListItems.length > 0) {
+          enrichedItems = mergeOrderListIntoTransactionItems(rawTxItems, orderListItems);
+        }
+      }
+      for (const item of enrichedItems) {
+        const mapped = mapAccessTradeItemToConversionRow(item);
+        if (mapped) allRows.push(mapped);
       }
 
       if (allRows.length > 0) {
@@ -1458,6 +1897,7 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
       const targetWeekIdx = Math.max(0, Math.min(weeks.length - 1, Math.trunc(Number(weekIndex) || 0)));
       const targetWeek = weeks[targetWeekIdx];
 
+      const rawTxItems = [];
       for (let page = 1; page <= MAX_PAGES; page += 1) {
         const pageItems = await fetchTransactionsSyncPageWithRetry(
           {
@@ -1471,10 +1911,25 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
         );
         pagesFetched += 1;
         for (const item of pageItems) {
-          const mapped = mapAccessTradeItemToConversionRow(item);
-          if (mapped) allRows.push(mapped);
+          rawTxItems.push(item);
         }
         if (pageItems.length < pageLimit) break;
+      }
+
+      let enrichedItems = rawTxItems;
+      if (rawTxItems.length > 0) {
+        const orderListItems = await fetchOrdersListForEnrichment(
+          { since: targetWeek.since, until: targetWeek.until, limit: pageLimit, page: 1 },
+          ENV_ACCESSTRADE_KEY,
+          syncState
+        );
+        if (orderListItems.length > 0) {
+          enrichedItems = mergeOrderListIntoTransactionItems(rawTxItems, orderListItems);
+        }
+      }
+      for (const item of enrichedItems) {
+        const mapped = mapAccessTradeItemToConversionRow(item);
+        if (mapped) allRows.push(mapped);
       }
 
       if (allRows.length > 0) {
@@ -1662,11 +2117,11 @@ function pruneCacheIfNeeded() {
   }
 }
 
-async function fetchAccessTradeTransactions(since, until, accessKey) {
+async function fetchAccessTradeEndpoint(endpointPath, since, until, accessKey) {
   const allItems = [];
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const upstreamUrl = new URL(AT_BASE + "/v1/transactions");
+    const upstreamUrl = new URL(AT_BASE + endpointPath);
     upstreamUrl.searchParams.set("since", since);
     upstreamUrl.searchParams.set("until", until);
     upstreamUrl.searchParams.set("limit", String(PAGE_LIMIT));
@@ -1746,8 +2201,12 @@ async function fetchAccessTradeTransactions(since, until, accessKey) {
   return allItems;
 }
 
-async function getCachedTransactions(since, until, accessKey) {
-  const cacheKey = since + "|" + until + "|" + hashKey(accessKey);
+async function fetchAccessTradeTransactions(since, until, accessKey) {
+  return fetchAccessTradeEndpoint("/v1/transactions", since, until, accessKey);
+}
+
+async function getCachedEndpointData(cachePrefix, endpointPath, since, until, accessKey) {
+  const cacheKey = cachePrefix + since + "|" + until + "|" + hashKey(accessKey);
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
     return cached.data;
@@ -1759,7 +2218,7 @@ async function getCachedTransactions(since, until, accessKey) {
 
   const promise = (async () => {
     try {
-      const data = await fetchAccessTradeTransactions(since, until, accessKey);
+      const data = await fetchAccessTradeEndpoint(endpointPath, since, until, accessKey);
       pruneCacheIfNeeded();
       cache.set(cacheKey, {
         timestamp: Date.now(),
@@ -1773,6 +2232,14 @@ async function getCachedTransactions(since, until, accessKey) {
 
   inFlight.set(cacheKey, promise);
   return promise;
+}
+
+async function getCachedTransactions(since, until, accessKey) {
+  return getCachedEndpointData("", "/v1/transactions", since, until, accessKey);
+}
+
+async function getCachedOrdersList(since, until, accessKey) {
+  return getCachedEndpointData("orders|", "/v1/order-list", since, until, accessKey);
 }
 
 async function createAccessTradeTrackingLink({ campaignId, targetUrl, accessKey, extraSubs }) {
@@ -3203,21 +3670,36 @@ function normalizeServerRawTransaction(raw, idx) {
     sub3: pickSub(item.sub3, extra.sub3),
     sub4: pickSub(item.sub4, extra.sub4)
   };
-  const rawOrderId = String(
-    item.transaction_id != null && item.transaction_id !== "" ? item.transaction_id : (item.order_id || id)
-  ).trim();
+  const detail = extractOrderDetailMeta(item, item.tracking);
+  const explicitOrder = item.order_id != null && String(item.order_id).trim() !== "" ? String(item.order_id).trim() : "";
+  const rawOrderId = explicitOrder || detail.parsedTx.orderIdToken || String(item.transaction_id != null && item.transaction_id !== "" ? item.transaction_id : id).trim();
+  const rawOrderVal =
+    item.order_value != null && item.order_value !== ""
+      ? Number(item.order_value)
+      : item.transaction_value != null && item.transaction_value !== ""
+      ? Number(item.transaction_value)
+      : Number(item.billing);
   return {
     conversionId: id,
     orderId: maskOrderId(rawOrderId),
+    orderValue: Number.isFinite(rawOrderVal) ? rawOrderVal : 0,
     campaignName: String(campaign),
     timeRaw: String(item.transaction_time || item.sales_time || item.click_time || ""),
     commission: Number.isFinite(Number(item.commission)) ? Number(item.commission) : 0,
     statusKey: mapServerLeadStatus(item.status, item.is_confirmed),
     subs,
-    apiRiskLevel:
-      normalizeRiskTier(item.risk_level) ||
-      normalizeRiskTier(item.risk) ||
-      normalizeRiskTier(item.risk_tier)
+    apiRiskLevel: detail.apiRiskLevel,
+    categoryId: detail.categoryId,
+    clickTime: detail.clickTime,
+    estApprovedDate: detail.estApprovedDate,
+    productId: detail.productId,
+    productName: detail.productName,
+    productQty: detail.productQty,
+    statusDetailKey: detail.statusDetailKey,
+    statusDetail: detail.statusDetailLabel,
+    rejectionReason: detail.rejectionReason,
+    deviceType: detail.deviceType,
+    browser: detail.browser
   };
 }
 
@@ -3226,9 +3708,20 @@ function normalizeConversionRowToLead(row) {
   const sub2 = row.sub2 != null ? String(row.sub2).trim() : (typeof subs.sub2 === "string" ? subs.sub2.trim() : "");
   const utmCampaign = row.utm_campaign != null ? String(row.utm_campaign).trim() : (typeof subs.utm_campaign === "string" ? subs.utm_campaign.trim() : "");
   const rawOrderId = String(row.order_id || row.conversion_id || "");
+  const parsedTx = parseAccessTradeTransactionString(rawOrderId);
+  const cleanOrderRaw = parsedTx.orderIdToken || rawOrderId;
+  const detail = extractOrderDetailMeta(
+    {
+      ...row,
+      order_id: cleanOrderRaw,
+      product_id: row.product_id || subs.product_id || parsedTx.suffixToken,
+      category_id: row.category_id || subs.category_id
+    },
+    subs
+  );
   return {
     conversionId: String(row.conversion_id || ""),
-    orderId: maskOrderId(rawOrderId),
+    orderId: maskOrderId(cleanOrderRaw),
     orderValue: Number.isFinite(Number(row.order_value)) ? Number(row.order_value) : 0,
     campaignName: String(row.advertiser || "Sản phẩm tài chính"),
     timeRaw: String(row.sales_time || row.update_time || ""),
@@ -3242,7 +3735,18 @@ function normalizeConversionRowToLead(row) {
       sub4: typeof subs.sub4 === "string" ? subs.sub4.trim() : "",
       utm_campaign: utmCampaign
     },
-    apiRiskLevel: ""
+    apiRiskLevel: detail.apiRiskLevel,
+    categoryId: detail.categoryId,
+    clickTime: detail.clickTime,
+    estApprovedDate: detail.estApprovedDate,
+    productId: detail.productId,
+    productName: detail.productName,
+    productQty: detail.productQty,
+    statusDetailKey: detail.statusDetailKey,
+    statusDetail: detail.statusDetailLabel,
+    rejectionReason: detail.rejectionReason,
+    deviceType: detail.deviceType,
+    browser: detail.browser
   };
 }
 
@@ -3435,7 +3939,15 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       campaign: String(lead.campaignName || "Sản phẩm tài chính"),
       order_value: Number.isFinite(Number(lead.orderValue)) ? Number(lead.orderValue) : 0,
       time: String(lead.timeRaw || ""),
-      status
+      click_time: String(lead.clickTime || ""),
+      category_id: String(lead.categoryId || ""),
+      status,
+      status_detail: String(lead.statusDetail || ""),
+      status_detail_key: String(lead.statusDetailKey || ""),
+      product_name: String(lead.productName || ""),
+      product_qty: Number(lead.productQty) || 0,
+      rejection_reason: String(lead.rejectionReason || ""),
+      est_approved_date: String(lead.estApprovedDate || "")
     });
   }
 
@@ -4302,6 +4814,41 @@ const server = http.createServer(async (req, res) => {
         stop: true,
         error: err && err.message ? err.message : "Đồng bộ tự động thất bại."
       });
+    }
+    return;
+  }
+
+  if (reqMethod === "GET" && pathname === "/api/orders") {
+    if (!requireAdminAuth(req, res)) return;
+    const since = parsedUrl.searchParams.get("since") || "";
+    const until = parsedUrl.searchParams.get("until") || "";
+
+    if (!isValidDateYmd(since) || !isValidDateYmd(until) || since > until) {
+      sendJson(res, 400, {
+        error: "Tham số ngày since và until phải đúng định dạng YYYY-MM-DD và since <= until."
+      });
+      return;
+    }
+
+    const effectiveKey = await resolveEffectiveAccessKey(req);
+    if (!effectiveKey) {
+      sendJson(res, 400, {
+        error: "Chưa có Access Key. Vui lòng dán Access Key của bạn trong mục Cài đặt."
+      });
+      return;
+    }
+
+    try {
+      const data = await getCachedOrdersList(since, until, effectiveKey);
+      const sanitizedData = Array.isArray(data) ? data.map(sanitizeTransactionItemForClient) : [];
+      sendJson(res, 200, { data: sanitizedData });
+    } catch (err) {
+      const safeMessage =
+        err && typeof err.message === "string"
+          ? err.message
+          : "Lỗi khi lấy danh sách đơn hàng từ AccessTrade.";
+      console.error("[API /api/orders] Lỗi:", safeMessage);
+      sendJson(res, 502, { error: safeMessage });
     }
     return;
   }

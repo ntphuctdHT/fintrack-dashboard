@@ -1822,6 +1822,164 @@
       cursor: pointer;
     }
 
+    .btn-order-detail-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--color-primary);
+      font-family: monospace;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .btn-order-detail-link:hover {
+      opacity: 0.85;
+    }
+
+    .status-detail-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg);
+      color: var(--color-text);
+    }
+
+    .status-detail-pill-rejected {
+      background: var(--error-soft);
+      color: var(--error-text);
+      border-color: var(--color-border);
+    }
+
+    .status-detail-pill-form {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      border-color: var(--color-border);
+    }
+
+    .status-detail-pill-approved {
+      background: var(--success-soft);
+      color: var(--success-text);
+      border-color: var(--color-border);
+    }
+
+    .category-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-muted);
+    }
+
+    .order-detail-dialog {
+      width: calc(100% - var(--space-8));
+      max-width: 780px;
+      max-height: 88vh;
+      padding: 0;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      background-color: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: 0 12px 32px var(--color-shadow);
+      overflow: hidden;
+    }
+
+    .order-detail-dialog::backdrop {
+      background-color: var(--color-shadow);
+    }
+
+    .order-detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
+
+    .order-detail-title {
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: 700;
+    }
+
+    .order-detail-body {
+      padding: var(--space-4);
+      overflow-y: auto;
+      max-height: calc(88vh - 64px);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .order-detail-section-title {
+      margin: 0 0 var(--space-2);
+      font-size: var(--text-base);
+      font-weight: 700;
+    }
+
+    .order-detail-kv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+
+    .order-detail-kv-table th,
+    .order-detail-kv-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--color-border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .order-detail-kv-table th {
+      width: 34%;
+      min-width: 140px;
+      color: var(--color-text-muted);
+      font-weight: 600;
+    }
+
+    .order-detail-products-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .order-detail-products-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-xs);
+      min-width: 560px;
+    }
+
+    .order-detail-products-table th,
+    .order-detail-products-table td {
+      padding: 8px 10px;
+      border: 1px solid var(--color-border);
+      text-align: left;
+    }
+
+    .order-detail-products-table th {
+      background: var(--color-bg);
+      color: var(--color-text-muted);
+      font-weight: 700;
+    }
+
     /* Hệ thống thông báo nổi Toast */
     .toast-container {
       position: fixed;
@@ -2520,8 +2678,8 @@
         <section id="panel-leads" class="screen-panel" aria-labelledby="heading-leads" hidden>
           <div class="panel-header-row">
             <div>
-              <h1 class="section-heading" id="heading-leads">Đơn hàng (Transactions)</h1>
-              <p class="section-sub" id="leads-subtitle">Dữ liệu đơn hàng thật từ AccessTrade API (/v1/transactions)</p>
+              <h1 class="section-heading" id="heading-leads">Đơn hàng (Transactions &amp; Orders)</h1>
+              <p class="section-sub" id="leads-subtitle">Đồng bộ dữ liệu thật từ AccessTrade (/v1/transactions &amp; /v1/order-list) · Bấm vào Order ID để xem chi tiết hồ sơ</p>
             </div>
           </div>
 
@@ -3418,6 +3576,14 @@
     </div>
   </dialog>
 
+  <dialog id="order-detail-dialog" class="order-detail-dialog" aria-labelledby="order-detail-title">
+    <div class="order-detail-header">
+      <h2 class="order-detail-title" id="order-detail-title">Order detail</h2>
+      <button type="button" class="secondary-btn" id="btn-close-order-detail" aria-label="Đóng chi tiết đơn">✕ Đóng</button>
+    </div>
+    <div class="order-detail-body" id="order-detail-body"></div>
+  </dialog>
+
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script>
@@ -3767,6 +3933,98 @@
         };
       }
 
+      function stripVietnameseDiacriticsClient(str) {
+        return String(str || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D");
+      }
+
+      function parseCompositeTransactionId(rawTxId) {
+        var raw = String(rawTxId == null ? "" : rawTxId).trim();
+        if (!raw) return { advertiserToken: "", seqId: "", orderIdToken: "", suffixToken: "" };
+        var m = raw.match(/^([a-z0-9-]+(?:_[a-z0-9-]+)*)_(\d{6,})_([^_]+)(?:_(.+))?$/i);
+        if (!m) return { advertiserToken: "", seqId: "", orderIdToken: "", suffixToken: "" };
+        return {
+          advertiserToken: (m[1] || "").trim(),
+          seqId: (m[2] || "").trim(),
+          orderIdToken: (m[3] || "").trim(),
+          suffixToken: (m[4] || "").trim()
+        };
+      }
+
+      function isOpaqueProductTokenClient(rawVal) {
+        var s = String(rawVal == null ? "" : rawVal).trim();
+        if (!s) return false;
+        if (s.indexOf("@") !== -1 && !/\s/.test(s)) return true;
+        if (s.length >= 28 && !/\s/.test(s) && /[A-Z]/.test(s) && /[a-z]/.test(s) && /\d/.test(s)) return true;
+        return false;
+      }
+
+      function normalizeCategoryDisplay(rawVal) {
+        var s = String(rawVal == null ? "" : rawVal).trim();
+        if (!s) return "";
+        var lower = s.toLowerCase();
+        if (lower === "high" || lower === "cao" || lower === "rủi ro cao") return "High";
+        if (lower === "medium" || lower === "med" || lower === "trung bình") return "Medium";
+        if (lower === "low" || lower === "thấp" || lower === "rủi ro thấp") return "Low";
+        if (lower === "none" || lower === "null" || lower === "n/a") return "None";
+        return s;
+      }
+
+      function resolveClientProductStepMeta(rawProductId, statusKey, rejectionReason) {
+        var raw = String(rawProductId == null ? "" : rawProductId).trim();
+        var opaque = isOpaqueProductTokenClient(raw);
+        var norm = stripVietnameseDiacriticsClient(raw).toLowerCase();
+        var rejectNorm = stripVietnameseDiacriticsClient(rejectionReason).toLowerCase();
+
+        if (norm) {
+          if (
+            norm.indexOf("tu choi") !== -1 ||
+            norm.indexOf("rejected") !== -1 ||
+            norm.indexOf("reject") !== -1 ||
+            norm.indexOf("huy") !== -1 ||
+            norm.indexOf("cancel") !== -1 ||
+            norm.indexOf("fail") !== -1
+          ) {
+            return { rawProductId: opaque ? "" : raw, statusDetailKey: "rejected", statusDetail: "❌ Hồ sơ bị từ chối" };
+          }
+          if (
+            norm.indexOf("da dien form") !== -1 ||
+            norm.indexOf("dien form") !== -1 ||
+            norm.indexOf("submit") !== -1 ||
+            norm.indexOf("ekyc") !== -1 ||
+            norm.indexOf("hoan thanh form") !== -1
+          ) {
+            return { rawProductId: opaque ? "" : raw, statusDetailKey: "form_filled", statusDetail: "📝 Đã điền form" };
+          }
+          if (
+            norm.indexOf("giai ngan") !== -1 ||
+            norm.indexOf("disburs") !== -1 ||
+            norm.indexOf("da duyet") !== -1 ||
+            norm.indexOf("approved") !== -1 ||
+            norm.indexOf("thanh cong") !== -1
+          ) {
+            return { rawProductId: opaque ? "" : raw, statusDetailKey: "approved", statusDetail: "✅ Đã duyệt / Giải ngân" };
+          }
+          if (!opaque && raw.length <= 80 && !/\b0\d{8,10}\b/.test(raw)) {
+            return { rawProductId: raw, statusDetailKey: statusKey || "pending", statusDetail: raw };
+          }
+        }
+
+        if (rejectNorm || statusKey === "cancelled") {
+          return { rawProductId: opaque ? "" : raw, statusDetailKey: "rejected", statusDetail: "❌ Hồ sơ bị từ chối" };
+        }
+        if (statusKey === "confirmed") {
+          return { rawProductId: opaque ? "" : raw, statusDetailKey: "reconciled", statusDetail: "✔✔ Đã đối soát" };
+        }
+        if (statusKey === "approved") {
+          return { rawProductId: opaque ? "" : raw, statusDetailKey: "approved", statusDetail: "✅ Đã duyệt" };
+        }
+        return { rawProductId: opaque ? "" : raw, statusDetailKey: "pending", statusDetail: "⏳ Đang chờ duyệt" };
+      }
+
       function normalizeLead(raw, index) {
         var item = raw && typeof raw === "object" ? raw : {};
         var conversionId =
@@ -3776,12 +4034,15 @@
               ? String(item.id)
               : "HS-" + (index + 1);
 
+        var parsedTx = parseCompositeTransactionId(item.transaction_id || item.order_id);
         var orderId =
-          item.order_id != null && item.order_id !== ""
-            ? String(item.order_id)
-            : item.transaction_id != null && item.transaction_id !== ""
-              ? String(item.transaction_id)
-              : conversionId;
+          item.order_id != null && String(item.order_id).trim() !== ""
+            ? String(item.order_id).trim()
+            : parsedTx.orderIdToken
+              ? parsedTx.orderIdToken
+              : item.transaction_id != null && String(item.transaction_id).trim() !== ""
+                ? String(item.transaction_id).trim()
+                : conversionId;
 
         var rawOrderVal =
           item.order_value != null && item.order_value !== ""
@@ -3808,6 +4069,8 @@
         var extra = item._extra && typeof item._extra === "object" ? item._extra : {};
         var trackingObj = item.tracking && typeof item.tracking === "object" ? item.tracking : {};
         var extraParams = extra.parameters && typeof extra.parameters === "object" ? extra.parameters : {};
+        var products = Array.isArray(item.products) ? item.products : [];
+        var firstProd = products[0] && typeof products[0] === "object" ? products[0] : {};
         function pickSub(primary, fallback, trackFallback) {
           if (primary != null && String(primary).trim() !== "") return String(primary).trim();
           if (fallback != null && String(fallback).trim() !== "") return String(fallback).trim();
@@ -3824,14 +4087,49 @@
           utm_campaign: utmCampaign
         };
 
+        var categoryId = normalizeCategoryDisplay(
+          item.category_id ||
+          firstProd.category_id ||
+          item.category_name ||
+          item.product_category ||
+          trackingObj.category_id ||
+          ""
+        );
+
         var apiRiskLevel =
           normalizeRiskLevel(item.risk_level) ||
           normalizeRiskLevel(item.risk) ||
-          normalizeRiskLevel(item.risk_tier);
+          normalizeRiskLevel(item.risk_tier) ||
+          normalizeRiskLevel(categoryId) ||
+          normalizeRiskLevel(trackingObj.api_risk_level);
 
         var ctvRefVal = item.ctv_ref
           ? String(item.ctv_ref).trim().toLowerCase()
           : (sub2Val || utmCampaign || "").trim().toLowerCase();
+
+        var clickTimeRaw = pickSub(item.click_time, "", trackingObj.click_time);
+        var parsedClick = clickTimeRaw ? parseVietnamTime(clickTimeRaw) : null;
+        var estApprovedDate = pickSub(item.estimation_approved_date, item.confirmed_time, trackingObj.est_approved_date);
+        var rejectionReason = pickSub(
+          item.rejection_reason || item.reason_rejected || item.reason_reject,
+          firstProd.rejection_reason || firstProd.reason_rejected,
+          trackingObj.rejection_reason
+        );
+        var candidateProductId = pickSub(
+          item.product_id,
+          firstProd.product_id || (!isOpaqueProductTokenClient(parsedTx.suffixToken) ? parsedTx.suffixToken : ""),
+          trackingObj.product_id
+        );
+        var stepMeta = resolveClientProductStepMeta(candidateProductId, statusInfo.key, rejectionReason);
+        var statusDetail = pickSub(item.status_detail, stepMeta.statusDetail, trackingObj.status_detail);
+        var statusDetailKey = pickSub(item.status_detail_key, stepMeta.statusDetailKey, trackingObj.status_detail_key);
+        var productName = pickSub(item.product_name, firstProd.product_name, trackingObj.product_name);
+        var rawQty = Number(
+          item.product_quantity != null ? item.product_quantity : (firstProd.qty != null ? firstProd.qty : (firstProd.quantity != null ? firstProd.quantity : trackingObj.product_qty))
+        );
+        var productQty = Number.isFinite(rawQty) && rawQty > 0 ? Math.trunc(rawQty) : (stepMeta.rawProductId || orderValue > 0 ? 1 : 0);
+        var deviceType = pickSub(item.device_type || item.device || item.top_device, extra.device_type || extra.device, trackingObj.device_type);
+        var browser = pickSub(item.browser || item.browsers, extra.browser, trackingObj.browser);
 
         return {
           conversionId: conversionId,
@@ -3847,6 +4145,18 @@
           timestampMs: parsedTime ? parsedTime.getTime() : 0,
           dateKey: parsedTime ? toVietnamDateKey(parsedTime) : "",
           displayTime: formatVietnamDateTime(parsedTime),
+          clickTime: clickTimeRaw,
+          clickTimeDisplay: parsedClick ? formatVietnamDateTime(parsedClick) : "",
+          estApprovedDate: estApprovedDate,
+          categoryId: categoryId,
+          productId: stepMeta.rawProductId,
+          productName: productName,
+          productQty: productQty,
+          statusDetailKey: statusDetailKey,
+          statusDetail: statusDetail,
+          rejectionReason: rejectionReason,
+          deviceType: deviceType,
+          browser: browser,
           commission: Math.round(commission),
           statusInfo: statusInfo,
           apiRiskLevel: apiRiskLevel
@@ -5624,10 +5934,12 @@
 
       /* ===== Gọi máy chủ trung gian ===== */
 
-      function buildTransactionsEndpoint(baseUrl, since, until) {
+      function buildTransactionsEndpoint(baseUrl, since, until, pathPrefix) {
         var cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "");
+        var epPath = pathPrefix || "/api/transactions";
         var query =
-          "/api/transactions?since=" +
+          epPath +
+          "?since=" +
           encodeURIComponent(since) +
           "&until=" +
           encodeURIComponent(until);
@@ -5648,6 +5960,45 @@
         throw new Error(
           "Bạn đang mở tệp trực tiếp. Vui lòng nhập địa chỉ máy chủ trung gian (ví dụ http://localhost:3000)."
         );
+      }
+
+      function mergeOrdersListIntoTxClient(txRows, orderRows) {
+        if (!Array.isArray(txRows) || !Array.isArray(orderRows) || orderRows.length === 0) return txRows;
+        var byKey = {};
+        for (var i = 0; i < orderRows.length; i++) {
+          var ord = orderRows[i];
+          if (!ord || typeof ord !== "object") continue;
+          var oid = String(ord.order_id || "").trim().toLowerCase();
+          var merch = String(ord.merchant || ord.advertiser || ord.campaign_name || "").trim().toLowerCase();
+          if (oid && merch && !byKey[oid + "|" + merch]) byKey[oid + "|" + merch] = ord;
+          if (oid && !byKey[oid]) byKey[oid] = ord;
+        }
+        return txRows.map(function (tx) {
+          if (!tx || typeof tx !== "object") return tx;
+          var parsedTx = parseCompositeTransactionId(tx.transaction_id || tx.order_id);
+          var oid = String(tx.order_id || parsedTx.orderIdToken || tx.transaction_id || "").trim().toLowerCase();
+          var merch = String(tx.merchant || tx.advertiser || tx.campaign_name || "").trim().toLowerCase();
+          var match = (oid && merch && byKey[oid + "|" + merch]) || (oid && byKey[oid]);
+          if (!match) return tx;
+          var merged = Object.assign({}, tx);
+          if (!merged.category_id && match.category_id) merged.category_id = match.category_id;
+          if (!merged.click_time && match.click_time) merged.click_time = match.click_time;
+          if (!merged.estimation_approved_date && (match.estimation_approved_date || match.confirmed_time)) {
+            merged.estimation_approved_date = match.estimation_approved_date || match.confirmed_time;
+          }
+          if (!merged.rejection_reason && (match.rejection_reason || match.reason_rejected || match.reason_reject)) {
+            merged.rejection_reason = match.rejection_reason || match.reason_rejected || match.reason_reject;
+          }
+          if ((!Array.isArray(merged.products) || merged.products.length === 0) && Array.isArray(match.products)) {
+            merged.products = match.products;
+          }
+          if (!merged.product_id && match.product_id) merged.product_id = match.product_id;
+          if (!merged.product_name && match.product_name) merged.product_name = match.product_name;
+          if (!merged.device_type && (match.device_type || match.device)) merged.device_type = match.device_type || match.device;
+          if (!merged.browser && match.browser) merged.browser = match.browser;
+          if (!merged.sub2 && match.sub2) merged.sub2 = match.sub2;
+          return merged;
+        });
       }
 
       function buildCreateLinkEndpoint(baseUrl) {
@@ -6480,7 +6831,19 @@
             throw new Error("Dữ liệu trả về từ máy chủ không đúng định dạng { data: [...] }.");
           }
 
-          state.leads = normalizeAndSortLeads(payload.data);
+          var rawTxList = payload.data;
+          try {
+            var ordersEndpoint = buildTransactionsEndpoint(state.serverUrl, range.since, range.until, "/api/orders");
+            var ordRes = await adminFetch(ordersEndpoint, { method: "GET", headers: headers });
+            if (ordRes && ordRes.ok) {
+              var ordPayload = await ordRes.json().catch(function () { return null; });
+              if (ordPayload && Array.isArray(ordPayload.data) && ordPayload.data.length > 0) {
+                rawTxList = mergeOrdersListIntoTxClient(rawTxList, ordPayload.data);
+              }
+            }
+          } catch (_ignoreOrdErr) {}
+
+          state.leads = normalizeAndSortLeads(rawTxList);
           state.loading = false;
           state.errorMessage = "";
           state.lastUpdated = new Date();
@@ -7056,13 +7419,25 @@
           if (item.subs && item.subs.utm_campaign) trackingTags.push("utm_campaign: " + item.subs.utm_campaign);
           var trackingNote = trackingTags.length > 0 ? trackingTags.join(" · ") : (item.sub1 && item.sub1 !== "—" ? item.sub1 : "");
           var isTnex = resolveLeadProjectKey(item.campaignName) === "tnex";
+          var detailPillClass = item.statusDetailKey === "rejected"
+            ? "status-detail-pill status-detail-pill-rejected"
+            : item.statusDetailKey === "form_filled"
+              ? "status-detail-pill status-detail-pill-form"
+              : (item.statusDetailKey === "approved" || item.statusDetailKey === "reconciled")
+                ? "status-detail-pill status-detail-pill-approved"
+                : "status-detail-pill";
+          var showDetailPill = Boolean(item.statusDetail && (isTnex || item.productId || item.rejectionReason));
 
           html +=
             '<tr class="conversions-row-main">' +
             '<td><div class="conversions-cell-title">' + escapeHtml(item.displayTime || "—") + '</div>' +
-            '<div class="conversions-cell-sub"><span class="status-label ' + item.statusInfo.cssClass + '">' + escapeHtml(item.statusInfo.fullLabel) + '</span></div></td>' +
-            '<td><div class="conversions-cell-title" style="font-family:monospace;">' + escapeHtml(item.orderId || item.conversionId) + '</div>' +
-            '<div class="conversions-cell-sub">Conv #' + escapeHtml(item.conversionId) + '</div></td>' +
+            '<div class="conversions-cell-sub"><span class="status-label ' + item.statusInfo.cssClass + '">' + escapeHtml(item.statusInfo.fullLabel) + '</span>' +
+            (showDetailPill ? '<span class="' + detailPillClass + '">' + escapeHtml(item.statusDetail) + '</span>' : '') +
+            '</div></td>' +
+            '<td><div class="conversions-cell-title"><button type="button" class="btn-order-detail-link" data-open-order-detail="' + escapeHtml(item.conversionId) + '" title="Xem chi tiết Order detail">' + escapeHtml(item.orderId || item.conversionId) + ' <span aria-hidden="true">🔍</span></button></div>' +
+            '<div class="conversions-cell-sub"><span>Conv #' + escapeHtml(item.conversionId) + '</span>' +
+            (item.categoryId ? '<span class="category-pill">Category: ' + escapeHtml(item.categoryId) + '</span>' : '') +
+            '</div></td>' +
             '<td class="conversions-cell-num">' + escapeHtml(formatVnd(item.orderValue || 0)) + '</td>' +
             '<td><div class="conversions-cell-title">' + escapeHtml(item.campaignName) + '</div>' +
             '<div class="conversions-cell-sub"><span>' + escapeHtml(ctvBadgeText) + '</span>' +
@@ -7159,6 +7534,102 @@
             state.editingLeadId = null;
             renderLeads();
           });
+        }
+
+        var detailBtns = container.querySelectorAll("[data-open-order-detail]");
+        for (var d = 0; d < detailBtns.length; d++) {
+          detailBtns[d].addEventListener("click", function (ev) {
+            var cid = ev.currentTarget.getAttribute("data-open-order-detail");
+            openOrderDetailModal(cid);
+          });
+        }
+      }
+
+      function closeOrderDetailModal() {
+        var dialogEl = document.getElementById("order-detail-dialog");
+        if (dialogEl) {
+          if (typeof dialogEl.close === "function" && dialogEl.open) {
+            dialogEl.close();
+          } else {
+            dialogEl.removeAttribute("open");
+          }
+        }
+      }
+
+      function openOrderDetailModal(conversionId) {
+        var dialogEl = document.getElementById("order-detail-dialog");
+        var bodyEl = document.getElementById("order-detail-body");
+        if (!dialogEl || !bodyEl) return;
+
+        var lead = null;
+        for (var i = 0; i < state.leads.length; i++) {
+          if (state.leads[i] && String(state.leads[i].conversionId) === String(conversionId)) {
+            lead = state.leads[i];
+            break;
+          }
+        }
+        if (!lead) return;
+
+        var policy = {
+          ctvField: state.ctvField,
+          defaultRisk: state.defaultRisk,
+          atRates: state.atRates,
+          ctvRates: state.ctvRates,
+          leadRisks: state.leadRisks
+        };
+        var split = computeLeadSplit(lead, policy);
+        var ctvCode = getLeadCtvCode(lead, state.ctvField);
+        var matchedCtv = findCtvByRef(ctvCode || (lead.subs && lead.subs.sub2), state.ctvList);
+        var ctvDisplay = matchedCtv
+          ? matchedCtv.name + " (" + matchedCtv.ref + ")"
+          : (ctvCode || "Chưa gán");
+
+        var productCellText = lead.productId
+          ? (lead.productId + (lead.statusDetail && lead.statusDetail !== lead.productId ? " (" + lead.statusDetail + ")" : ""))
+          : (lead.statusDetail || lead.statusInfo.fullLabel);
+
+        bodyEl.innerHTML =
+          '<div>' +
+          '<h3 class="order-detail-section-title">Detail</h3>' +
+          '<table class="order-detail-kv-table">' +
+          '<tbody>' +
+          '<tr><th>Advertiser:</th><td>' + escapeHtml(lead.campaignName) + '</td></tr>' +
+          '<tr><th>CTV phụ trách:</th><td>' + escapeHtml(ctvDisplay) + '</td></tr>' +
+          '<tr><th>Top Device:</th><td>' + escapeHtml(lead.deviceType || "—") + '</td></tr>' +
+          '<tr><th>Browsers:</th><td>' + escapeHtml(lead.browser || "—") + '</td></tr>' +
+          '<tr><th>Order ID:</th><td style="font-family:monospace;">' + escapeHtml(lead.orderId || lead.conversionId) + '</td></tr>' +
+          '<tr><th>Category ID:</th><td>' + escapeHtml(lead.categoryId || "None") + '</td></tr>' +
+          '<tr><th>Click:</th><td>' + escapeHtml(lead.clickTimeDisplay || "—") + '</td></tr>' +
+          '<tr><th>Sales time:</th><td>' + escapeHtml(lead.displayTime || "—") + '</td></tr>' +
+          '<tr><th>Estimation approved date:</th><td>' + escapeHtml(lead.estApprovedDate || "—") + '</td></tr>' +
+          '<tr><th>Order value:</th><td>' + escapeHtml(lead.orderValue > 0 ? formatVnd(lead.orderValue) : "0") + '</td></tr>' +
+          '<tr><th>Commission:</th><td><strong>' + escapeHtml(formatVnd(lead.commission)) + '</strong> · CTV: ' + escapeHtml(formatVnd(split.ctvCommission)) + ' · Tôi: ' + escapeHtml(formatVnd(split.ownerShare)) + '</td></tr>' +
+          '</tbody></table></div>' +
+          '<div class="order-detail-products-wrap">' +
+          '<table class="order-detail-products-table">' +
+          '<thead><tr>' +
+          '<th>Product ID</th>' +
+          '<th>Product Name</th>' +
+          '<th>Quantity</th>' +
+          '<th>Status</th>' +
+          '<th>Order value</th>' +
+          '<th>Commission</th>' +
+          '<th>Rejection reason</th>' +
+          '</tr></thead>' +
+          '<tbody><tr>' +
+          '<td>' + escapeHtml(productCellText || "—") + '</td>' +
+          '<td>' + escapeHtml(lead.productName || "—") + '</td>' +
+          '<td>' + escapeHtml(String(lead.productQty > 0 ? lead.productQty : 1)) + '</td>' +
+          '<td><span class="status-label ' + escapeHtml(lead.statusInfo.cssClass) + '">' + escapeHtml(lead.statusInfo.fullLabel) + '</span></td>' +
+          '<td>' + escapeHtml(lead.orderValue > 0 ? formatVnd(lead.orderValue) : "0") + '</td>' +
+          '<td>' + escapeHtml(formatVnd(lead.commission)) + '</td>' +
+          '<td>' + escapeHtml(lead.rejectionReason || "—") + '</td>' +
+          '</tr></tbody></table></div>';
+
+        if (typeof dialogEl.showModal === "function") {
+          dialogEl.showModal();
+        } else {
+          dialogEl.setAttribute("open", "open");
         }
       }
 
@@ -9845,6 +10316,25 @@
           confirmDialogEl.addEventListener("cancel", function (ev) {
             ev.preventDefault();
             closeConfirmDialog(false);
+          });
+        }
+
+        var closeOrderDetailBtn = document.getElementById("btn-close-order-detail");
+        var orderDetailDialogEl = document.getElementById("order-detail-dialog");
+        if (closeOrderDetailBtn) {
+          closeOrderDetailBtn.addEventListener("click", function () {
+            closeOrderDetailModal();
+          });
+        }
+        if (orderDetailDialogEl) {
+          orderDetailDialogEl.addEventListener("cancel", function (ev) {
+            ev.preventDefault();
+            closeOrderDetailModal();
+          });
+          orderDetailDialogEl.addEventListener("click", function (ev) {
+            if (ev.target === orderDetailDialogEl) {
+              closeOrderDetailModal();
+            }
           });
         }
 
