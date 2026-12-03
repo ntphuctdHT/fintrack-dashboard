@@ -119,6 +119,58 @@ const viewRateMap = new Map();
 
 const DEFAULT_AT_RATES = { low: 2.45, medium: 1.93, high: 1.58 };
 const DEFAULT_CTV_RATES = { low: 1.8, medium: 1.28, high: 1.0 };
+const DEFAULT_PROJECT_POLICIES = {
+  vietcredit: {
+    atRates: { ...DEFAULT_AT_RATES },
+    ctvRates: { ...DEFAULT_CTV_RATES }
+  },
+  tnex: { atRate: 2.5, ctvRate: 2.0 },
+  other: { atRate: 2.5, ctvRate: 2.0 }
+};
+
+function sanitizeProjectPoliciesServer(rawPolicies, fallbackAtRates, fallbackCtvRates) {
+  const atFb = fallbackAtRates && typeof fallbackAtRates === "object" ? fallbackAtRates : DEFAULT_AT_RATES;
+  const ctvFb = fallbackCtvRates && typeof fallbackCtvRates === "object" ? fallbackCtvRates : DEFAULT_CTV_RATES;
+  const out = {
+    vietcredit: {
+      atRates: {
+        low: Number(atFb.low) > 0 ? Number(atFb.low) : DEFAULT_AT_RATES.low,
+        medium: Number(atFb.medium) > 0 ? Number(atFb.medium) : DEFAULT_AT_RATES.medium,
+        high: Number(atFb.high) > 0 ? Number(atFb.high) : DEFAULT_AT_RATES.high
+      },
+      ctvRates: {
+        low: Number(ctvFb.low) >= 0 ? Number(ctvFb.low) : DEFAULT_CTV_RATES.low,
+        medium: Number(ctvFb.medium) >= 0 ? Number(ctvFb.medium) : DEFAULT_CTV_RATES.medium,
+        high: Number(ctvFb.high) >= 0 ? Number(ctvFb.high) : DEFAULT_CTV_RATES.high
+      }
+    },
+    tnex: { ...DEFAULT_PROJECT_POLICIES.tnex },
+    other: { ...DEFAULT_PROJECT_POLICIES.other }
+  };
+  if (rawPolicies && typeof rawPolicies === "object") {
+    if (rawPolicies.vietcredit && typeof rawPolicies.vietcredit === "object") {
+      const vcAt = rawPolicies.vietcredit.atRates || {};
+      const vcCtv = rawPolicies.vietcredit.ctvRates || {};
+      for (const lv of ["low", "medium", "high"]) {
+        if (Number(vcAt[lv]) > 0) out.vietcredit.atRates[lv] = Number(vcAt[lv]);
+        if (Number(vcCtv[lv]) >= 0 && vcCtv[lv] !== "" && vcCtv[lv] != null) out.vietcredit.ctvRates[lv] = Number(vcCtv[lv]);
+      }
+    }
+    if (rawPolicies.tnex && typeof rawPolicies.tnex === "object") {
+      if (Number(rawPolicies.tnex.atRate) > 0) out.tnex.atRate = Number(rawPolicies.tnex.atRate);
+      if (Number(rawPolicies.tnex.ctvRate) >= 0 && rawPolicies.tnex.ctvRate !== "" && rawPolicies.tnex.ctvRate != null) {
+        out.tnex.ctvRate = Number(rawPolicies.tnex.ctvRate);
+      }
+    }
+    if (rawPolicies.other && typeof rawPolicies.other === "object") {
+      if (Number(rawPolicies.other.atRate) > 0) out.other.atRate = Number(rawPolicies.other.atRate);
+      if (Number(rawPolicies.other.ctvRate) >= 0 && rawPolicies.other.ctvRate !== "" && rawPolicies.other.ctvRate != null) {
+        out.other.ctvRate = Number(rawPolicies.other.ctvRate);
+      }
+    }
+  }
+  return out;
+}
 const DEFAULT_PROJECT_NOTE =
   "Đối soát và thanh toán vào ngày 18 và 25 hằng tháng, mốc có thể khác theo chiến dịch";
 
@@ -146,6 +198,7 @@ let bridgeState = {
     defaultRisk: "high",
     atRates: { ...DEFAULT_AT_RATES },
     ctvRates: { ...DEFAULT_CTV_RATES },
+    projectPolicies: sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES),
     leadRisks: {},
     leadCtvMap: {}
   },
@@ -3877,6 +3930,8 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   const defaultRisk = normalizeRiskTier(policy.defaultRisk) || "high";
   const atRates = policy.atRates || DEFAULT_AT_RATES;
   const ctvRates = policy.ctvRates || DEFAULT_CTV_RATES;
+  const hasExplicitProjectPolicies = Boolean(policy.projectPolicies && typeof policy.projectPolicies === "object");
+  const projectPolicies = sanitizeProjectPoliciesServer(policy.projectPolicies, atRates, ctvRates);
   const leadRisks = policy.leadRisks || {};
   const leadCtvMap = sanitizeLeadCtvMapServer(policy.leadCtvMap);
   const ctvRefLower = String(ctv.ref || "").trim().toLowerCase();
@@ -4021,23 +4076,29 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
 
     let ctvComm = 0;
     let effectiveRiskKey = "";
+    const manualOrApiRisk =
+      normalizeRiskTier(leadRisks[lead.conversionId]) ||
+      normalizeRiskTier(lead.apiRiskLevel);
     if (leadProjectKey === "tnex") {
       if (status !== "cancelled") {
-        ctvComm = Math.round((Number(lead.commission) || 0) * (2.0 / 2.5));
+        ctvComm = Math.round((Number(lead.commission) || 0) * (projectPolicies.tnex.ctvRate / projectPolicies.tnex.atRate));
       }
-    } else if (leadProjectKey === "vpbank") {
+    } else if (leadProjectKey === "vpbank" || (!leadProjectKey && hasExplicitProjectPolicies && !manualOrApiRisk)) {
       if (status !== "cancelled") {
-        ctvComm = Math.round((Number(lead.commission) || 0) * (2.0 / 2.5));
+        ctvComm = Math.round((Number(lead.commission) || 0) * (projectPolicies.other.ctvRate / projectPolicies.other.atRate));
       }
     } else {
       effectiveRiskKey =
-        normalizeRiskTier(leadRisks[lead.conversionId]) ||
-        normalizeRiskTier(lead.apiRiskLevel) ||
+        manualOrApiRisk ||
         normalizeRiskTier(lead.categoryId) ||
         defaultRisk;
       if (status !== "cancelled") {
-        const atRate = Number(atRates[effectiveRiskKey]) > 0 ? Number(atRates[effectiveRiskKey]) : DEFAULT_AT_RATES[effectiveRiskKey];
-        const ctvRate = Number(ctvRates[effectiveRiskKey]) >= 0 ? Number(ctvRates[effectiveRiskKey]) : DEFAULT_CTV_RATES[effectiveRiskKey];
+        const atRate = Number(projectPolicies.vietcredit.atRates[effectiveRiskKey]) > 0
+          ? Number(projectPolicies.vietcredit.atRates[effectiveRiskKey])
+          : DEFAULT_AT_RATES[effectiveRiskKey];
+        const ctvRate = Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey]) >= 0
+          ? Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey])
+          : DEFAULT_CTV_RATES[effectiveRiskKey];
         ctvComm = Math.round((Number(lead.commission) || 0) * (ctvRate / atRate));
       }
     }
@@ -4583,6 +4644,27 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
           const rawPolicy = body.policy && typeof body.policy === "object" ? body.policy : {};
           const rawAtRates = rawPolicy.atRates && typeof rawPolicy.atRates === "object" ? rawPolicy.atRates : {};
           const rawCtvRates = rawPolicy.ctvRates && typeof rawPolicy.ctvRates === "object" ? rawPolicy.ctvRates : {};
+          const normalizedAtRates = {
+            low: Number(rawAtRates.low) > 0 ? Number(rawAtRates.low) : DEFAULT_AT_RATES.low,
+            medium: Number(rawAtRates.medium) > 0 ? Number(rawAtRates.medium) : DEFAULT_AT_RATES.medium,
+            high: Number(rawAtRates.high) > 0 ? Number(rawAtRates.high) : DEFAULT_AT_RATES.high
+          };
+          const normalizedCtvRates = {
+            low: Number(rawCtvRates.low) >= 0 && rawCtvRates.low !== "" && rawCtvRates.low != null ? Number(rawCtvRates.low) : DEFAULT_CTV_RATES.low,
+            medium: Number(rawCtvRates.medium) >= 0 && rawCtvRates.medium !== "" && rawCtvRates.medium != null ? Number(rawCtvRates.medium) : DEFAULT_CTV_RATES.medium,
+            high: Number(rawCtvRates.high) >= 0 && rawCtvRates.high !== "" && rawCtvRates.high != null ? Number(rawCtvRates.high) : DEFAULT_CTV_RATES.high
+          };
+          const prevProjectPolicies = (bridgeState.policy && bridgeState.policy.projectPolicies) || null;
+          const fallbackProjOnly = prevProjectPolicies
+            ? { tnex: prevProjectPolicies.tnex, other: prevProjectPolicies.other }
+            : null;
+          const nextProjectPolicies = sanitizeProjectPoliciesServer(
+            rawPolicy.projectPolicies && typeof rawPolicy.projectPolicies === "object"
+              ? rawPolicy.projectPolicies
+              : fallbackProjOnly,
+            normalizedAtRates,
+            normalizedCtvRates
+          );
 
           const cleanLeads = [];
           if (Array.isArray(body.leads)) {
@@ -4639,16 +4721,9 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
               ownerName: typeof rawPolicy.ownerName === "string" && rawPolicy.ownerName.trim() ? rawPolicy.ownerName.trim() : "Dasboard Fin",
               ctvField: normalizeCtvFieldServer(rawPolicy.ctvField),
               defaultRisk: normalizeRiskTier(rawPolicy.defaultRisk) || "high",
-              atRates: {
-                low: Number(rawAtRates.low) > 0 ? Number(rawAtRates.low) : DEFAULT_AT_RATES.low,
-                medium: Number(rawAtRates.medium) > 0 ? Number(rawAtRates.medium) : DEFAULT_AT_RATES.medium,
-                high: Number(rawAtRates.high) > 0 ? Number(rawAtRates.high) : DEFAULT_AT_RATES.high
-              },
-              ctvRates: {
-                low: Number(rawCtvRates.low) >= 0 ? Number(rawCtvRates.low) : DEFAULT_CTV_RATES.low,
-                medium: Number(rawCtvRates.medium) >= 0 ? Number(rawCtvRates.medium) : DEFAULT_CTV_RATES.medium,
-                high: Number(rawCtvRates.high) >= 0 ? Number(rawCtvRates.high) : DEFAULT_CTV_RATES.high
-              },
+              atRates: { ...nextProjectPolicies.vietcredit.atRates },
+              ctvRates: { ...nextProjectPolicies.vietcredit.ctvRates },
+              projectPolicies: nextProjectPolicies,
               leadRisks:
                 rawPolicy.leadRisks && typeof rawPolicy.leadRisks === "object" && !Array.isArray(rawPolicy.leadRisks)
                   ? rawPolicy.leadRisks

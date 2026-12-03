@@ -892,18 +892,62 @@
     .policy-group {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2);
-      padding: var(--space-3);
-      border-radius: var(--radius-sm);
+      gap: var(--space-3);
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
       border: 1px solid var(--color-border);
       background-color: var(--color-bg);
     }
 
+    .policy-group-highlight {
+      border-color: var(--color-primary);
+      background-color: var(--color-surface);
+    }
+
+    .policy-group-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--color-border);
+    }
+
     .policy-subhead {
       margin: 0;
-      font-size: var(--text-sm);
+      font-size: var(--text-base);
       font-weight: 700;
       color: var(--color-text);
+    }
+
+    .policy-project-block {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      padding-top: var(--space-2);
+    }
+
+    .policy-project-title {
+      margin: 0;
+      font-size: var(--text-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-primary);
+    }
+
+    .policy-two-col {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-3);
+    }
+
+    .policy-preview-line {
+      margin: 2px 0 0;
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      line-height: 1.45;
     }
 
     .risk-rates-grid {
@@ -915,6 +959,10 @@
     @media (min-width: 640px) {
       .risk-rates-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .policy-two-col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
@@ -2623,7 +2671,7 @@
               <span class="sub-nav-dot"></span>Cài đặt hệ thống
             </button>
             <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-policy" data-tab="settings-policy">
-              <span class="sub-nav-dot"></span>Cấu hình hoa hồng
+              <span class="sub-nav-dot"></span>Chính sách AFF Pub
             </button>
             <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-badges" data-tab="settings-badges">
               <span class="sub-nav-dot"></span>Hiển thị thẻ số liệu (Badge)
@@ -2798,7 +2846,7 @@
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Cấu hình hoa hồng</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
             </div>
@@ -2866,99 +2914,148 @@
           </section>
         </section>
 
-        <!-- MÀN 3B: CẤU HÌNH HOA HỒNG -->
+        <!-- MÀN 3B: CHÍNH SÁCH AFF PUB -->
         <section id="panel-settings-policy" class="screen-panel" aria-labelledby="heading-settings-policy" hidden>
           <div class="panel-header-row">
             <div>
-              <h1 class="section-heading" id="heading-settings-policy">Cấu hình hoa hồng</h1>
-              <p class="section-sub">Thiết lập tỉ lệ chia hoa hồng và mức rủi ro hồ sơ CTV</p>
+              <h1 class="section-heading" id="heading-settings-policy">Chính sách AFF Pub</h1>
+              <p class="section-sub">Quản lý Chính sách Aff gốc, thiết lập chia cho Pub &amp; CTV theo từng dự án</p>
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Cấu hình hoa hồng</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
             </div>
           </div>
 
           <form class="card settings-form" id="ctv-policy-form" novalidate>
-            <div>
-              <h2 class="card-title" id="ctv-policy-heading">Cấu hình chia hoa hồng CTV (chỉ chủ thấy)</h2>
-              <p class="field-hint">
-                Các tỉ lệ dưới đây chưa gồm VAT. Hoa hồng CTV = Thực tế × (Tỉ lệ CTV ÷ Tỉ lệ AccessTrade).
+            <div class="policy-group">
+              <div class="policy-group-head">
+                <h2 class="policy-subhead" id="ctv-policy-heading">Cấu hình chia hoa hồng CTV</h2>
+                <span class="field-hint">Thiết lập hiển thị và nhận diện mã CTV</span>
+              </div>
+              <div class="risk-rates-grid">
+                <div class="field-group">
+                  <label class="field-label" for="input-owner-name">Tên chủ hiển thị trên trang CTV</label>
+                  <input class="text-input" id="input-owner-name" name="ownerName" type="text" placeholder="Dasboard Fin" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="select-ctv-field">Trường chứa mã CTV</label>
+                  <select class="select-input" id="select-ctv-field" name="ctvField">
+                    <option value="sub1">sub1</option>
+                    <option value="sub2">sub2 (mặc định)</option>
+                    <option value="sub3">sub3</option>
+                    <option value="sub4">sub4</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="select-default-risk">Mức rủi ro mặc định (hồ sơ chưa gán)</label>
+                  <select class="select-input" id="select-default-risk" name="defaultRisk">
+                    <option value="high">High (mặc định)</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="policy-group" id="section-aff-origin-policy">
+              <div class="policy-group-head">
+                <h3 class="policy-subhead">Chính sách Aff gốc</h3>
+                <span class="field-hint">Tỉ lệ gốc từ nguồn chiến dịch (%, chưa gồm VAT)</span>
+              </div>
+
+              <div class="policy-project-block">
+                <p class="policy-project-title">Dự án 1 · VietCredit (Tin Vay theo bậc rủi ro)</p>
+                <div class="risk-rates-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="input-at-low">Low (%)</label>
+                    <input class="text-input" id="input-at-low" name="atLow" type="text" inputmode="decimal"
+                      placeholder="2.45" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-at-medium">Medium (%)</label>
+                    <input class="text-input" id="input-at-medium" name="atMedium" type="text" inputmode="decimal"
+                      placeholder="1.93" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-at-high">High (%)</label>
+                    <input class="text-input" id="input-at-high" name="atHigh" type="text" inputmode="decimal"
+                      placeholder="1.58" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="policy-project-block">
+                <p class="policy-project-title">Dự án 2 &amp; Mở rộng · TNEX và Dự án khác</p>
+                <div class="policy-two-col">
+                  <div class="field-group">
+                    <label class="field-label" for="input-at-tnex">TNEX — Tỉ lệ Aff gốc (%)</label>
+                    <input class="text-input" id="input-at-tnex" name="atTnex" type="text" inputmode="decimal"
+                      placeholder="2.50" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-at-other">Dự án khác (VPBank, mặc định...) — Aff gốc (%)</label>
+                    <input class="text-input" id="input-at-other" name="atOther" type="text" inputmode="decimal"
+                      placeholder="2.50" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="policy-group policy-group-highlight" id="section-aff-pub-ctv-policy">
+              <div class="policy-group-head">
+                <h3 class="policy-subhead">Chính sách AFF cho Pub và CTV</h3>
+                <span class="field-hint">Liên kết trực tiếp với mục &ldquo;Hoa hồng dự kiến&rdquo; trên Dashboard CTV</span>
+              </div>
+              <p class="field-hint" style="margin:0;">
+                Công thức theo từng dự án: Hoa hồng CTV = Hoa hồng đơn &times; (Tỉ lệ CTV &divide; Tỉ lệ Aff gốc). Thay đổi và Lưu sẽ tự động cập nhật sang trang CTV.
               </p>
-            </div>
 
-            <div class="field-group">
-              <label class="field-label" for="input-owner-name">Tên chủ hiển thị trên trang CTV</label>
-              <input class="text-input" id="input-owner-name" name="ownerName" type="text" placeholder="Dasboard Fin" />
-            </div>
-
-            <div class="lead-editor-grid">
-              <div class="field-group">
-                <label class="field-label" for="select-ctv-field">Trường chứa mã CTV</label>
-                <select class="select-input" id="select-ctv-field" name="ctvField">
-                  <option value="sub1">sub1</option>
-                  <option value="sub2">sub2 (mặc định)</option>
-                  <option value="sub3">sub3</option>
-                  <option value="sub4">sub4</option>
-                </select>
+              <div class="policy-project-block">
+                <p class="policy-project-title">Dự án 1 · VietCredit (Tin Vay theo bậc rủi ro)</p>
+                <div class="risk-rates-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-low">Low (%)</label>
+                    <input class="text-input" id="input-ctv-low" name="ctvLow" type="text" inputmode="decimal"
+                      placeholder="1.80" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-medium">Medium (%)</label>
+                    <input class="text-input" id="input-ctv-medium" name="ctvMedium" type="text" inputmode="decimal"
+                      placeholder="1.28" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-high">High (%)</label>
+                    <input class="text-input" id="input-ctv-high" name="ctvHigh" type="text" inputmode="decimal"
+                      placeholder="1.00" />
+                  </div>
+                </div>
+                <p class="policy-preview-line" id="preview-policy-vietcredit"></p>
               </div>
 
-              <div class="field-group">
-                <label class="field-label" for="select-default-risk">Mức rủi ro mặc định (hồ sơ chưa gán)</label>
-                <select class="select-input" id="select-default-risk" name="defaultRisk">
-                  <option value="high">High (mặc định)</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="policy-group">
-              <h3 class="policy-subhead">Bảng tỉ lệ AccessTrade (%, chưa gồm VAT)</h3>
-              <div class="risk-rates-grid">
-                <div class="field-group">
-                  <label class="field-label" for="input-at-low">Low (%)</label>
-                  <input class="text-input" id="input-at-low" name="atLow" type="text" inputmode="decimal"
-                    placeholder="2.45" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="input-at-medium">Medium (%)</label>
-                  <input class="text-input" id="input-at-medium" name="atMedium" type="text" inputmode="decimal"
-                    placeholder="1.93" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="input-at-high">High (%)</label>
-                  <input class="text-input" id="input-at-high" name="atHigh" type="text" inputmode="decimal"
-                    placeholder="1.58" />
-                </div>
-              </div>
-            </div>
-
-            <div class="policy-group">
-              <h3 class="policy-subhead">Bảng tỉ lệ cho CTV (%, chưa gồm VAT)</h3>
-              <div class="risk-rates-grid">
-                <div class="field-group">
-                  <label class="field-label" for="input-ctv-low">Low (%)</label>
-                  <input class="text-input" id="input-ctv-low" name="ctvLow" type="text" inputmode="decimal"
-                    placeholder="1.80" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="input-ctv-medium">Medium (%)</label>
-                  <input class="text-input" id="input-ctv-medium" name="ctvMedium" type="text" inputmode="decimal"
-                    placeholder="1.28" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="input-ctv-high">High (%)</label>
-                  <input class="text-input" id="input-ctv-high" name="ctvHigh" type="text" inputmode="decimal"
-                    placeholder="1.00" />
+              <div class="policy-project-block">
+                <p class="policy-project-title">Dự án 2 &amp; Mở rộng · TNEX và Dự án khác</p>
+                <div class="policy-two-col">
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-tnex">TNEX — Tỉ lệ chia cho CTV (%)</label>
+                    <input class="text-input" id="input-ctv-tnex" name="ctvTnex" type="text" inputmode="decimal"
+                      placeholder="2.00" />
+                    <p class="policy-preview-line" id="preview-policy-tnex"></p>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-other">Dự án khác (VPBank, mặc định...) — Chia cho CTV (%)</label>
+                    <input class="text-input" id="input-ctv-other" name="ctvOther" type="text" inputmode="decimal"
+                      placeholder="2.00" />
+                    <p class="policy-preview-line" id="preview-policy-other"></p>
+                  </div>
                 </div>
               </div>
             </div>
 
             <button type="submit" class="primary-btn" id="btn-save-ctv-policy">
-              Lưu cấu hình chia hoa hồng
+              Lưu Chính sách AFF Pub
             </button>
             <div id="ctv-policy-feedback" role="status" aria-live="polite" hidden></div>
           </form>
@@ -2973,7 +3070,7 @@
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Cấu hình hoa hồng</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
             </div>
@@ -3077,7 +3174,7 @@
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Cấu hình hoa hồng</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
             </div>
@@ -3612,8 +3709,41 @@
       var CTV_CHARSET = "abcdefghjkmnpqrstuvwxyz23456789";
       var DEFAULT_AT_RATES = { low: 2.45, medium: 1.93, high: 1.58 };
       var DEFAULT_CTV_RATES = { low: 1.8, medium: 1.28, high: 1.0 };
+      var DEFAULT_PROJECT_POLICIES = {
+        vietcredit: {
+          atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+          ctvRates: { low: 1.8, medium: 1.28, high: 1.0 }
+        },
+        tnex: { atRate: 2.5, ctvRate: 2.0 },
+        other: { atRate: 2.5, ctvRate: 2.0 }
+      };
       var VALID_CTV_FIELDS = ["sub1", "sub2", "sub3", "sub4"];
       var VN_TIMEZONE = "Asia/Ho_Chi_Minh";
+
+      function cloneDefaultProjectPolicies() {
+        return {
+          vietcredit: {
+            atRates: {
+              low: DEFAULT_AT_RATES.low,
+              medium: DEFAULT_AT_RATES.medium,
+              high: DEFAULT_AT_RATES.high
+            },
+            ctvRates: {
+              low: DEFAULT_CTV_RATES.low,
+              medium: DEFAULT_CTV_RATES.medium,
+              high: DEFAULT_CTV_RATES.high
+            }
+          },
+          tnex: {
+            atRate: DEFAULT_PROJECT_POLICIES.tnex.atRate,
+            ctvRate: DEFAULT_PROJECT_POLICIES.tnex.ctvRate
+          },
+          other: {
+            atRate: DEFAULT_PROJECT_POLICIES.other.atRate,
+            ctvRate: DEFAULT_PROJECT_POLICIES.other.ctvRate
+          }
+        };
+      }
 
       var state = {
         activeTab: "overview",
@@ -3633,6 +3763,7 @@
         defaultRisk: "high",
         atRates: { low: 2.45, medium: 1.93, high: 1.58 },
         ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
+        projectPolicies: cloneDefaultProjectPolicies(),
         leadRisks: {},
         leadCtvMap: {},
         ctvBadges: {
@@ -3891,6 +4022,57 @@
         return "";
       }
 
+      function normalizeProjectPoliciesClient(rawPolicies, fallbackAtRates, fallbackCtvRates) {
+        var base = cloneDefaultProjectPolicies();
+        var atSrc = fallbackAtRates && typeof fallbackAtRates === "object" ? fallbackAtRates : DEFAULT_AT_RATES;
+        var ctvSrc = fallbackCtvRates && typeof fallbackCtvRates === "object" ? fallbackCtvRates : DEFAULT_CTV_RATES;
+        var levels = ["low", "medium", "high"];
+        for (var i = 0; i < levels.length; i++) {
+          var lv = levels[i];
+          var av = parseRateNumber(atSrc[lv]);
+          if (!Number.isNaN(av) && av > 0) base.vietcredit.atRates[lv] = av;
+          var cv = parseRateNumber(ctvSrc[lv]);
+          if (!Number.isNaN(cv) && cv >= 0) base.vietcredit.ctvRates[lv] = cv;
+        }
+        if (rawPolicies && typeof rawPolicies === "object") {
+          if (rawPolicies.vietcredit && typeof rawPolicies.vietcredit === "object") {
+            var vcAt = rawPolicies.vietcredit.atRates || {};
+            var vcCtv = rawPolicies.vietcredit.ctvRates || {};
+            for (var j = 0; j < levels.length; j++) {
+              var lv2 = levels[j];
+              var av2 = parseRateNumber(vcAt[lv2]);
+              if (!Number.isNaN(av2) && av2 > 0) base.vietcredit.atRates[lv2] = av2;
+              var cv2 = parseRateNumber(vcCtv[lv2]);
+              if (!Number.isNaN(cv2) && cv2 >= 0) base.vietcredit.ctvRates[lv2] = cv2;
+            }
+          }
+          if (rawPolicies.tnex && typeof rawPolicies.tnex === "object") {
+            var tnAt = parseRateNumber(rawPolicies.tnex.atRate);
+            var tnCtv = parseRateNumber(rawPolicies.tnex.ctvRate);
+            if (!Number.isNaN(tnAt) && tnAt > 0) base.tnex.atRate = tnAt;
+            if (!Number.isNaN(tnCtv) && tnCtv >= 0) base.tnex.ctvRate = tnCtv;
+          }
+          if (rawPolicies.other && typeof rawPolicies.other === "object") {
+            var otAt = parseRateNumber(rawPolicies.other.atRate);
+            var otCtv = parseRateNumber(rawPolicies.other.ctvRate);
+            if (!Number.isNaN(otAt) && otAt > 0) base.other.atRate = otAt;
+            if (!Number.isNaN(otCtv) && otCtv >= 0) base.other.ctvRate = otCtv;
+          }
+        }
+        return base;
+      }
+
+      function getActivePolicyObject() {
+        return {
+          ctvField: state.ctvField,
+          defaultRisk: state.defaultRisk,
+          atRates: state.atRates,
+          ctvRates: state.ctvRates,
+          projectPolicies: state.projectPolicies,
+          leadRisks: state.leadRisks
+        };
+      }
+
       function resolveLeadProjectKey(campaignName) {
         var camp = String(campaignName || "").toUpperCase();
         if (!camp) return "";
@@ -3898,6 +4080,7 @@
         var vcCamp = projectsMap.vietcredit && projectsMap.vietcredit.campaign ? String(projectsMap.vietcredit.campaign).trim().toUpperCase() : "";
         var tnexCamp = projectsMap.tnex && projectsMap.tnex.campaign ? String(projectsMap.tnex.campaign).trim().toUpperCase() : "";
         if (camp.indexOf("TNEX") !== -1 || (tnexCamp && camp.indexOf(tnexCamp) !== -1)) return "tnex";
+        if (camp.indexOf("VPBANK") !== -1 || camp.indexOf("VP BANK") !== -1) return "vpbank";
         if (
           camp.indexOf("VIETCREDIT") !== -1 ||
           camp.indexOf("VIET CREDIT") !== -1 ||
@@ -3921,6 +4104,10 @@
         var activePolicy = policy || {};
         var atRates = activePolicy.atRates || DEFAULT_AT_RATES;
         var ctvRates = activePolicy.ctvRates || DEFAULT_CTV_RATES;
+        var hasExplicitProjectPolicies = Boolean(
+          activePolicy.projectPolicies && typeof activePolicy.projectPolicies === "object"
+        );
+        var projPolicies = normalizeProjectPoliciesClient(activePolicy.projectPolicies, atRates, ctvRates);
         var defaultRisk = normalizeRiskLevel(activePolicy.defaultRisk) || "high";
         var riskMap = activePolicy.leadRisks || {};
 
@@ -3928,15 +4115,19 @@
         var apiRisk = normalizeRiskLevel(lead.apiRiskLevel);
         var riskKey = manualRisk || apiRisk || defaultRisk;
 
-        var atRate = Number(atRates[riskKey]);
-        var ctvRate = Number(ctvRates[riskKey]);
+        var projectKey = resolveLeadProjectKey(lead && lead.campaignName);
+        var atRate = Number(projPolicies.vietcredit.atRates[riskKey]);
+        var ctvRate = Number(projPolicies.vietcredit.ctvRates[riskKey]);
         if (!Number.isFinite(atRate) || atRate <= 0) atRate = DEFAULT_AT_RATES[riskKey];
         if (!Number.isFinite(ctvRate) || ctvRate < 0) ctvRate = DEFAULT_CTV_RATES[riskKey];
 
-        // Áp dụng hoa hồng theo từng dự án: TNEX (2%), VietCredit (theo rủi ro)
-        if (resolveLeadProjectKey(lead && lead.campaignName) === "tnex") {
-          ctvRate = 2.0;
-          atRate = 2.5;
+        // Áp dụng tỉ lệ chỉnh tay theo từng dự án: TNEX, Dự án khác (VPBank...), VietCredit (theo rủi ro)
+        if (projectKey === "tnex") {
+          atRate = projPolicies.tnex.atRate;
+          ctvRate = projPolicies.tnex.ctvRate;
+        } else if (projectKey === "vpbank" || (!projectKey && hasExplicitProjectPolicies && !manualRisk && !apiRisk)) {
+          atRate = projPolicies.other.atRate;
+          ctvRate = projPolicies.other.ctvRate;
         }
 
         var isCancelled = lead.statusInfo.key === "cancelled";
@@ -3946,6 +4137,7 @@
         var ownerShare = isCancelled ? 0 : Math.round(lead.commission - ctvCommission);
 
         return {
+          projectKey: projectKey || "vietcredit",
           riskKey: riskKey,
           isManual: Boolean(manualRisk),
           riskMeta: resolveRiskMeta(riskKey, Boolean(manualRisk)),
@@ -5676,6 +5868,13 @@
                 if (!Number.isNaN(ctvMed)) state.ctvRates.medium = ctvMed;
                 if (!Number.isNaN(ctvHigh)) state.ctvRates.high = ctvHigh;
               }
+              state.projectPolicies = normalizeProjectPoliciesClient(
+                parsedPolicy.projectPolicies,
+                state.atRates,
+                state.ctvRates
+              );
+              state.atRates = Object.assign({}, state.projectPolicies.vietcredit.atRates);
+              state.ctvRates = Object.assign({}, state.projectPolicies.vietcredit.ctvRates);
             }
           }
         } catch (_errPolicy) {
@@ -5829,6 +6028,7 @@
               defaultRisk: state.defaultRisk,
               atRates: state.atRates,
               ctvRates: state.ctvRates,
+              projectPolicies: state.projectPolicies,
               ctvBadges: state.ctvBadges
             })
           );
@@ -6380,6 +6580,7 @@
                   defaultRisk: state.defaultRisk,
                   atRates: state.atRates,
                   ctvRates: state.ctvRates,
+                  projectPolicies: state.projectPolicies,
                   leadRisks: state.leadRisks,
                   leadCtvMap: state.leadCtvMap,
                   ctvBadges: state.ctvBadges,
@@ -6481,6 +6682,9 @@
                   if (p.defaultRisk) state.defaultRisk = p.defaultRisk;
                   if (p.atRates) state.atRates = Object.assign({}, state.atRates, p.atRates);
                   if (p.ctvRates) state.ctvRates = Object.assign({}, state.ctvRates, p.ctvRates);
+                  state.projectPolicies = normalizeProjectPoliciesClient(p.projectPolicies, state.atRates, state.ctvRates);
+                  state.atRates = Object.assign({}, state.projectPolicies.vietcredit.atRates);
+                  state.ctvRates = Object.assign({}, state.projectPolicies.vietcredit.ctvRates);
                   if (p.leadRisks) state.leadRisks = Object.assign({}, state.leadRisks, p.leadRisks);
                   if (p.leadCtvMap && typeof p.leadCtvMap === "object") {
                     state.leadCtvMap = Object.assign({}, state.leadCtvMap, p.leadCtvMap);
@@ -7057,12 +7261,7 @@
             ? "Dữ liệu thật 30 ngày qua · Giờ Việt Nam (GMT+7)"
             : "Dữ liệu mẫu 30 ngày qua · Giờ Việt Nam (GMT+7)";
 
-        var stats = computeStats(state.leads, {
-          atRates: state.atRates,
-          ctvRates: state.ctvRates,
-          defaultRisk: state.defaultRisk,
-          leadRisks: state.leadRisks
-        });
+        var stats = computeStats(state.leads, getActivePolicyObject());
         var clickSummary = computeClickOverviewStats(state.ctvClicks, stats.total);
 
         var kpiCards = [
@@ -7311,12 +7510,7 @@
           return;
         }
 
-        var policy = {
-          atRates: state.atRates,
-          ctvRates: state.ctvRates,
-          defaultRisk: state.defaultRisk,
-          leadRisks: state.leadRisks
-        };
+        var policy = getActivePolicyObject();
 
         var headers = [
           "Mã hồ sơ",
@@ -7419,12 +7613,7 @@
           state.leads.length.toLocaleString("vi-VN") +
           " hồ sơ · Mới nhất ở trên";
 
-        var policy = {
-          atRates: state.atRates,
-          ctvRates: state.ctvRates,
-          defaultRisk: state.defaultRisk,
-          leadRisks: state.leadRisks
-        };
+        var policy = getActivePolicyObject();
 
         // Calculate metrics for orders summary bar
         var statApproved = 0;
@@ -7514,7 +7703,7 @@
 
           var categoryCellHtml = isTnex
             ? '<div class="conversions-cell-title">' + escapeHtml(item.categoryId || "None") + '</div>' +
-              '<div class="conversions-cell-sub"><span>Cố định 2.0%</span></div>'
+              '<div class="conversions-cell-sub"><span>CTV: ' + escapeHtml(split.ctvRate.toFixed(2)) + '% / Gốc ' + escapeHtml(split.atRate.toFixed(2)) + '%</span></div>'
             : '<div class="conversions-cell-title"><span class="status-label ' + split.riskMeta.cssClass + '">' +
               escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
               '</span></div>' +
@@ -7647,13 +7836,7 @@
         }
         if (!lead) return;
 
-        var policy = {
-          ctvField: state.ctvField,
-          defaultRisk: state.defaultRisk,
-          atRates: state.atRates,
-          ctvRates: state.ctvRates,
-          leadRisks: state.leadRisks
-        };
+        var policy = getActivePolicyObject();
         var split = computeLeadSplit(lead, policy);
         var ctvCode = getLeadCtvCode(lead, state.ctvField);
         var matchedCtv = findCtvByRef(ctvCode || (lead.subs && lead.subs.sub2), state.ctvList);
@@ -7710,6 +7893,46 @@
         }
       }
 
+      function formatPolicySharePreview(ctvVal, atVal) {
+        if (!Number.isFinite(atVal) || atVal <= 0 || !Number.isFinite(ctvVal) || ctvVal < 0) {
+          return "Nhập tỉ lệ hợp lệ (Aff gốc > 0) để xem trước";
+        }
+        var sharePct = Math.round((ctvVal / atVal) * 1000) / 10;
+        var pubPct = Math.round((100 - sharePct) * 10) / 10;
+        return "CTV hưởng " + sharePct + "% hoa hồng về · Pub giữ " + pubPct + "%";
+      }
+
+      function updatePolicySharePreviews() {
+        var vcEl = document.getElementById("preview-policy-vietcredit");
+        var tnexEl = document.getElementById("preview-policy-tnex");
+        var otherEl = document.getElementById("preview-policy-other");
+        var readNum = function (id, fallback) {
+          var el = document.getElementById(id);
+          if (!el) return fallback;
+          var n = parseRateNumber(el.value);
+          return Number.isNaN(n) ? fallback : n;
+        };
+        var p = normalizeProjectPoliciesClient(state.projectPolicies, state.atRates, state.ctvRates);
+        if (vcEl) {
+          var lowS = Math.round((readNum("input-ctv-low", p.vietcredit.ctvRates.low) / Math.max(0.0001, readNum("input-at-low", p.vietcredit.atRates.low))) * 1000) / 10;
+          var medS = Math.round((readNum("input-ctv-medium", p.vietcredit.ctvRates.medium) / Math.max(0.0001, readNum("input-at-medium", p.vietcredit.atRates.medium))) * 1000) / 10;
+          var highS = Math.round((readNum("input-ctv-high", p.vietcredit.ctvRates.high) / Math.max(0.0001, readNum("input-at-high", p.vietcredit.atRates.high))) * 1000) / 10;
+          vcEl.textContent = "Xem trước tỉ lệ chia CTV: Low " + lowS + "% · Medium " + medS + "% · High " + highS + "% hoa hồng về.";
+        }
+        if (tnexEl) {
+          tnexEl.textContent = formatPolicySharePreview(
+            readNum("input-ctv-tnex", p.tnex.ctvRate),
+            readNum("input-at-tnex", p.tnex.atRate)
+          );
+        }
+        if (otherEl) {
+          otherEl.textContent = formatPolicySharePreview(
+            readNum("input-ctv-other", p.other.ctvRate),
+            readNum("input-at-other", p.other.atRate)
+          );
+        }
+      }
+
       function renderSettingsInputs() {
         var modeSelect = document.getElementById("input-mode");
         var keyInput = document.getElementById("input-access-key");
@@ -7724,6 +7947,11 @@
         var ctvLowEl = document.getElementById("input-ctv-low");
         var ctvMedEl = document.getElementById("input-ctv-medium");
         var ctvHighEl = document.getElementById("input-ctv-high");
+        var atTnexEl = document.getElementById("input-at-tnex");
+        var ctvTnexEl = document.getElementById("input-ctv-tnex");
+        var atOtherEl = document.getElementById("input-at-other");
+        var ctvOtherEl = document.getElementById("input-ctv-other");
+        var projPol = normalizeProjectPoliciesClient(state.projectPolicies, state.atRates, state.ctvRates);
 
         if (modeSelect && modeSelect.value !== state.mode) {
           modeSelect.value = state.mode;
@@ -7747,23 +7975,36 @@
           defRiskEl.value = state.defaultRisk;
         }
         if (atLowEl && document.activeElement !== atLowEl) {
-          atLowEl.value = state.atRates.low.toFixed(2);
+          atLowEl.value = projPol.vietcredit.atRates.low.toFixed(2);
         }
         if (atMedEl && document.activeElement !== atMedEl) {
-          atMedEl.value = state.atRates.medium.toFixed(2);
+          atMedEl.value = projPol.vietcredit.atRates.medium.toFixed(2);
         }
         if (atHighEl && document.activeElement !== atHighEl) {
-          atHighEl.value = state.atRates.high.toFixed(2);
+          atHighEl.value = projPol.vietcredit.atRates.high.toFixed(2);
         }
         if (ctvLowEl && document.activeElement !== ctvLowEl) {
-          ctvLowEl.value = state.ctvRates.low.toFixed(2);
+          ctvLowEl.value = projPol.vietcredit.ctvRates.low.toFixed(2);
         }
         if (ctvMedEl && document.activeElement !== ctvMedEl) {
-          ctvMedEl.value = state.ctvRates.medium.toFixed(2);
+          ctvMedEl.value = projPol.vietcredit.ctvRates.medium.toFixed(2);
         }
         if (ctvHighEl && document.activeElement !== ctvHighEl) {
-          ctvHighEl.value = state.ctvRates.high.toFixed(2);
+          ctvHighEl.value = projPol.vietcredit.ctvRates.high.toFixed(2);
         }
+        if (atTnexEl && document.activeElement !== atTnexEl) {
+          atTnexEl.value = projPol.tnex.atRate.toFixed(2);
+        }
+        if (ctvTnexEl && document.activeElement !== ctvTnexEl) {
+          ctvTnexEl.value = projPol.tnex.ctvRate.toFixed(2);
+        }
+        if (atOtherEl && document.activeElement !== atOtherEl) {
+          atOtherEl.value = projPol.other.atRate.toFixed(2);
+        }
+        if (ctvOtherEl && document.activeElement !== ctvOtherEl) {
+          ctvOtherEl.value = projPol.other.ctvRate.toFixed(2);
+        }
+        updatePolicySharePreviews();
         if (saveBtn) {
           saveBtn.disabled = state.loading;
           saveBtn.textContent = state.loading ? "Đang tải..." : "Lưu và tải lại";
@@ -7905,12 +8146,7 @@
           return;
         }
 
-        var policy = {
-          atRates: state.atRates,
-          ctvRates: state.ctvRates,
-          defaultRisk: state.defaultRisk,
-          leadRisks: state.leadRisks
-        };
+        var policy = getActivePolicyObject();
         var allStats = computeStats(state.leads, policy);
         var now = new Date();
         var dateStamp = toVietnamDateKey(now).replace(/-/g, "");
@@ -8977,6 +9213,9 @@
 
         var ctvPolicyForm = document.getElementById("ctv-policy-form");
         if (ctvPolicyForm) {
+          ctvPolicyForm.addEventListener("input", function () {
+            updatePolicySharePreviews();
+          });
           ctvPolicyForm.addEventListener("submit", function (event) {
             event.preventDefault();
             var nextOwner = document.getElementById("input-owner-name").value.trim() || BRAND.name;
@@ -8994,6 +9233,15 @@
               medium: parseRateNumber(document.getElementById("input-ctv-medium").value),
               high: parseRateNumber(document.getElementById("input-ctv-high").value)
             };
+            var curProj = normalizeProjectPoliciesClient(state.projectPolicies, state.atRates, state.ctvRates);
+            var atTnexEl = document.getElementById("input-at-tnex");
+            var ctvTnexEl = document.getElementById("input-ctv-tnex");
+            var atOtherEl = document.getElementById("input-at-other");
+            var ctvOtherEl = document.getElementById("input-ctv-other");
+            var nextAtTnex = atTnexEl ? parseRateNumber(atTnexEl.value) : curProj.tnex.atRate;
+            var nextCtvTnex = ctvTnexEl ? parseRateNumber(ctvTnexEl.value) : curProj.tnex.ctvRate;
+            var nextAtOther = atOtherEl ? parseRateNumber(atOtherEl.value) : curProj.other.atRate;
+            var nextCtvOther = ctvOtherEl ? parseRateNumber(ctvOtherEl.value) : curProj.other.ctvRate;
 
             if (
               Number.isNaN(nextAt.low) ||
@@ -9001,11 +9249,15 @@
               Number.isNaN(nextAt.high) ||
               nextAt.low <= 0 ||
               nextAt.medium <= 0 ||
-              nextAt.high <= 0
+              nextAt.high <= 0 ||
+              Number.isNaN(nextAtTnex) ||
+              nextAtTnex <= 0 ||
+              Number.isNaN(nextAtOther) ||
+              nextAtOther <= 0
             ) {
               showCtvPolicyFeedback(
                 "error",
-                "Tỉ lệ AccessTrade phải là số dương lớn hơn 0 (ví dụ 2.45)."
+                "Tỉ lệ Chính sách Aff gốc của tất cả dự án phải là số dương lớn hơn 0 (ví dụ 2.45 hoặc 2.50)."
               );
               return;
             }
@@ -9013,11 +9265,18 @@
             if (
               Number.isNaN(nextCtv.low) ||
               Number.isNaN(nextCtv.medium) ||
-              Number.isNaN(nextCtv.high)
+              Number.isNaN(nextCtv.high) ||
+              Number.isNaN(nextCtvTnex) ||
+              Number.isNaN(nextCtvOther) ||
+              nextCtv.low < 0 ||
+              nextCtv.medium < 0 ||
+              nextCtv.high < 0 ||
+              nextCtvTnex < 0 ||
+              nextCtvOther < 0
             ) {
               showCtvPolicyFeedback(
                 "error",
-                "Tỉ lệ cho CTV phải là số không âm hợp lệ (ví dụ 1.80)."
+                "Tỉ lệ Chính sách AFF cho Pub và CTV phải là số không âm hợp lệ (ví dụ 1.80 hoặc 2.00)."
               );
               return;
             }
@@ -9027,6 +9286,14 @@
             state.defaultRisk = nextDefaultRisk;
             state.atRates = nextAt;
             state.ctvRates = nextCtv;
+            state.projectPolicies = {
+              vietcredit: {
+                atRates: Object.assign({}, nextAt),
+                ctvRates: Object.assign({}, nextCtv)
+              },
+              tnex: { atRate: nextAtTnex, ctvRate: nextCtvTnex },
+              other: { atRate: nextAtOther, ctvRate: nextCtvOther }
+            };
             saveCtvPolicyToStorage();
             renderOverview();
             renderLeads();
@@ -9034,7 +9301,7 @@
             syncCtvBridgeToServer();
             showCtvPolicyFeedback(
               "success",
-              "Đã lưu cấu hình chia hoa hồng và cập nhật số liệu."
+              "Đã lưu Chính sách AFF Pub và đồng bộ ngay sang Hoa hồng dự kiến của CTV."
             );
           });
         }

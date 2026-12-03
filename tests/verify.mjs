@@ -506,6 +506,23 @@ test("index.html pure logic functions work accurately (XSS, GMT+7, status, stats
   assert.equal(stats.ownerShare, 130000 + 183544);
   assert.equal(stats.ctvCommission + stats.ownerShare, stats.commission);
 
+  // Per-project policy (TNEX custom Aff gốc 2.50% / CTV 1.75% -> 70%)
+  const tnexLead = api.normalizeAndSortLeads([
+    { conversion_id: "TNEX-CUSTOM-1", merchant: "tnex_vay", sales_time: "2026-12-01 10:00:00", commission: 1000000, status: 1 }
+  ])[0];
+  const tnexCustomSplit = api.computeLeadSplit(tnexLead, {
+    ...defaultPolicy,
+    projectPolicies: {
+      vietcredit: { atRates: defaultPolicy.atRates, ctvRates: defaultPolicy.ctvRates },
+      tnex: { atRate: 2.5, ctvRate: 1.75 },
+      other: { atRate: 2.5, ctvRate: 2.0 }
+    }
+  });
+  assert.equal(tnexCustomSplit.atRate, 2.5);
+  assert.equal(tnexCustomSplit.ctvRate, 1.75);
+  assert.equal(tnexCustomSplit.ctvCommission, 700000);
+  assert.equal(tnexCustomSplit.ownerShare, 300000);
+
   // Grouping & static export safety checks
   const groups = api.collectCtvGroups(normalized, "sub2");
   assert.deepEqual(Array.from(groups.codes), ["CTV-A", "CTV-B"]);

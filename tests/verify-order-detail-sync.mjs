@@ -15,6 +15,16 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /data-open-order-detail/);
   assert.match(INDEX_HTML, /data-toggle-lead-ctv/);
   assert.doesNotMatch(INDEX_HTML, /Chỉnh rủi ro/);
+  assert.doesNotMatch(INDEX_HTML, /\(chỉ chủ thấy\)/);
+  assert.doesNotMatch(INDEX_HTML, /Cấu hình hoa hồng/);
+  assert.doesNotMatch(INDEX_HTML, /Bảng tỉ lệ AccessTrade/);
+  assert.match(INDEX_HTML, /Chính sách AFF Pub/);
+  assert.match(INDEX_HTML, /Chính sách Aff gốc/);
+  assert.match(INDEX_HTML, /Chính sách AFF cho Pub và CTV/);
+  assert.match(INDEX_HTML, /id="input-at-tnex"/);
+  assert.match(INDEX_HTML, /id="input-ctv-tnex"/);
+  assert.match(INDEX_HTML, /id="input-at-other"/);
+  assert.match(INDEX_HTML, /id="input-ctv-other"/);
   assert.match(INDEX_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Category ID<\/th>[\s\S]*?<th>Commission<\/th>/);
   assert.match(INDEX_HTML, /colspan="6"/);
   assert.match(INDEX_HTML, /Estimation approved date/);
@@ -381,6 +391,73 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     const aa002Tnex = aa002Json.orders.find((o) => o.campaign === "tnex_vay");
     assert.equal(aa002Tnex.status_detail, "📝 Đã điền form");
     assert.equal(aa002Tnex.customer_risk_rating, "");
+
+    // Verify dynamic Chính sách AFF cho Pub và CTV per project updates Hoa hồng dự kiến immediately
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [
+          { id: "c1", name: "Minh", ref: "aa001", view: "aa001viewcode998877", active: true },
+          { id: "c2", name: "AA002", ref: "4y4a8bkx", view: "pp5byw2vngpj6edku2cdk7de", active: true }
+        ],
+        policy: {
+          ownerName: "Dasboard Fin",
+          ctvField: "sub2",
+          defaultRisk: "high",
+          atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+          ctvRates: { low: 2.0, medium: 1.28, high: 1.0 },
+          projectPolicies: {
+            vietcredit: {
+              atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+              ctvRates: { low: 2.0, medium: 1.28, high: 1.0 }
+            },
+            tnex: { atRate: 2.5, ctvRate: 1.75 },
+            other: { atRate: 2.5, ctvRate: 1.5 }
+          },
+          leadRisks: { "999111222": "low" },
+          leadCtvMap: { "999111222": "4y4a8bkx", "999111333": "4y4a8bkx" }
+        },
+        leads: [
+          {
+            conversionId: "999111222",
+            orderId: "130555666F2",
+            orderValue: 15000000,
+            campaignName: "vcredit2026",
+            timeRaw: "2026-11-29T08:30:00+07:00",
+            commission: 367500,
+            statusKey: "approved",
+            ctvRef: "",
+            subs: { sub1: "", sub2: "", sub3: "", sub4: "", utm_campaign: "" },
+            categoryId: ""
+          },
+          {
+            conversionId: "999111333",
+            orderId: "ng*****hanh090*******",
+            orderValue: 10000000,
+            campaignName: "tnex_vay",
+            timeRaw: "2026-11-29T09:00:00+07:00",
+            commission: 1000000,
+            statusKey: "approved",
+            ctvRef: "",
+            subs: { sub1: "", sub2: "", sub3: "", sub4: "", utm_source: "4y4a8bkx", utm_campaign: "" },
+            categoryId: "None",
+            statusDetail: "📝 Đã điền form",
+            statusDetailKey: "form_filled"
+          }
+        ]
+      })
+    });
+    const updatedPolicyViewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/pp5byw2vngpj6edku2cdk7de`);
+    assert.equal(updatedPolicyViewRes.status, 200);
+    const updatedPolicyViewJson = await updatedPolicyViewRes.json();
+    // VietCredit Low: 367500 * (2.0 / 2.45) = 300000; TNEX: 1000000 * (1.75 / 2.50) = 700000 -> total 1,000,000
+    assert.equal(
+      updatedPolicyViewJson.totals.commission,
+      300000 + 700000,
+      "Hoa hồng dự kiến must update immediately from per-project Chính sách AFF cho Pub và CTV"
+    );
   } finally {
     child.kill();
     mockUpstream.close();
