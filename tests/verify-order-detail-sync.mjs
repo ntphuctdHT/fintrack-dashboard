@@ -495,11 +495,11 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     const updatedPolicyViewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/pp5byw2vngpj6edku2cdk7de`);
     assert.equal(updatedPolicyViewRes.status, 200);
     const updatedPolicyViewJson = await updatedPolicyViewRes.json();
-    // VietCredit Low: 367500 * (2.0 / 2.45) = 300000; TNEX: 1000000 * (1.75 / 2.50) = 700000 -> total 1,000,000
+    // VietCredit Low: 15,000,000 * 2.00% = 300,000; TNEX: 10,000,000 * 1.75% = 175,000 -> total 475,000
     assert.equal(
       updatedPolicyViewJson.totals.commission,
-      300000 + 700000,
-      "Hoa hồng dự kiến must update immediately from per-project Chính sách AFF cho Pub và CTV"
+      300000 + 175000,
+      "Hoa hồng dự kiến must calculate directly from order_value * CTV% per project"
     );
 
     // Verify campaignHistory keeps previous campaign IDs when Admin swaps project link, keeping CTV links & attribution intact
@@ -553,7 +553,7 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     assert.equal(redirAfterSwap.status, 302);
     assert.match(redirAfterSwap.headers.get("location"), /8888999900001111222[\s\S]*sub2=4y4a8bkx/);
 
-    // Verify historical campaign ID from campaignHistory still maps to TNEX and uses TNEX policy
+    // Verify historical campaign ID from campaignHistory still maps to TNEX and uses TNEX policy, AND Medium 30M pays exactly 384,000 (not 487,461)
     await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -569,13 +569,13 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
             tnex: { atRate: 2.5, ctvRate: 1.75 },
             other: { atRate: 2.5, ctvRate: 2.0 }
           },
-          leadCtvMap: { "999222444": "4y4a8bkx" }
+          leadCtvMap: { "999222444": "4y4a8bkx", "498691985": "4y4a8bkx" }
         },
         leads: [
           {
             conversionId: "999222444",
             orderId: "ng*****anh091*******",
-            orderValue: 10000000,
+            orderValue: 0,
             campaignName: "campaign_7091882757562927591",
             timeRaw: "2026-12-02T10:00:00+07:00",
             commission: 1000000,
@@ -583,6 +583,19 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
             ctvRef: "",
             subs: { sub2: "4y4a8bkx" },
             categoryId: "None"
+          },
+          {
+            conversionId: "498691985",
+            orderId: "13*****1OIJ",
+            orderValue: 30000000,
+            campaignName: "vcredit2026",
+            timeRaw: "2026-12-02T15:08:16+07:00",
+            commission: 735000,
+            statusKey: "approved",
+            ctvRef: "",
+            subs: { sub2: "" },
+            categoryId: "Medium",
+            apiRiskLevel: "medium"
           }
         ]
       })
@@ -592,7 +605,11 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     const histViewJson = await histViewRes.json();
     const histOrder = histViewJson.orders.find((o) => o.campaign === "campaign_7091882757562927591");
     assert.ok(histOrder);
-    assert.equal(histOrder.commission, 700000, "Historical campaign ID must still resolve to TNEX 70% policy via campaignHistory");
+    assert.equal(histOrder.commission, 700000, "Zero order_value must fallback to commission * (ctvRate / atRate) using TNEX 70% policy via campaignHistory");
+    const vcMedium30m = histViewJson.orders.find((o) => o.id === "13*****1OIJ");
+    assert.ok(vcMedium30m);
+    assert.equal(vcMedium30m.customer_risk_rating, "Medium");
+    assert.equal(vcMedium30m.commission, 384000, "30M Medium order must pay exactly 30,000,000 * 1.28% = 384,000 even when AT paid 735,000");
   } finally {
     child.kill();
     mockUpstream.close();

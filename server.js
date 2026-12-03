@@ -4107,28 +4107,30 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
     const manualOrApiRisk =
       normalizeRiskTier(leadRisks[lead.conversionId]) ||
       normalizeRiskTier(lead.apiRiskLevel);
+    const computePerOrderCtvComm = (ctvRateVal, atRateVal) => {
+      if (status === "cancelled") return 0;
+      const orderValNum = Number(lead.orderValue);
+      if (Number.isFinite(orderValNum) && orderValNum > 0) {
+        return Math.round(orderValNum * (ctvRateVal / 100));
+      }
+      return Math.round((Number(lead.commission) || 0) * (ctvRateVal / atRateVal));
+    };
     if (leadProjectKey === "tnex") {
-      if (status !== "cancelled") {
-        ctvComm = Math.round((Number(lead.commission) || 0) * (projectPolicies.tnex.ctvRate / projectPolicies.tnex.atRate));
-      }
+      ctvComm = computePerOrderCtvComm(projectPolicies.tnex.ctvRate, projectPolicies.tnex.atRate);
     } else if (leadProjectKey === "vpbank" || (!leadProjectKey && hasExplicitProjectPolicies && !manualOrApiRisk)) {
-      if (status !== "cancelled") {
-        ctvComm = Math.round((Number(lead.commission) || 0) * (projectPolicies.other.ctvRate / projectPolicies.other.atRate));
-      }
+      ctvComm = computePerOrderCtvComm(projectPolicies.other.ctvRate, projectPolicies.other.atRate);
     } else {
       effectiveRiskKey =
         manualOrApiRisk ||
         normalizeRiskTier(lead.categoryId) ||
         defaultRisk;
-      if (status !== "cancelled") {
-        const atRate = Number(projectPolicies.vietcredit.atRates[effectiveRiskKey]) > 0
-          ? Number(projectPolicies.vietcredit.atRates[effectiveRiskKey])
-          : DEFAULT_AT_RATES[effectiveRiskKey];
-        const ctvRate = Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey]) >= 0
-          ? Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey])
-          : DEFAULT_CTV_RATES[effectiveRiskKey];
-        ctvComm = Math.round((Number(lead.commission) || 0) * (ctvRate / atRate));
-      }
+      const atRate = Number(projectPolicies.vietcredit.atRates[effectiveRiskKey]) > 0
+        ? Number(projectPolicies.vietcredit.atRates[effectiveRiskKey])
+        : DEFAULT_AT_RATES[effectiveRiskKey];
+      const ctvRate = Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey]) >= 0
+        ? Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey])
+        : DEFAULT_CTV_RATES[effectiveRiskKey];
+      ctvComm = computePerOrderCtvComm(ctvRate, atRate);
     }
 
     totals.total += 1;

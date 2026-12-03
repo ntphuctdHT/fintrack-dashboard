@@ -3010,7 +3010,7 @@
                 <span class="field-hint">Liên kết trực tiếp với mục &ldquo;Hoa hồng dự kiến&rdquo; trên Dashboard CTV</span>
               </div>
               <p class="field-hint" style="margin:0;">
-                Công thức theo từng dự án: Hoa hồng CTV = Hoa hồng đơn &times; (Tỉ lệ CTV &divide; Tỉ lệ Aff gốc). Thay đổi và Lưu sẽ tự động cập nhật sang trang CTV.
+                Công thức theo từng dự án: Hoa hồng CTV = Giá trị đơn &times; Tỉ lệ CTV % (hoặc Hoa hồng đơn &times; Tỉ lệ CTV &divide; Aff gốc khi đơn có Giá trị = 0). Lưu để tự động cập nhật sang trang CTV.
               </p>
 
               <div class="policy-project-block">
@@ -4154,10 +4154,13 @@
         }
 
         var isCancelled = lead.statusInfo.key === "cancelled";
+        var orderValNum = Number(lead && lead.orderValue);
         var ctvCommission = isCancelled
           ? 0
-          : Math.round(lead.commission * (ctvRate / atRate));
-        var ownerShare = isCancelled ? 0 : Math.round(lead.commission - ctvCommission);
+          : (Number.isFinite(orderValNum) && orderValNum > 0)
+            ? Math.round(orderValNum * (ctvRate / 100))
+            : Math.round((Number(lead && lead.commission) || 0) * (ctvRate / atRate));
+        var ownerShare = isCancelled ? 0 : Math.round((Number(lead && lead.commission) || 0) - ctvCommission);
 
         return {
           projectKey: projectKey || "vietcredit",

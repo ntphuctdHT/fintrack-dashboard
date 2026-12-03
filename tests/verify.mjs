@@ -523,6 +523,15 @@ test("index.html pure logic functions work accurately (XSS, GMT+7, status, stats
   assert.equal(tnexCustomSplit.ctvCommission, 700000);
   assert.equal(tnexCustomSplit.ownerShare, 300000);
 
+  // When order_value > 0, computeLeadSplit uses orderValue * (ctvRate / 100), e.g. 30,000,000 * 1.28% = 384,000 even if AT paid 735,000
+  const vcMediumLead = api.normalizeAndSortLeads([
+    { conversion_id: "498691985", merchant: "vcredit2026", sales_time: "2026-12-02 15:08:16", transaction_value: 30000000, commission: 735000, category_id: "Medium", status: 1 }
+  ])[0];
+  const vcMediumSplit = api.computeLeadSplit(vcMediumLead, defaultPolicy);
+  assert.equal(vcMediumSplit.riskKey, "medium");
+  assert.equal(vcMediumSplit.ctvCommission, 384000);
+  assert.equal(vcMediumSplit.ownerShare, 351000);
+
   // Grouping & static export safety checks
   const groups = api.collectCtvGroups(normalized, "sub2");
   assert.deepEqual(Array.from(groups.codes), ["CTV-A", "CTV-B"]);

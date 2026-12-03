@@ -394,8 +394,8 @@ test("Conversions sync engine handles secrets, rate limits, retries, upsert mapp
     assert.equal(byCamp["vcredit2026"].order_value, 25000000);
     assert.equal(
       byCamp["vcredit2026"].commission,
-      Math.round(550000 * (1.0 / 1.58)),
-      "Per-order CTV commission must expose only CTV share, never owner commission (550000)"
+      Math.round(25000000 * (1.0 / 100)),
+      "Per-order CTV commission with order_value > 0 must use order_value * (ctvRate / 100) and never expose owner commission (550000)"
     );
     assert.notEqual(byCamp["vcredit2026"].commission, 550000);
     assert.equal(byCamp["tnex_vay"].id, "ng*****hieu034*******", "Full smart-masked TNEX ID stays intact so CTV can recognize customer");
