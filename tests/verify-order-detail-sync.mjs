@@ -15,6 +15,14 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /data-open-order-detail/);
   assert.match(INDEX_HTML, /data-toggle-lead-ctv/);
   assert.doesNotMatch(INDEX_HTML, /Chỉnh rủi ro/);
+  assert.doesNotMatch(INDEX_HTML, /Phần của tôi/);
+  assert.doesNotMatch(INDEX_HTML, /Tổng phần của tôi/);
+  assert.match(INDEX_HTML, /<span class="stat-label">Chênh lệch<\/span>/);
+  assert.match(INDEX_HTML, /Tổng chênh lệch/);
+  assert.match(INDEX_HTML, /id="orders-stat-supabase-box"[^>]*\bhidden\b/);
+  assert.doesNotMatch(INDEX_HTML, /<span>CTV:[\s\S]{0,120}<span>Tôi:/);
+  assert.doesNotMatch(INDEX_HTML, /· CTV:[\s\S]{0,80}· Tôi:/);
+  assert.doesNotMatch(INDEX_HTML, /split\.ctvRate\.toFixed\(2\)[\s\S]{0,60}Gốc/);
   assert.doesNotMatch(INDEX_HTML, /\(chỉ chủ thấy\)/);
   assert.doesNotMatch(INDEX_HTML, /Cấu hình hoa hồng/);
   assert.doesNotMatch(INDEX_HTML, /Bảng tỉ lệ AccessTrade/);

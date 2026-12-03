@@ -2433,6 +2433,10 @@
       border-radius: 8px;
     }
 
+    .orders-stat-item[hidden] {
+      display: none;
+    }
+
     .orders-stat-highlight {
       border-color: var(--c-ink);
     }
@@ -2754,10 +2758,10 @@
               <strong class="stat-val" id="orders-stat-ctv">0 đ</strong>
             </div>
             <div class="orders-stat-item orders-stat-highlight">
-              <span class="stat-label">Phần của tôi</span>
+              <span class="stat-label">Chênh lệch</span>
               <strong class="stat-val stat-val-highlight" id="orders-stat-owner">0 đ</strong>
             </div>
-            <div class="orders-stat-item">
+            <div class="orders-stat-item" id="orders-stat-supabase-box" hidden>
               <span class="stat-label">Tổng số hồ sơ trong Supabase</span>
               <strong class="stat-val" id="orders-stat-supabase">0</strong>
             </div>
@@ -7361,7 +7365,7 @@
             note: "Không tính đơn đã huỷ"
           },
           {
-            label: "Tổng phần của tôi",
+            label: "Tổng chênh lệch",
             value: formatVnd(stats.ownerShare),
             valueClass: "kpi-value-confirmed",
             note: "Thực tế trừ CTV"
@@ -7743,8 +7747,7 @@
           var showDetailPill = Boolean(item.statusDetail && (isTnex || item.productId || item.rejectionReason));
 
           var categoryCellHtml = isTnex
-            ? '<div class="conversions-cell-title">' + escapeHtml(item.categoryId || "None") + '</div>' +
-              '<div class="conversions-cell-sub"><span>CTV: ' + escapeHtml(split.ctvRate.toFixed(2)) + '% / Gốc ' + escapeHtml(split.atRate.toFixed(2)) + '%</span></div>'
+            ? '<div class="conversions-cell-title">' + escapeHtml(item.categoryId || "None") + '</div>'
             : '<div class="conversions-cell-title"><span class="status-label ' + split.riskMeta.cssClass + '">' +
               escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
               '</span></div>' +
@@ -7768,7 +7771,6 @@
             '</div></td>' +
             '<td>' + categoryCellHtml + '</td>' +
             '<td><div class="' + commClass + '">' + escapeHtml(formatVnd(item.commission)) + '</div>' +
-            '<div class="conversions-cell-sub"><span>CTV: ' + escapeHtml(formatVnd(split.ctvCommission)) + '</span> · <span>Tôi: ' + escapeHtml(formatVnd(split.ownerShare)) + '</span></div>' +
             '</td>' +
             '</tr>';
 
@@ -7904,7 +7906,7 @@
           '<tr><th>Sales time:</th><td>' + escapeHtml(lead.displayTime || "—") + '</td></tr>' +
           '<tr><th>Estimation approved date:</th><td>' + escapeHtml(lead.estApprovedDate || "—") + '</td></tr>' +
           '<tr><th>Order value:</th><td>' + escapeHtml(lead.orderValue > 0 ? formatVnd(lead.orderValue) : "0") + '</td></tr>' +
-          '<tr><th>Commission:</th><td><strong>' + escapeHtml(formatVnd(lead.commission)) + '</strong> · CTV: ' + escapeHtml(formatVnd(split.ctvCommission)) + ' · Tôi: ' + escapeHtml(formatVnd(split.ownerShare)) + '</td></tr>' +
+          '<tr><th>Commission:</th><td><strong>' + escapeHtml(formatVnd(lead.commission)) + '</strong></td></tr>' +
           '</tbody></table></div>' +
           '<div class="order-detail-products-wrap">' +
           '<table class="order-detail-products-table">' +
