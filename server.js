@@ -1856,7 +1856,7 @@ async function fetchOrdersListForEnrichment(queryParams, accessKey, syncState) {
   }
 }
 
-async function runConversionsSync({ mode = "incremental", source = "manual", weekIndex = 0, limit = 200 } = {}) {
+async function runConversionsSync({ mode = "incremental", source = "manual", weekIndex = 0, limit = 200, days = 7 } = {}) {
   if (!ENV_ACCESSTRADE_KEY) {
     const err = new Error("Chưa cấu hình biến môi trường ACCESSTRADE_KEY trên máy chủ.");
     err.statusCode = 500;
@@ -1899,8 +1899,9 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
   try {
     const allRows = [];
     if (normalizedMode === "incremental") {
+      const syncDays = Math.min(30, Math.max(1, Math.round(Number(days) || 7)));
       const endDt = new Date();
-      const startDt = new Date(endDt.getTime() - 48 * 3600000); // 48 giờ gần nhất (<= 31 ngày)
+      const startDt = new Date(endDt.getTime() - syncDays * 86400000); // Mặc định 7 ngày (tối đa 30 ngày <= giới hạn 31 ngày của AccessTrade)
       const startIso = startDt.toISOString().replace(/\.\d{3}Z$/, "Z");
       const endIso = endDt.toISOString().replace(/\.\d{3}Z$/, "Z");
 
@@ -1908,8 +1909,8 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
       for (let page = 1; page <= MAX_PAGES; page += 1) {
         const pageItems = await fetchTransactionsSyncPageWithRetry(
           {
-            update_time_start: startIso,
-            update_time_end: endIso,
+            since: startIso,
+            until: endIso,
             limit: pageLimit,
             page
           },
@@ -2191,9 +2192,8 @@ async function fetchAccessTradeEndpoint(endpointPath, since, until, accessKey) {
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const upstreamUrl = new URL(AT_BASE + endpointPath);
-    const isOrderList = endpointPath === "/v1/order-list";
-    const paramSince = isOrderList && /^\d{4}-\d{2}-\d{2}$/.test(since) ? since + "T00:00:00Z" : since;
-    const paramUntil = isOrderList && /^\d{4}-\d{2}-\d{2}$/.test(until) ? until + "T23:59:59Z" : until;
+    const paramSince = /^\d{4}-\d{2}-\d{2}$/.test(since) ? since + "T00:00:00Z" : since;
+    const paramUntil = /^\d{4}-\d{2}-\d{2}$/.test(until) ? until + "T23:59:59Z" : until;
     upstreamUrl.searchParams.set("since", paramSince);
     upstreamUrl.searchParams.set("until", paramUntil);
     upstreamUrl.searchParams.set("limit", String(PAGE_LIMIT));
@@ -4893,8 +4893,9 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
           const mode = body && body.mode === "backfill" ? "backfill" : "incremental";
           const weekIndex = body && body.weekIndex != null ? body.weekIndex : 0;
           const limit = body && body.limit != null ? body.limit : 200;
+          const days = body && body.days != null ? body.days : 7;
           try {
-            const result = await runConversionsSync({ mode, source: "manual", weekIndex, limit });
+            const result = await runConversionsSync({ mode, source: "manual", weekIndex, limit, days });
             sendJson(res, 200, result);
           } catch (err) {
             const status = err && err.statusCode ? err.statusCode : 502;
@@ -4916,12 +4917,14 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
           const modeParam = parsedUrl.searchParams.get("mode") || "incremental";
           const weekParam = parsedUrl.searchParams.get("weekIndex") || "0";
           const limitParam = parsedUrl.searchParams.get("limit") || "200";
+          const daysParam = parsedUrl.searchParams.get("days") || "7";
           try {
             const result = await runConversionsSync({
               mode: modeParam === "backfill" ? "backfill" : "incremental",
               source: "cron",
               weekIndex: Number(weekParam) || 0,
-              limit: Number(limitParam) || 200
+              limit: Number(limitParam) || 200,
+              days: Number(daysParam) || 7
             });
             sendJson(res, 200, result);
           } catch (err) {

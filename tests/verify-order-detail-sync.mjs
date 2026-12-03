@@ -31,12 +31,14 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   const ctvsDb = [
     { id: "c1", name: "Minh", ref: "aa001", view_code: "aa001viewcode998877", active: true }
   ];
+  let lastTxQuery = null;
 
   const mockUpstream = http.createServer((req, res) => {
     const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
     const pathname = reqUrl.pathname;
 
     if (req.method === "GET" && pathname === "/v1/transactions") {
+      lastTxQuery = Object.fromEntries(reqUrl.searchParams.entries());
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
@@ -313,6 +315,12 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     assert.equal(mergedViewJson.totals.total, 4, "CTV view must merge Admin snapshot leads + Supabase conversions without dropping either");
     const extraBridgeOrder = mergedViewJson.orders.find((o) => o.id === "13*****88F1" || o.order_value === 30000000);
     assert.ok(extraBridgeOrder, "Bridge-synced order must appear on CTV view with accurate order_value and Customer Risk Rating");
+
+    // Verify /api/transactions expands bare YYYY-MM-DD until into full end-of-day T23:59:59Z
+    const txRangeRes = await fetch(`http://127.0.0.1:${serverPort}/api/transactions?since=2026-11-04&until=2026-12-03`);
+    assert.equal(txRangeRes.status, 200);
+    assert.equal(lastTxQuery.since, "2026-11-04T00:00:00Z");
+    assert.equal(lastTxQuery.until, "2026-12-03T23:59:59Z");
     assert.equal(extraBridgeOrder.customer_risk_rating, "Low");
 
     // Verify Admin manual CTV assignment (policy.leadCtvMap) syncs unassigned AccessTrade leads to CTV view (AA002)

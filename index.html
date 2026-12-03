@@ -6689,10 +6689,11 @@
 
         try {
           if (syncMode === "incremental") {
+            var syncDays = Math.min(30, Math.max(1, Number(options && options.forceDays) || (silent ? 7 : 30)));
             if (!silent) {
-              showFeedbackBox("sync-conversions-feedback", "warning", "Đang đồng bộ dữ liệu mới nhất (48 giờ gần nhất) từ AccessTrade → Supabase...");
+              showFeedbackBox("sync-conversions-feedback", "warning", "Đang đồng bộ dữ liệu mới nhất (" + syncDays + " ngày gần nhất) từ AccessTrade → Supabase...");
             }
-            var step = await postConversionsSyncStep(endpoint, secretVal, { mode: "incremental" });
+            var step = await postConversionsSyncStep(endpoint, secretVal, { mode: "incremental", days: syncDays });
             if (!step.resp.ok || !step.json || !step.json.ok) {
               var msg = (step.json && step.json.error) ? step.json.error : "Đồng bộ thất bại (HTTP " + step.resp.status + ").";
               handleSyncFailure(step.resp.status, msg, silent, secretInput);
@@ -6811,28 +6812,33 @@
 
       async function loadData(options) {
         var fromSettingsSave = Boolean(options && options.fromSettingsSave);
+        var forceLiveRefresh = Boolean(options && options.forceLiveRefresh);
+        var cachedSupabaseRows = null;
         state.loading = true;
         state.errorMessage = "";
         render();
 
-        // Thử đọc dữ liệu hồ sơ đã đồng bộ từ bảng public.conversions trên Supabase trước
+        // Thử đọc dữ liệu hồ sơ đã đồng bộ từ bảng public.conversions trên Supabase trước (trừ khi bấm Làm mới trực tiếp)
         if (state.mode === "real" && !fromSettingsSave) {
           var dbPayload = await loadConversionsFromSupabase();
           if (dbPayload && dbPayload.available && Array.isArray(dbPayload.rows) && dbPayload.rows.length > 0) {
-            state.leads = normalizeAndSortLeads(dbPayload.rows);
-            state.loading = false;
-            state.usingFallbackDemo = false;
-            state.errorMessage = "";
-            state.lastUpdated = new Date();
-            render();
-            syncCtvBridgeToServer();
-            ensureAutoSyncAndPolling(false);
-            return { ok: true };
+            cachedSupabaseRows = dbPayload.rows;
+            if (!forceLiveRefresh) {
+              state.leads = normalizeAndSortLeads(dbPayload.rows);
+              state.loading = false;
+              state.usingFallbackDemo = false;
+              state.errorMessage = "";
+              state.lastUpdated = new Date();
+              render();
+              syncCtvBridgeToServer();
+              ensureAutoSyncAndPolling(false);
+              return { ok: true };
+            }
           }
         }
 
         if (!state.accessKey && !state.serverHasAccessKey) {
-          state.leads = [];
+          state.leads = cachedSupabaseRows ? normalizeAndSortLeads(cachedSupabaseRows) : [];
           state.loading = false;
           state.usingFallbackDemo = false;
           state.errorMessage = "";
@@ -6936,6 +6942,17 @@
                 : /[.!?]$/.test(rawMsg)
                   ? rawMsg
                   : rawMsg + ".";
+
+          if (forceLiveRefresh && cachedSupabaseRows && cachedSupabaseRows.length > 0) {
+            state.leads = normalizeAndSortLeads(cachedSupabaseRows);
+            state.loading = false;
+            state.errorMessage = "";
+            state.lastUpdated = new Date();
+            render();
+            syncCtvBridgeToServer();
+            showToast("warning", "Chưa tải thêm được từ AccessTrade (" + reason + ") — đang hiển thị dữ liệu Supabase.");
+            return { ok: false, error: reason };
+          }
 
           state.leads = [];
           state.loading = false;
@@ -8886,9 +8903,13 @@
 
         var refreshBtn = document.getElementById("btn-refresh");
         if (refreshBtn) {
-          refreshBtn.addEventListener("click", function () {
+          refreshBtn.addEventListener("click", async function () {
             state.autoSyncInitialDone = false;
-            loadData();
+            if (state.mode === "real" && !state.syncRunning && getSessionSyncSecret()) {
+              await runConversionsSync({ silent: false, forceDays: 30 });
+              return;
+            }
+            await loadData({ forceLiveRefresh: true });
           });
         }
 

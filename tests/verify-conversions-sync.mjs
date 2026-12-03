@@ -274,8 +274,12 @@ test("Conversions sync engine handles secrets, rate limits, retries, upsert mapp
     assert.equal(syncOkJson.upsertedCount, 3);
     assert.equal(atCalls, 3, "Should retry twice (502 + success:false) and succeed on 3rd attempt");
     assert.equal(capturedAtHeaders.authorization, "Token secret-at-token-xyz");
-    assert.ok(capturedQueryParams[0].update_time_start);
-    assert.ok(capturedQueryParams[0].update_time_end);
+    assert.ok(capturedQueryParams[0].since);
+    assert.ok(capturedQueryParams[0].until);
+    const incSpanDays = Math.round(
+      (new Date(capturedQueryParams[0].until).getTime() - new Date(capturedQueryParams[0].since).getTime()) / 86400000
+    );
+    assert.equal(incSpanDays, 7, "Default incremental sync must span 7 days using since/until");
     assert.equal(capturedQueryParams[0].limit, "200");
 
     // Verify mapped row in mock Supabase conversions table (smart masking + stripped extra)
@@ -345,13 +349,18 @@ test("Conversions sync engine handles secrets, rate limits, retries, upsert mapp
     // E. Cron endpoint works with CRON_SECRET and 429 retry_after handling
     atModeScenario = "rate_429_then_ok";
     failAtRemaining = 1;
-    const cronRes = await fetch(`http://127.0.0.1:${serverPort}/api/conversions/cron?mode=incremental`, {
+    const cronRes = await fetch(`http://127.0.0.1:${serverPort}/api/conversions/cron?mode=incremental&days=30`, {
       method: "GET",
       headers: { Authorization: "Bearer cron-auto-secret-456" }
     });
     assert.equal(cronRes.status, 200);
     const cronJson = await cronRes.json();
     assert.equal(cronJson.ok, true);
+    const lastCaptured = capturedQueryParams[capturedQueryParams.length - 1];
+    const cronSpanDays = Math.round(
+      (new Date(lastCaptured.until).getTime() - new Date(lastCaptured.since).getTime()) / 86400000
+    );
+    assert.equal(cronSpanDays, 30, "days=30 parameter must span 30 days via since/until");
 
     // F. Admin GET /api/conversions returns totalInSupabase and rows
     const adminListRes = await fetch(`http://127.0.0.1:${serverPort}/api/conversions`);
