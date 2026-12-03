@@ -29,7 +29,8 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /colspan="6"/);
   assert.match(INDEX_HTML, /Estimation approved date/);
   assert.match(INDEX_HTML, /Rejection reason/);
-  assert.match(CTV_VIEW_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Customer Risk Rating<\/th>/);
+  assert.match(CTV_VIEW_HTML, /<th>Time<\/th>[\s\S]*?<th>Đơn hàng<\/th>[\s\S]*?<th>Giá trị<\/th>[\s\S]*?<th>Phân loại \(risk\)<\/th>[\s\S]*?<th>Hoa hồng<\/th>/);
+  assert.match(INDEX_HTML, /<th>Time<\/th><th>Đơn hàng<\/th><th[^>]*>Giá trị<\/th><th>Phân loại \(risk\)<\/th><th[^>]*>Hoa hồng<\/th>/);
   assert.match(CTV_VIEW_HTML, /order\.statusDetail/);
   assert.doesNotMatch(CTV_VIEW_HTML, /<div class="order-details-drawer/);
   assert.doesNotMatch(CTV_VIEW_HTML, /Lý do từ chối:/);
@@ -38,6 +39,7 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
 
   const conversionsDb = new Map();
   const syncStateDb = {};
+  const appSettingsDb = new Map();
   const ctvsDb = [
     { id: "c1", name: "Minh", ref: "aa001", view_code: "aa001viewcode998877", active: true }
   ];
@@ -174,13 +176,52 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
       }
 
       if (pathname === "/rest/v1/ctvs") {
+        if (req.method === "POST") {
+          const payload = JSON.parse(rawBody);
+          const rows = Array.isArray(payload) ? payload : [payload];
+          for (const r of rows) {
+            if (!r || !r.ref) continue;
+            const idx = ctvsDb.findIndex((c) => c.ref === r.ref);
+            if (idx >= 0) ctvsDb[idx] = { ...ctvsDb[idx], ...r };
+            else ctvsDb.push(r);
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(rows));
+          return;
+        }
         const viewFilter = reqUrl.searchParams.get("view_code") || "";
-        const list = viewFilter.startsWith("eq.")
-          ? ctvsDb.filter((c) => c.view_code === viewFilter.slice(3))
-          : ctvsDb;
+        const refFilter = reqUrl.searchParams.get("ref") || "";
+        let list = ctvsDb;
+        if (viewFilter.startsWith("eq.")) {
+          list = list.filter((c) => c.view_code === viewFilter.slice(3));
+        }
+        if (refFilter.startsWith("eq.")) {
+          list = list.filter((c) => c.ref === refFilter.slice(3));
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(list));
         return;
+      }
+
+      if (pathname === "/rest/v1/app_settings") {
+        if (req.method === "POST") {
+          const payload = JSON.parse(rawBody);
+          const rows = Array.isArray(payload) ? payload : [payload];
+          for (const r of rows) {
+            if (r && r.key) appSettingsDb.set(r.key, r.value);
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(rows));
+          return;
+        }
+        if (req.method === "GET") {
+          const keyFilter = reqUrl.searchParams.get("key") || "eq.ctv_config";
+          const k = keyFilter.replace(/^eq\./, "");
+          const val = appSettingsDb.get(k);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(val ? [{ key: k, value: val }] : []));
+          return;
+        }
       }
 
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -283,7 +324,8 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     const vcViewOrder = viewJson.orders.find((o) => o.campaign === "vcredit2026");
     assert.equal(vcViewOrder.category_id, "Medium");
     assert.equal(vcViewOrder.customer_risk_rating, "Medium");
-    assert.equal(vcViewOrder.commission, undefined, "Per-order commission must stay hidden from CTV");
+    assert.equal(vcViewOrder.commission, 192000, "Per-order commission on CTV payload must reflect CTV divided share (192000), not owner share (289500)");
+    assert.notEqual(vcViewOrder.commission, 289500);
     assert.equal(vcViewOrder.device_type, undefined, "Device info must stay hidden from CTV");
     assert.equal(vcViewOrder.click_time, undefined, "Order detail click_time must NOT be exposed on CTV view");
     assert.equal(vcViewOrder.est_approved_date, undefined, "Order detail est_approved_date must NOT be exposed on CTV view");
@@ -291,6 +333,7 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
     const tnexRejectView = viewJson.orders.find((o) => o.id === "ng*****uong039*******");
     assert.equal(tnexRejectView.status_detail, "❌ Hồ sơ bị từ chối");
     assert.equal(tnexRejectView.customer_risk_rating, "");
+    assert.equal(tnexRejectView.commission, 0);
     assert.equal(tnexRejectView.rejection_reason, undefined, "Order detail rejection_reason must NOT be exposed on CTV view");
     assert.equal(tnexRejectView.click_time, undefined);
     assert.equal(tnexRejectView.est_approved_date, undefined);
@@ -458,6 +501,98 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
       300000 + 700000,
       "Hoa hồng dự kiến must update immediately from per-project Chính sách AFF cho Pub và CTV"
     );
+
+    // Verify campaignHistory keeps previous campaign IDs when Admin swaps project link, keeping CTV links & attribution intact
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [{ id: "c2", name: "AA002", ref: "4y4a8bkx", view: "pp5byw2vngpj6edku2cdk7de", active: true }],
+        ctvLinkConfig: {
+          trackClicks: true,
+          salesLinkMode: "short_auto",
+          projects: {
+            tnex: {
+              publisher: "4876420781540702864",
+              campaign: "7091882757562927591",
+              targetUrl: "https://vaytinchap.caiapp.online/",
+              baseSalesLink: "https://go.isclix.com/deep_link/v6/4876420781540702864/7091882757562927591?url=https%3A%2F%2Fvaytinchap.caiapp.online%2F"
+            }
+          }
+        }
+      })
+    });
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [{ id: "c2", name: "AA002", ref: "4y4a8bkx", view: "pp5byw2vngpj6edku2cdk7de", active: true }],
+        ctvLinkConfig: {
+          trackClicks: true,
+          salesLinkMode: "short_auto",
+          projects: {
+            tnex: {
+              publisher: "4876420781540702864",
+              campaign: "8888999900001111222",
+              targetUrl: "https://vaytinchap.caiapp.online/",
+              baseSalesLink: "https://go.isclix.com/deep_link/v6/4876420781540702864/8888999900001111222?url=https%3A%2F%2Fvaytinchap.caiapp.online%2F"
+            }
+          }
+        }
+      })
+    });
+    const bootRes = await fetch(`http://127.0.0.1:${serverPort}/api/admin/bootstrap`);
+    assert.equal(bootRes.status, 200);
+    const bootJson = await bootRes.json();
+    const tnexHist = bootJson.settings.ctvLinkConfig.projects.tnex.campaignHistory;
+    assert.ok(tnexHist.includes("7091882757562927591"), "Old TNEX campaign ID must remain in campaignHistory");
+    assert.ok(tnexHist.includes("8888999900001111222"), "New TNEX campaign ID must be saved in campaignHistory");
+    const redirAfterSwap = await fetch(`http://127.0.0.1:${serverPort}/l/4y4a8bkx/tnex`, { redirect: "manual" });
+    assert.equal(redirAfterSwap.status, 302);
+    assert.match(redirAfterSwap.headers.get("location"), /8888999900001111222[\s\S]*sub2=4y4a8bkx/);
+
+    // Verify historical campaign ID from campaignHistory still maps to TNEX and uses TNEX policy
+    await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [{ id: "c2", name: "AA002", ref: "4y4a8bkx", view: "pp5byw2vngpj6edku2cdk7de", active: true }],
+        policy: {
+          ownerName: "Dasboard Fin",
+          ctvField: "sub2",
+          defaultRisk: "high",
+          projectPolicies: {
+            vietcredit: { atRates: { low: 2.45, medium: 1.93, high: 1.58 }, ctvRates: { low: 1.8, medium: 1.28, high: 1.0 } },
+            tnex: { atRate: 2.5, ctvRate: 1.75 },
+            other: { atRate: 2.5, ctvRate: 2.0 }
+          },
+          leadCtvMap: { "999222444": "4y4a8bkx" }
+        },
+        leads: [
+          {
+            conversionId: "999222444",
+            orderId: "ng*****anh091*******",
+            orderValue: 10000000,
+            campaignName: "campaign_7091882757562927591",
+            timeRaw: "2026-12-02T10:00:00+07:00",
+            commission: 1000000,
+            statusKey: "approved",
+            ctvRef: "",
+            subs: { sub2: "4y4a8bkx" },
+            categoryId: "None"
+          }
+        ]
+      })
+    });
+    const histViewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/pp5byw2vngpj6edku2cdk7de`);
+    assert.equal(histViewRes.status, 200);
+    const histViewJson = await histViewRes.json();
+    const histOrder = histViewJson.orders.find((o) => o.campaign === "campaign_7091882757562927591");
+    assert.ok(histOrder);
+    assert.equal(histOrder.commission, 700000, "Historical campaign ID must still resolve to TNEX 70% policy via campaignHistory");
   } finally {
     child.kill();
     mockUpstream.close();
@@ -595,7 +730,7 @@ test("index.html and ctv-view.html client normalization handles Category ID and 
   ctvDomApi.getState().filterStatus = "all";
   ctvDomApi.renderOrdersList();
   const emptyHtml = renderedNodes.get("order-list-box").innerHTML;
-  for (const col of ["Sales time", "Order ID", "Order Value", "Advertiser", "Customer Risk Rating"]) {
+  for (const col of ["Time", "Đơn hàng", "Giá trị", "Phân loại (risk)", "Hoa hồng"]) {
     assert.ok(emptyHtml.includes(`<th>${col}</th>`), `empty CTV view missing header column: ${col}`);
   }
   assert.ok(emptyHtml.includes("Chưa có hồ sơ nào phát sinh."));

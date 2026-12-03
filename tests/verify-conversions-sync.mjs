@@ -392,7 +392,12 @@ test("Conversions sync engine handles secrets, rate limits, retries, upsert mapp
     const byCamp = Object.fromEntries(ctvJson.orders.map((o) => [o.campaign, o]));
     assert.equal(byCamp["vcredit2026"].id, "494045", "Numeric order ID truncated to 6 chars on CTV view");
     assert.equal(byCamp["vcredit2026"].order_value, 25000000);
-    assert.equal(byCamp["vcredit2026"].commission, undefined, "Order commission must be omitted on CTV payload");
+    assert.equal(
+      byCamp["vcredit2026"].commission,
+      Math.round(550000 * (1.0 / 1.58)),
+      "Per-order CTV commission must expose only CTV share, never owner commission (550000)"
+    );
+    assert.notEqual(byCamp["vcredit2026"].commission, 550000);
     assert.equal(byCamp["tnex_vay"].id, "ng*****hieu034*******", "Full smart-masked TNEX ID stays intact so CTV can recognize customer");
 
     // G2. Verify /api/ctv-bridge/sync preserves existing CTV view code if client sends empty view while active, and /api/admin/ctv-views works

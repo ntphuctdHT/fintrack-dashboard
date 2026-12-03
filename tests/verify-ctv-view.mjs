@@ -104,7 +104,7 @@ test("ctv-view.html complies strictly with isolation, privacy, accessibility, an
   assert.equal((CTV_VIEW_HTML.match(/<h1\b/gi) || []).length, 1);
   assert.match(CTV_VIEW_HTML, /role="status"/);
   assert.doesNotMatch(CTV_VIEW_HTML, /id="filter-bar"/);
-  for (const header of ["Sales time", "Order ID", "Order Value", "Advertiser", "Customer Risk Rating"]) {
+  for (const header of ["Time", "Đơn hàng", "Giá trị", "Phân loại (risk)", "Hoa hồng"]) {
     assert.ok(CTV_VIEW_HTML.includes(`<th>${header}</th>`), `Missing 5-column CTV header: ${header}`);
   }
   assert.match(CTV_VIEW_HTML, /rel="noopener noreferrer"/);

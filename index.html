@@ -4073,14 +4073,38 @@
         };
       }
 
+      function sanitizeCampaignHistoryClient(rawHistory, currentCampaign) {
+        var seen = {};
+        var list = [];
+        function addVal(v) {
+          var s = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+          if (!s || s.length > 60 || seen[s]) return;
+          seen[s] = true;
+          list.push(s);
+        }
+        if (Array.isArray(rawHistory)) {
+          for (var i = 0; i < rawHistory.length; i++) addVal(rawHistory[i]);
+        }
+        addVal(currentCampaign);
+        return list.slice(-20);
+      }
+
       function resolveLeadProjectKey(campaignName) {
         var camp = String(campaignName || "").toUpperCase();
         if (!camp) return "";
         var projectsMap = (state.ctvLinkConfig && state.ctvLinkConfig.projects) || {};
-        var vcCamp = projectsMap.vietcredit && projectsMap.vietcredit.campaign ? String(projectsMap.vietcredit.campaign).trim().toUpperCase() : "";
-        var tnexCamp = projectsMap.tnex && projectsMap.tnex.campaign ? String(projectsMap.tnex.campaign).trim().toUpperCase() : "";
-        if (camp.indexOf("TNEX") !== -1 || (tnexCamp && camp.indexOf(tnexCamp) !== -1)) return "tnex";
+        var vcProj = projectsMap.vietcredit || {};
+        var tnexProj = projectsMap.tnex || {};
+        var vcIds = sanitizeCampaignHistoryClient(vcProj.campaignHistory, vcProj.campaign);
+        var tnexIds = sanitizeCampaignHistoryClient(tnexProj.campaignHistory, tnexProj.campaign);
+        for (var ti = 0; ti < tnexIds.length; ti++) {
+          if (camp.indexOf(tnexIds[ti].toUpperCase()) !== -1) return "tnex";
+        }
+        if (camp.indexOf("TNEX") !== -1) return "tnex";
         if (camp.indexOf("VPBANK") !== -1 || camp.indexOf("VP BANK") !== -1) return "vpbank";
+        for (var vi = 0; vi < vcIds.length; vi++) {
+          if (camp.indexOf(vcIds[vi].toUpperCase()) !== -1) return "vietcredit";
+        }
         if (
           camp.indexOf("VIETCREDIT") !== -1 ||
           camp.indexOf("VIET CREDIT") !== -1 ||
@@ -4092,8 +4116,7 @@
           camp.indexOf("TINVAY") !== -1 ||
           camp.indexOf("TIN VAY") !== -1 ||
           camp.indexOf("TIN_VAY") !== -1 ||
-          camp.indexOf("6997817930567730686") !== -1 ||
-          (vcCamp && camp.indexOf(vcCamp) !== -1)
+          camp.indexOf("6997817930567730686") !== -1
         ) {
           return "vietcredit";
         }
@@ -4495,10 +4518,14 @@
           }
           payloadRows.push({
             campaignName: String(row.campaignName || ""),
+            orderDisplay: String(row.orderIdDisplay || row.orderId || row.conversionId || ""),
+            orderValue: Number.isFinite(Number(row.orderValue)) && Number(row.orderValue) > 0 ? Math.round(Number(row.orderValue)) : 0,
+            riskLabel: String(row.riskLabel || ""),
             conversionId: String(row.conversionId || ""),
             displayTime: String(row.displayTime || ""),
             statusKey: String(row.statusKey || "pending"),
             statusLabel: String(row.statusLabel || ""),
+            statusDetail: String(row.statusDetail || ""),
             statusCssClass: String(row.statusCssClass || "status-pending"),
             reward: reward
           });
@@ -4542,14 +4569,16 @@
           ".kpi-primary{color:var(--primary);} .kpi-warn{color:var(--warning);} .kpi-ok{color:var(--success);} .kpi-err{color:var(--error);}\n" +
           ".filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;}\n" +
           ".card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}\n" +
-          ".list{list-style:none;margin:0;padding:0;}\n" +
-          ".row{padding:16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;}\n" +
-          ".row:last-child{border-bottom:none;}\n" +
-          ".row-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}\n" +
-          ".camp{margin:0;font-weight:700;font-size:16px;} .reward{font-weight:700;font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap;}\n" +
+          ".tbl-wrap{width:100%;overflow-x:auto;}\n" +
+          ".ctv-tbl{width:100%;border-collapse:collapse;min-width:540px;font-size:14px;}\n" +
+          ".ctv-tbl th,.ctv-tbl td{padding:12px 14px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}\n" +
+          ".ctv-tbl th{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--text-muted);background:var(--muted);}\n" +
+          ".ctv-tbl tr:last-child td{border-bottom:none;}\n" +
+          ".num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}\n" +
+          ".reward{font-weight:700;font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap;}\n" +
           ".reward-cancelled{color:var(--text-muted);text-decoration:line-through;}\n" +
-          ".meta{font-size:13px;color:var(--text-muted);} .bottom{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}\n" +
-          ".badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:8px;font-size:12px;font-weight:700;}\n" +
+          ".meta{font-size:12px;color:var(--text-muted);margin-top:4px;}\n" +
+          ".badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:8px;font-size:12px;font-weight:700;margin-top:4px;}\n" +
           ".status-pending{background:var(--warning-soft);color:var(--warning-text);}\n" +
           ".status-approved{background:var(--primary-soft);color:var(--primary-text);}\n" +
           ".status-confirmed{background:var(--success-soft);color:var(--success-text);}\n" +
@@ -4597,8 +4626,9 @@
           "document.getElementById('ctv-kpis').innerHTML=cards.map(function(x){return '<div class=\"kpi\"><span class=\"kpi-label\">'+esc(x.l)+'</span><span class=\"kpi-val '+x.cls+'\">'+esc(x.v)+'</span></div>';}).join('');}\n" +
           "function renderList(){var bs=document.querySelectorAll('[data-f]');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',bs[i].getAttribute('data-f')===activeFilter?'true':'false');" +
           "var rows=activeFilter==='all'?REPORT.items:REPORT.items.filter(function(r){return r.statusKey===activeFilter;});" +
-          "var box=document.getElementById('ctv-list-box');if(rows.length===0){box.innerHTML='<div class=\"empty\">Chưa có hồ sơ ở trạng thái này.</div>';return;}" +
-          "box.innerHTML='<ul class=\"list\">'+rows.map(function(r){var rc=r.statusKey==='cancelled'?'reward reward-cancelled':'reward';return '<li class=\"row\"><div class=\"row-top\"><p class=\"camp\">'+esc(r.campaignName)+'</p><span class=\"'+rc+'\">'+esc(fmt(r.reward))+'</span></div><div class=\"meta\">Mã hồ sơ: '+esc(r.conversionId)+'</div><div class=\"bottom\"><span class=\"meta\">'+esc(r.displayTime)+'</span><span class=\"badge '+esc(r.statusCssClass)+'\">'+esc(r.statusLabel)+'</span></div></li>';}).join('')+'</ul>';}\n" +
+          "var box=document.getElementById('ctv-list-box');var head='<thead><tr><th>Time</th><th>Đơn hàng</th><th class=\"num\">Giá trị</th><th>Phân loại (risk)</th><th class=\"num\">Hoa hồng</th></tr></thead>';" +
+          "if(rows.length===0){box.innerHTML='<div class=\"tbl-wrap\"><table class=\"ctv-tbl\">'+head+'<tbody><tr><td colspan=\"5\" class=\"empty\">Chưa có hồ sơ ở trạng thái này.</td></tr></tbody></table></div>';return;}" +
+          "box.innerHTML='<div class=\"tbl-wrap\"><table class=\"ctv-tbl\">'+head+'<tbody>'+rows.map(function(r){var rc=r.statusKey==='cancelled'?'reward reward-cancelled':'reward';var valTxt=r.orderValue>0?fmt(r.orderValue):'—';var riskTxt=r.riskLabel&&r.riskLabel!=='None'?r.riskLabel:'—';var oid=r.orderDisplay||r.conversionId;var stExtra=r.statusDetail&&r.statusDetail!==r.statusLabel?' <span class=\"meta\">'+esc(r.statusDetail)+'</span>':'';return '<tr><td><div>'+esc(r.displayTime)+'</div><div><span class=\"badge '+esc(r.statusCssClass)+'\">'+esc(r.statusLabel)+'</span>'+stExtra+'</div></td><td><div><strong>'+esc(oid)+'</strong></div><div class=\"meta\">'+esc(r.campaignName)+'</div></td><td class=\"num\">'+esc(valTxt)+'</td><td>'+esc(riskTxt)+'</td><td class=\"num\"><span class=\"'+rc+'\">'+esc(fmt(r.reward))+'</span></td></tr>';}).join('')+'</tbody></table></div>';}\n" +
           "var tbs=document.querySelectorAll('[data-t]');for(var i=0;i<tbs.length;i++)tbs[i].addEventListener('click',function(e){setTheme(e.currentTarget.getAttribute('data-t'));});\n" +
           "var fbs=document.querySelectorAll('[data-f]');for(var j=0;j<fbs.length;j++)fbs[j].addEventListener('click',function(e){activeFilter=e.currentTarget.getAttribute('data-f');renderList();});\n" +
           "renderSummary();renderList();\n})();\n<" + "/script>\n</body>\n</html>"
@@ -6531,7 +6561,15 @@
           if (preserveExisting && mergedProjects[ik] && hasClientProjectData(mergedProjects[ik]) && !hasClientProjectData(incProjects[ik])) {
             continue;
           }
-          mergedProjects[ik] = Object.assign({}, mergedProjects[ik] || {}, incProjects[ik]);
+          mergedProjects[ik] = Object.assign({}, mergedProjects[ik] || {}, incProjects[ik], {
+            campaignHistory: sanitizeCampaignHistoryClient(
+              (mergedProjects[ik] && mergedProjects[ik].campaignHistory ? mergedProjects[ik].campaignHistory : []).concat(
+                mergedProjects[ik] && mergedProjects[ik].campaign ? [mergedProjects[ik].campaign] : [],
+                incProjects[ik] && Array.isArray(incProjects[ik].campaignHistory) ? incProjects[ik].campaignHistory : []
+              ),
+              incProjects[ik].campaign || (mergedProjects[ik] && mergedProjects[ik].campaign) || ""
+            )
+          });
         }
         return Object.assign({}, base, inc, {
           defaultProject: (typeof inc.defaultProject === "string" && inc.defaultProject.trim()) ? inc.defaultProject.trim() : (base.defaultProject || "vietcredit"),
@@ -8172,12 +8210,22 @@
               ctvRewardTotal += sp.ctvCommission;
             }
             allowedNumbers[String(sp.ctvCommission)] = true;
+            var isTnexExport = resolveLeadProjectKey(ld.campaignName) === "tnex";
+            var expRisk = isTnexExport
+              ? ""
+              : (sp.riskKey ? sp.riskKey.charAt(0).toUpperCase() + sp.riskKey.slice(1) : "");
+            var expRawId = ld.orderId && String(ld.orderId).trim() ? String(ld.orderId).trim() : String(ld.conversionId || "");
+            var expDisplayId = expRawId.indexOf("****") !== -1 ? expRawId.slice(0, 36) : expRawId.slice(0, 6);
             ctvRows.push({
               campaignName: ld.campaignName,
+              orderIdDisplay: expDisplayId,
+              orderValue: Number.isFinite(Number(ld.orderValue)) ? Math.round(Number(ld.orderValue)) : 0,
+              riskLabel: expRisk,
               conversionId: ld.conversionId,
               displayTime: ld.displayTime,
               statusKey: ld.statusInfo.key,
               statusLabel: ld.statusInfo.fullLabel,
+              statusDetail: ld.statusDetail || "",
               statusCssClass: ld.statusInfo.cssClass,
               ctvCommission: sp.ctvCommission,
               realCommission: ld.commission,
@@ -8437,6 +8485,12 @@
             desc: "Chiến dịch Vay tín chấp & Thẻ vay tiêu dùng Tín Việt.",
             publisher: vcPub,
             campaign: vcCamp,
+            campaignHistory: sanitizeCampaignHistoryClient(
+              ((existingProjects.vietcredit && existingProjects.vietcredit.campaignHistory) || []).concat(
+                existingProjects.vietcredit && existingProjects.vietcredit.campaign ? [existingProjects.vietcredit.campaign] : []
+              ),
+              vcCamp
+            ),
             targetUrl: vcTarget,
             baseSalesLink: vcBase,
             sampleLink: vcSample || (existingProjects.vietcredit && existingProjects.vietcredit.sampleLink) || "",
@@ -8449,6 +8503,12 @@
             desc: "Chiến dịch Vay tiêu dùng online (TNEX - MSB).",
             publisher: tnexPub,
             campaign: tnexCamp,
+            campaignHistory: sanitizeCampaignHistoryClient(
+              ((existingProjects.tnex && existingProjects.tnex.campaignHistory) || []).concat(
+                existingProjects.tnex && existingProjects.tnex.campaign ? [existingProjects.tnex.campaign] : []
+              ),
+              tnexCamp
+            ),
             targetUrl: tnexTarget,
             baseSalesLink: tnexBase,
             sampleLink: tnexSample || (existingProjects.tnex && existingProjects.tnex.sampleLink) || "",

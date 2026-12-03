@@ -1880,11 +1880,11 @@
         var rowsHtml =
           '<div class="ctv-orders-table-wrap"><table class="ctv-orders-table" aria-label="Lịch sử đơn hàng 5 cột">' +
           '<thead><tr>' +
-          '<th>Sales time</th>' +
-          '<th>Order ID</th>' +
-          '<th>Order Value</th>' +
-          '<th>Advertiser</th>' +
-          '<th>Customer Risk Rating</th>' +
+          '<th>Time</th>' +
+          '<th>Đơn hàng</th>' +
+          '<th>Giá trị</th>' +
+          '<th>Phân loại (risk)</th>' +
+          '<th>Hoa hồng</th>' +
           '</tr></thead><tbody>';
 
         if (data.orders.length === 0) {
@@ -1907,6 +1907,7 @@
             var riskCellHtml = order.customerRiskRating
               ? '<span class="order-risk-pill">' + escapeHtml(order.customerRiskRating) + '</span>'
               : '<span class="order-meta">—</span>';
+            var orderCommVal = order.statusKey === "cancelled" ? 0 : (Number(order.commission) || 0);
 
             rowsHtml +=
               '<tr id="order-row-' + k + '">' +
@@ -1914,10 +1915,11 @@
               '<div class="ctv-cell-sub"><span class="status-badge ' + escapeHtml(order.badgeClass) + '">' + escapeHtml(order.statusLabel) + '</span>' +
               (showStepInline ? '<span class="' + stepCls + '">' + escapeHtml(order.statusDetail) + '</span>' : '') +
               '</div></td>' +
-              '<td><span class="ctv-order-id-code">' + escapeHtml(order.id) + '</span></td>' +
+              '<td><span class="ctv-order-id-code">' + escapeHtml(order.id) + '</span>' +
+              '<div class="ctv-cell-sub"><span>' + escapeHtml(order.campaign) + '</span></div></td>' +
               '<td class="ctv-cell-num">' + (order.orderValue > 0 ? escapeHtml(formatVnd(order.orderValue)) : "—") + '</td>' +
-              '<td><div class="ctv-cell-main">' + escapeHtml(order.campaign) + '</div></td>' +
               '<td>' + riskCellHtml + '</td>' +
+              '<td class="ctv-cell-num">' + escapeHtml(formatVnd(orderCommVal)) + '</td>' +
               '</tr>';
           }
         }

@@ -205,6 +205,22 @@ let bridgeState = {
   syncedLeads: []
 };
 
+function sanitizeCampaignHistoryServer(rawHistory, currentCampaign) {
+  const seen = new Set();
+  const list = [];
+  const pushVal = (v) => {
+    const s = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+    if (!s || s.length > 60 || seen.has(s)) return;
+    seen.add(s);
+    list.push(s);
+  };
+  if (Array.isArray(rawHistory)) {
+    for (const h of rawHistory) pushVal(h);
+  }
+  pushVal(currentCampaign);
+  return list.slice(-20);
+}
+
 function sanitizeProjectsMap(raw) {
   const clean = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
@@ -213,6 +229,7 @@ function sanitizeProjectsMap(raw) {
     if (!/^[a-z0-9_-]{2,30}$/.test(key)) continue;
     const item = raw[k];
     if (!item || typeof item !== "object") continue;
+    const camp = typeof item.campaign === "string" ? item.campaign.trim() : "";
     clean[key] = {
       id: key,
       name: String(item.name || "").slice(0, 80),
@@ -221,7 +238,8 @@ function sanitizeProjectsMap(raw) {
       baseSalesLink: typeof item.baseSalesLink === "string" ? item.baseSalesLink.trim() : "",
       sampleLink: typeof item.sampleLink === "string" ? item.sampleLink.trim() : "",
       publisher: typeof item.publisher === "string" ? item.publisher.trim() : "",
-      campaign: typeof item.campaign === "string" ? item.campaign.trim() : "",
+      campaign: camp,
+      campaignHistory: sanitizeCampaignHistoryServer(item.campaignHistory, camp),
       targetUrl: typeof item.targetUrl === "string" ? item.targetUrl.trim() : "",
       enabled: item.enabled !== false
     };
@@ -252,7 +270,15 @@ function mergeCtvLinkConfigs(baseCfg, incomingCfg, preserveExistingProjects = tr
     if (preserveExistingProjects && baseProj && hasProjectConfigData(baseProj) && !hasProjectConfigData(incProj)) {
       continue;
     }
-    mergedProjects[key] = incProj;
+    const combinedHistory = sanitizeCampaignHistoryServer(
+      [
+        ...(Array.isArray(baseProj && baseProj.campaignHistory) ? baseProj.campaignHistory : []),
+        ...(baseProj && baseProj.campaign ? [baseProj.campaign] : []),
+        ...(Array.isArray(incProj.campaignHistory) ? incProj.campaignHistory : [])
+      ],
+      incProj.campaign
+    );
+    mergedProjects[key] = { ...incProj, campaignHistory: combinedHistory };
   }
   return {
     publisher: typeof inc.publisher === "string" ? inc.publisher.trim() : (typeof base.publisher === "string" ? base.publisher.trim() : ""),
@@ -3886,9 +3912,11 @@ function resolveServerLeadProjectKey(campaignName) {
   const campUpper = String(campaignName || "").toUpperCase();
   if (!campUpper) return "";
   const cfgProjects = (bridgeState.ctvLinkConfig && bridgeState.ctvLinkConfig.projects) || {};
-  const vcCampId = cfgProjects.vietcredit && cfgProjects.vietcredit.campaign ? String(cfgProjects.vietcredit.campaign).trim() : "";
-  const tnexCampId = cfgProjects.tnex && cfgProjects.tnex.campaign ? String(cfgProjects.tnex.campaign).trim() : "";
-  if (campUpper.includes("TNEX") || (tnexCampId && campUpper.includes(tnexCampId.toUpperCase()))) return "tnex";
+  const vcProj = cfgProjects.vietcredit || {};
+  const tnexProj = cfgProjects.tnex || {};
+  const vcIds = sanitizeCampaignHistoryServer(vcProj.campaignHistory, vcProj.campaign);
+  const tnexIds = sanitizeCampaignHistoryServer(tnexProj.campaignHistory, tnexProj.campaign);
+  if (campUpper.includes("TNEX") || tnexIds.some((id) => campUpper.includes(id.toUpperCase()))) return "tnex";
   if (campUpper.includes("VPBANK") || campUpper.includes("VP BANK")) return "vpbank";
   if (
     campUpper.includes("VIETCREDIT") ||
@@ -3902,7 +3930,7 @@ function resolveServerLeadProjectKey(campaignName) {
     campUpper.includes("TIN VAY") ||
     campUpper.includes("TIN_VAY") ||
     campUpper.includes("6997817930567730686") ||
-    (vcCampId && campUpper.includes(vcCampId.toUpperCase()))
+    vcIds.some((id) => campUpper.includes(id.toUpperCase()))
   ) {
     return "vietcredit";
   }
@@ -4132,6 +4160,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       time: String(lead.timeRaw || ""),
       category_id: customerRiskRating,
       customer_risk_rating: customerRiskRating,
+      commission: status === "cancelled" ? 0 : ctvComm,
       status,
       status_detail: String(lead.statusDetail || ""),
       status_detail_key: String(lead.statusDetailKey || "")

@@ -1353,10 +1353,11 @@ test("server.js runs standalone without ACCESSTRADE_KEY env, accepts X-AccessTra
     assert.equal(viewData.totals.total, 2);
     assert.equal(viewData.totals.approved, 1);
     assert.equal(viewData.totals.cancelled, 1);
-    // Expected commission KPI stays visible (360000); per-order commission is hidden and order IDs truncated to 6 chars
+    // Expected commission KPI (360000) and per-order CTV commission (never owner 490000); order IDs truncated to 6 chars
     assert.equal(viewData.totals.commission, 360000);
     assert.equal(viewData.orders.length, 2);
-    assert.equal(viewData.orders[0].commission, undefined);
+    assert.equal(viewData.orders[0].commission, 360000);
+    assert.notEqual(viewData.orders[0].commission, 490000);
     assert.ok(viewData.orders[0].id.length <= 6);
 
     // Retired or unknown view codes return 404 with bridge header
