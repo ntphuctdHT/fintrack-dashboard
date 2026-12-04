@@ -1689,6 +1689,7 @@ test("Security Method 3: ADMIN_SECRET locks admin APIs, bootstrap never leaks ac
   const modServer = (await import("../server.js")).default;
   assert.equal(typeof modServer.maskOrderId, "function");
   assert.equal(modServer.maskOrderId("494045787"), "494045787", "VietCredit numeric ID must stay unchanged");
+  assert.equal(modServer.maskOrderId("0984174378"), "09****378", "TNEX 10-digit phone ID must mask middle digits");
   assert.equal(modServer.maskOrderId("nguyenminhhieu034*******"), "ng*****hieu034*******");
   assert.equal(modServer.maskOrderId("ng*****hieu034*******"), "ng*****hieu034*******");
   assert.equal(modServer.maskOrderId("an091*******"), "an*****091*******");

@@ -13,7 +13,9 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   // 1. UI structure checks
   assert.match(INDEX_HTML, /id="order-detail-dialog"/);
   assert.match(INDEX_HTML, /data-open-order-detail/);
-  assert.match(INDEX_HTML, /data-toggle-lead-ctv/);
+  assert.match(INDEX_HTML, /id="chk-ctv-assign-mode"/);
+  assert.match(INDEX_HTML, /data-quick-lead-ctv/);
+  assert.match(INDEX_HTML, /id="btn-detail-modal-save-ctv"/);
   assert.doesNotMatch(INDEX_HTML, /Chỉnh rủi ro/);
   assert.doesNotMatch(INDEX_HTML, /Phần của tôi/);
   assert.doesNotMatch(INDEX_HTML, /Tổng phần của tôi/);
@@ -34,7 +36,8 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /id="input-at-other"/);
   assert.match(INDEX_HTML, /id="input-ctv-other"/);
   assert.match(INDEX_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Category ID<\/th>[\s\S]*?<th>Commission<\/th>/);
-  assert.match(INDEX_HTML, /colspan="6"/);
+  assert.match(INDEX_HTML, /id="toggle-ctv-assign-label"/);
+  assert.match(INDEX_HTML, /function maskPhoneClient/);
   assert.match(INDEX_HTML, /Estimation approved date/);
   assert.match(INDEX_HTML, /Rejection reason/);
   assert.match(CTV_VIEW_HTML, /<th>Time<\/th>[\s\S]*?<th>Đơn hàng<\/th>[\s\S]*?<th>Giá trị<\/th>[\s\S]*?<th>Phân loại \(risk\)<\/th>[\s\S]*?<th>Hoa hồng<\/th>/);
@@ -685,6 +688,20 @@ test("index.html and ctv-view.html client normalization handles Category ID and 
   assert.equal(leadTnex.productId, "da dien form");
   assert.equal(leadTnex.statusDetail, "📝 Đã điền form");
 
+  const leadTnexPhone = idxApi.normalizeLead({
+    conversion_id: "1003",
+    order_id: "0984174378",
+    category_id: "0984174378",
+    advertiser: "tnex_vay",
+    status: 0
+  }, 2);
+  assert.equal(leadTnexPhone.orderId, "09****378");
+  assert.equal(leadTnexPhone.categoryId, "09****378");
+
+  assert.ok(INDEX_HTML.includes('id="chk-ctv-assign-mode"'), "Orders toolbar must expose the CTV assign toggle checkbox");
+  assert.ok(!INDEX_HTML.includes('trackingTags.push("utm_campaign: "'), "Main Advertiser cell must not render utm_campaign debug strings");
+  assert.ok(!INDEX_HTML.includes('(isEditingCtv ? "Đóng gán" : (matchedCtv ? "Đổi CTV" : "Gán CTV"))'), "Main Advertiser cell must not render Đổi CTV / Gán CTV buttons by default");
+
   // Also check ctv-view.html normalizeBridgePayload extracts new order detail fields
   const ctvMatch = CTV_VIEW_HTML.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(ctvMatch);
@@ -995,8 +1012,8 @@ test("/l/:ref attaches parallel UTM params while preserving sub2, deep tracking 
     assert.ok(ids.includes("13*****OLD0"), "Existing Supabase DB order must be preserved, got: " + JSON.stringify(ids));
     assert.ok(ids.includes("13*****NEW1"), "New VietCredit order with stringified _extra.parameters.pub_sub2 must appear for CTV, got: " + JSON.stringify(ids));
     assert.ok(
-      ids.some((id) => id.startsWith("099887")),
-      "New TNEX order matched via /v1/order-list utm_source must appear for CTV, got: " + JSON.stringify(ids)
+      ids.includes("09****665"),
+      "New TNEX phone order matched via /v1/order-list utm_source must mask as 09****665 on CTV view, got: " + JSON.stringify(ids)
     );
 
     // Wait briefly for async saveLeadsSnapshotToSupabase POST and verify 3-minute TTL

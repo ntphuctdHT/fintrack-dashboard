@@ -11,8 +11,7 @@
   <meta name="description"
     content="Dasboard PUB - Theo dõi trạng thái hồ sơ tài chính và ngân hàng AccessTrade Việt Nam." />
   <meta property="og:title" content="Dasboard PUB" />
-  <meta property="og:description"
-    content="Theo dõi nhanh trạng thái hồ sơ tài chính và ngân hàng trên điện thoại." />
+  <meta property="og:description" content="Theo dõi nhanh trạng thái hồ sơ tài chính và ngân hàng trên điện thoại." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <style>
@@ -20,31 +19,31 @@
       color-scheme: light;
 
       /* === BỘ MÀU 9 BIẾN === */
-      --c-bg:      #E8F3FA;
-      --c-ink:     #334155;
-      --c-accent:  #8CCBE8;
-      --c-card:    #F4F6F8;
+      --c-bg: #E8F3FA;
+      --c-ink: #334155;
+      --c-accent: #8CCBE8;
+      --c-card: #F4F6F8;
       --c-sidebar: #475569;
-      --c-border:  color-mix(in srgb, var(--c-ink) 14%, var(--c-bg));
-      --c-sub:     color-mix(in srgb, var(--c-ink) 78%, var(--c-bg));
-      --c-soft:    color-mix(in srgb, var(--c-ink) 30%, var(--c-bg));
-      --c-hover:   color-mix(in srgb, var(--c-ink) 8%, var(--c-card));
-      --c-band:    color-mix(in srgb, var(--c-accent) 38%, var(--c-bg));
-      --c-check:   color-mix(in srgb, var(--c-bg) 9%, transparent);
+      --c-border: color-mix(in srgb, var(--c-ink) 14%, var(--c-bg));
+      --c-sub: color-mix(in srgb, var(--c-ink) 78%, var(--c-bg));
+      --c-soft: color-mix(in srgb, var(--c-ink) 30%, var(--c-bg));
+      --c-hover: color-mix(in srgb, var(--c-ink) 8%, var(--c-card));
+      --c-band: color-mix(in srgb, var(--c-accent) 38%, var(--c-bg));
+      --c-check: color-mix(in srgb, var(--c-bg) 9%, transparent);
 
       /* Ánh xạ → biến cũ để CSS còn lại vẫn hoạt động */
       --bg-main: var(--c-bg);
-      --bg-nav:  var(--c-border);
+      --bg-nav: var(--c-border);
       --bg-card: var(--c-card);
       --text-main: var(--c-ink);
-      --accent:  var(--c-accent);
+      --accent: var(--c-accent);
 
       --color-bg: var(--c-bg);
       --color-bg-page: var(--c-bg);
       --gradient-header: var(--c-band);
       --color-header-start: var(--c-band);
-      --color-header-mid:  var(--c-band);
-      --color-header-end:  var(--c-band);
+      --color-header-mid: var(--c-band);
+      --color-header-end: var(--c-band);
       --color-surface: var(--c-card);
       --color-surface-muted: var(--c-soft);
       --color-border: var(--c-border);
@@ -113,15 +112,21 @@
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
         color-scheme: light;
-        --c-bg: #E8F3FA; --c-ink: #334155; --c-accent: #8CCBE8;
-        --c-card: #F4F6F8; --c-sidebar: #475569;
+        --c-bg: #E8F3FA;
+        --c-ink: #334155;
+        --c-accent: #8CCBE8;
+        --c-card: #F4F6F8;
+        --c-sidebar: #475569;
       }
     }
 
     :root[data-theme="dark"] {
       color-scheme: light;
-      --c-bg: #E8F3FA; --c-ink: #334155; --c-accent: #8CCBE8;
-      --c-card: #F4F6F8; --c-sidebar: #475569;
+      --c-bg: #E8F3FA;
+      --c-ink: #334155;
+      --c-accent: #8CCBE8;
+      --c-card: #F4F6F8;
+      --c-sidebar: #475569;
     }
 
     *,
@@ -197,13 +202,22 @@
 
     .band-wave {
       position: absolute;
-      left: 0; right: 0; bottom: -1px;
-      width: 100%; height: 34px;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      width: 100%;
+      height: 34px;
       pointer-events: none;
     }
 
-    .wave-a { fill: var(--c-accent); fill-opacity: .45; }
-    .wave-b { fill: var(--c-bg); }
+    .wave-a {
+      fill: var(--c-accent);
+      fill-opacity: .45;
+    }
+
+    .wave-b {
+      fill: var(--c-bg);
+    }
 
     .header-inner {
       max-width: var(--max-width);
@@ -666,6 +680,43 @@
       background-color: var(--c-ink);
       border-color: var(--c-ink);
       color: var(--c-bg);
+    }
+
+    .ctv-assign-mode-toggle {
+      margin-left: auto;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .ctv-assign-mode-toggle input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: #1d4ed8;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .ctv-assign-mode-toggle.is-active {
+      background-color: #eff6ff;
+      border-color: #3b82f6;
+      color: #1d4ed8;
+    }
+
+    .inline-ctv-select {
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background-color: #ffffff;
+      color: #0f172a;
+      max-width: 210px;
+      cursor: pointer;
+    }
+
+    .inline-ctv-select:focus {
+      outline: 2px solid #93c5fd;
+      border-color: #3b82f6;
     }
 
     .lead-list-card {
@@ -1252,7 +1303,7 @@
       background-color: var(--c-sidebar);
       color: var(--c-bg);
       background-image:
-        repeating-linear-gradient(0deg,  var(--c-check) 0 1px, transparent 1px 12px),
+        repeating-linear-gradient(0deg, var(--c-check) 0 1px, transparent 1px 12px),
         repeating-linear-gradient(90deg, var(--c-check) 0 1px, transparent 1px 12px);
       border-right: 1px solid var(--c-border);
       flex-direction: column;
@@ -1628,6 +1679,7 @@
         opacity: 0;
         transform: translate(-50%, -12px) scale(0.96);
       }
+
       to {
         opacity: 1;
         transform: translate(-50%, 0) scale(1);
@@ -2559,7 +2611,8 @@
           Nhập mật khẩu quản trị (ADMIN_SECRET) để xem dữ liệu đối soát và quản lý CTV.
         </p>
       </div>
-      <form id="admin-login-form" class="settings-form" style="padding:0;border:none;background:transparent;" novalidate>
+      <form id="admin-login-form" class="settings-form" style="padding:0;border:none;background:transparent;"
+        novalidate>
         <div class="field-group">
           <label class="field-label" for="input-admin-secret">Mật khẩu quản trị</label>
           <div class="input-row">
@@ -2581,10 +2634,10 @@
 
   <div class="app-shell" id="app-shell">
     <header class="app-header">
-  <svg class="band-wave" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">
-    <path class="wave-a" d="M0 14 Q50 0 100 14 T200 14 T300 14 T400 14 V34 H0Z"/>
-    <path class="wave-b" d="M0 22 Q60 8 120 22 T240 22 T360 22 T480 22 V34 H0Z"/>
-  </svg>
+      <svg class="band-wave" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">
+        <path class="wave-a" d="M0 14 Q50 0 100 14 T200 14 T300 14 T400 14 V34 H0Z" />
+        <path class="wave-b" d="M0 22 Q60 8 120 22 T240 22 T360 22 T480 22 V34 H0Z" />
+      </svg>
       <div class="header-inner">
         <div class="brand">
           <div class="brand-logo" id="brand-logo" aria-hidden="true" hidden></div>
@@ -2671,7 +2724,8 @@
             Cài đặt
           </button>
           <div class="sidebar-sub-nav" id="sidebar-settings-subnav">
-            <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-general" data-tab="settings-general">
+            <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-general"
+              data-tab="settings-general">
               <span class="sub-nav-dot"></span>Cài đặt hệ thống
             </button>
             <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-policy" data-tab="settings-policy">
@@ -2680,7 +2734,8 @@
             <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-badges" data-tab="settings-badges">
               <span class="sub-nav-dot"></span>Hiển thị thẻ số liệu (Badge)
             </button>
-            <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-extra-stats" data-tab="settings-extra-stats">
+            <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-extra-stats"
+              data-tab="settings-extra-stats">
               <span class="sub-nav-dot"></span>Thêm số liệu vào dashboard CTV
             </button>
           </div>
@@ -2731,7 +2786,8 @@
           <div class="panel-header-row">
             <div>
               <h1 class="section-heading" id="heading-leads">Đơn hàng (Transactions &amp; Orders)</h1>
-              <p class="section-sub" id="leads-subtitle">Đồng bộ dữ liệu thật từ AccessTrade (/v1/transactions &amp; /v1/order-list) · Bấm vào Order ID để xem chi tiết hồ sơ</p>
+              <p class="section-sub" id="leads-subtitle">Đồng bộ dữ liệu thật từ AccessTrade (/v1/transactions &amp;
+                /v1/order-list) · Bấm vào Order ID để xem chi tiết hồ sơ</p>
             </div>
           </div>
 
@@ -2774,8 +2830,10 @@
             </div>
             <div class="sync-conversions-row">
               <input class="text-input" id="input-sync-secret" type="password" autocomplete="off"
-                placeholder="Nhập mã bí mật đồng bộ để bật tự động mỗi 10 phút (lưu trong phiên)" aria-label="Mã bí mật đồng bộ" />
-              <button type="button" class="primary-btn" id="btn-sync-conversions-now" style="width:auto;min-width:160px;min-height:40px;padding:8px 16px;">
+                placeholder="Nhập mã bí mật đồng bộ để bật tự động mỗi 10 phút (lưu trong phiên)"
+                aria-label="Mã bí mật đồng bộ" />
+              <button type="button" class="primary-btn" id="btn-sync-conversions-now"
+                style="width:auto;min-width:160px;min-height:40px;padding:8px 16px;">
                 🔄 Đồng bộ ngay
               </button>
             </div>
@@ -2836,6 +2894,11 @@
               aria-pressed="false">VietCredit</button>
             <button type="button" class="filter-btn filter-btn-project" data-project="tnex"
               aria-pressed="false">TNEX</button>
+            <label class="filter-btn ctv-assign-mode-toggle" id="toggle-ctv-assign-label"
+              title="Tích chọn để bật ô gán hoặc đổi CTV trực tiếp trên danh sách đơn">
+              <input type="checkbox" id="chk-ctv-assign-mode" />
+              <span>Gán / Đổi CTV</span>
+            </label>
           </div>
 
           <div class="card lead-list-card" id="lead-list-container"></div>
@@ -2850,9 +2913,12 @@
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF
+                Pub</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
+                (Badge)</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
+                CTV</button>
             </div>
           </div>
 
@@ -2927,9 +2993,12 @@
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF
+                Pub</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
+                (Badge)</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
+                CTV</button>
             </div>
           </div>
 
@@ -2942,7 +3011,8 @@
               <div class="risk-rates-grid">
                 <div class="field-group">
                   <label class="field-label" for="input-owner-name">Tên chủ hiển thị trên trang CTV</label>
-                  <input class="text-input" id="input-owner-name" name="ownerName" type="text" placeholder="Dasboard Fin" />
+                  <input class="text-input" id="input-owner-name" name="ownerName" type="text"
+                    placeholder="Dasboard Fin" />
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="select-ctv-field">Trường chứa mã CTV</label>
@@ -3000,7 +3070,8 @@
                       placeholder="2.50" />
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="input-at-other">Dự án khác (VPBank, mặc định...) — Aff gốc (%)</label>
+                    <label class="field-label" for="input-at-other">Dự án khác (VPBank, mặc định...) — Aff gốc
+                      (%)</label>
                     <input class="text-input" id="input-at-other" name="atOther" type="text" inputmode="decimal"
                       placeholder="2.50" />
                   </div>
@@ -3011,10 +3082,12 @@
             <div class="policy-group policy-group-highlight" id="section-aff-pub-ctv-policy">
               <div class="policy-group-head">
                 <h3 class="policy-subhead">Chính sách AFF cho Pub và CTV</h3>
-                <span class="field-hint">Liên kết trực tiếp với mục &ldquo;Hoa hồng dự kiến&rdquo; trên Dashboard CTV</span>
+                <span class="field-hint">Liên kết trực tiếp với mục &ldquo;Hoa hồng dự kiến&rdquo; trên Dashboard
+                  CTV</span>
               </div>
               <p class="field-hint" style="margin:0;">
-                Công thức theo từng dự án: Hoa hồng CTV = Giá trị đơn &times; Tỉ lệ CTV % (hoặc Hoa hồng đơn &times; Tỉ lệ CTV &divide; Aff gốc khi đơn có Giá trị = 0). Lưu để tự động cập nhật sang trang CTV.
+                Công thức theo từng dự án: Hoa hồng CTV = Giá trị đơn &times; Tỉ lệ CTV % (hoặc Hoa hồng đơn &times; Tỉ
+                lệ CTV &divide; Aff gốc khi đơn có Giá trị = 0). Lưu để tự động cập nhật sang trang CTV.
               </p>
 
               <div class="policy-project-block">
@@ -3049,7 +3122,8 @@
                     <p class="policy-preview-line" id="preview-policy-tnex"></p>
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="input-ctv-other">Dự án khác (VPBank, mặc định...) — Chia cho CTV (%)</label>
+                    <label class="field-label" for="input-ctv-other">Dự án khác (VPBank, mặc định...) — Chia cho CTV
+                      (%)</label>
                     <input class="text-input" id="input-ctv-other" name="ctvOther" type="text" inputmode="decimal"
                       placeholder="2.00" />
                     <p class="policy-preview-line" id="preview-policy-other"></p>
@@ -3074,9 +3148,12 @@
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF
+                Pub</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
+                (Badge)</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
+                CTV</button>
             </div>
           </div>
 
@@ -3084,7 +3161,8 @@
             <div>
               <h2 class="card-title" id="ctv-badges-heading">Cấu hình hiển thị thẻ số liệu (Badge)</h2>
               <p class="field-hint">
-                Tích chọn các thẻ chỉ số KPI cho phép hiển thị trên trang xem riêng của CTV. Thay đổi sẽ áp dụng ngay khi CTV mở trang.
+                Tích chọn các thẻ chỉ số KPI cho phép hiển thị trên trang xem riêng của CTV. Thay đổi sẽ áp dụng ngay
+                khi CTV mở trang.
               </p>
             </div>
 
@@ -3099,7 +3177,8 @@
               </label>
 
               <label class="toggle-badge-item">
-                <input type="checkbox" id="badge-toggle-clicksToday" name="clicksToday" class="badge-checkbox" checked />
+                <input type="checkbox" id="badge-toggle-clicksToday" name="clicksToday" class="badge-checkbox"
+                  checked />
                 <span class="badge-icon-pill">📅</span>
                 <span class="badge-toggle-text">
                   <strong>Nhấp hôm nay</strong>
@@ -3170,17 +3249,22 @@
         </section>
 
         <!-- MÀN 3D: THÊM SỐ LIỆU VÀO BẢNG DASHBOARD CỘNG TÁC VIÊN -->
-        <section id="panel-settings-extra-stats" class="screen-panel" aria-labelledby="heading-settings-extra-stats" hidden>
+        <section id="panel-settings-extra-stats" class="screen-panel" aria-labelledby="heading-settings-extra-stats"
+          hidden>
           <div class="panel-header-row">
             <div>
-              <h1 class="section-heading" id="heading-settings-extra-stats">Thêm số liệu vào dashboard cộng tác viên</h1>
+              <h1 class="section-heading" id="heading-settings-extra-stats">Thêm số liệu vào dashboard cộng tác viên
+              </h1>
               <p class="section-sub">Cộng thêm số liệu hiển thị cho từng CTV chỉ định mà không ảnh hưởng số liệu gốc</p>
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF Pub</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-policy">💰 Chính sách AFF
+                Pub</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
+                (Badge)</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
+                CTV</button>
             </div>
           </div>
 
@@ -3188,7 +3272,8 @@
             <div>
               <h2 class="card-title" id="extra-stats-heading">Thêm số liệu vào bảng dashboard cộng tác viên</h2>
               <p class="field-hint">
-                Chọn CTV chỉ định để cộng thêm số liệu hiển thị trên trang dashboard của bạn đó. Dữ liệu gốc đồng bộ từ AccessTrade không bị thay đổi.
+                Chọn CTV chỉ định để cộng thêm số liệu hiển thị trên trang dashboard của bạn đó. Dữ liệu gốc đồng bộ từ
+                AccessTrade không bị thay đổi.
               </p>
             </div>
 
@@ -3201,7 +3286,8 @@
             </div>
 
             <div id="extra-stats-fields">
-              <p class="field-hint" style="margin-top: 12px; margin-bottom: 6px; font-weight: 700; color: var(--c-ink);">
+              <p class="field-hint"
+                style="margin-top: 12px; margin-bottom: 6px; font-weight: 700; color: var(--c-ink);">
                 Bảng 6 tiêu chí cộng thêm (Tích chọn để bật và nhập số lượng cộng thêm):
               </p>
               <div class="extra-stats-grid">
@@ -3217,7 +3303,8 @@
                   </label>
                   <div class="extra-stat-body">
                     <span class="extra-stat-prefix">+</span>
-                    <input type="number" class="text-input extra-stat-num" data-stat="total" min="0" placeholder="Tích chọn để kích hoạt" disabled />
+                    <input type="number" class="text-input extra-stat-num" data-stat="total" min="0"
+                      placeholder="Tích chọn để kích hoạt" disabled />
                     <span class="extra-stat-unit">hồ sơ</span>
                   </div>
                 </div>
@@ -3234,7 +3321,8 @@
                   </label>
                   <div class="extra-stat-body">
                     <span class="extra-stat-prefix">+</span>
-                    <input type="number" class="text-input extra-stat-num" data-stat="pending" min="0" placeholder="Tích chọn để kích hoạt" disabled />
+                    <input type="number" class="text-input extra-stat-num" data-stat="pending" min="0"
+                      placeholder="Tích chọn để kích hoạt" disabled />
                     <span class="extra-stat-unit">hồ sơ</span>
                   </div>
                 </div>
@@ -3251,7 +3339,8 @@
                   </label>
                   <div class="extra-stat-body">
                     <span class="extra-stat-prefix">+</span>
-                    <input type="number" class="text-input extra-stat-num" data-stat="approved" min="0" placeholder="Tích chọn để kích hoạt" disabled />
+                    <input type="number" class="text-input extra-stat-num" data-stat="approved" min="0"
+                      placeholder="Tích chọn để kích hoạt" disabled />
                     <span class="extra-stat-unit">hồ sơ</span>
                   </div>
                 </div>
@@ -3268,7 +3357,8 @@
                   </label>
                   <div class="extra-stat-body">
                     <span class="extra-stat-prefix">+</span>
-                    <input type="number" class="text-input extra-stat-num" data-stat="reconciled" min="0" placeholder="Tích chọn để kích hoạt" disabled />
+                    <input type="number" class="text-input extra-stat-num" data-stat="reconciled" min="0"
+                      placeholder="Tích chọn để kích hoạt" disabled />
                     <span class="extra-stat-unit">hồ sơ</span>
                   </div>
                 </div>
@@ -3285,7 +3375,8 @@
                   </label>
                   <div class="extra-stat-body">
                     <span class="extra-stat-prefix">+</span>
-                    <input type="number" class="text-input extra-stat-num" data-stat="cancelled" min="0" placeholder="Tích chọn để kích hoạt" disabled />
+                    <input type="number" class="text-input extra-stat-num" data-stat="cancelled" min="0"
+                      placeholder="Tích chọn để kích hoạt" disabled />
                     <span class="extra-stat-unit">hồ sơ</span>
                   </div>
                 </div>
@@ -3302,15 +3393,18 @@
                   </label>
                   <div class="extra-stat-body">
                     <span class="extra-stat-prefix">+</span>
-                    <input type="number" class="text-input extra-stat-num" data-stat="commission" min="0" placeholder="Tích chọn để kích hoạt" disabled />
+                    <input type="number" class="text-input extra-stat-num" data-stat="commission" min="0"
+                      placeholder="Tích chọn để kích hoạt" disabled />
                     <span class="extra-stat-unit">₫</span>
                   </div>
                 </div>
               </div>
 
               <div style="display:flex;gap:var(--space-2);margin-top:var(--space-3);flex-wrap:wrap;">
-                <button type="button" class="primary-btn btn-sm" id="btn-save-extra-stats">💾 Lưu số liệu cộng thêm</button>
-                <button type="button" class="secondary-btn btn-sm" id="btn-clear-extra-stats">🗑️ Xoá cộng thêm cho CTV này</button>
+                <button type="button" class="primary-btn btn-sm" id="btn-save-extra-stats">💾 Lưu số liệu cộng
+                  thêm</button>
+                <button type="button" class="secondary-btn btn-sm" id="btn-clear-extra-stats">🗑️ Xoá cộng thêm cho CTV
+                  này</button>
               </div>
               <div id="extra-stats-feedback" role="status" aria-live="polite" hidden></div>
             </div>
@@ -3350,14 +3444,18 @@
                   <button type="button" class="secondary-btn" id="btn-use-current-view-base">⚡ Lấy link web này</button>
                 </div>
                 <div class="ctv-guide-box">
-                  <p class="ctv-guide-line">📌 <strong>Dùng làm gì:</strong> Địa chỉ website gốc để tạo link dashboard riêng cho từng CTV xem hoa hồng và đơn hàng của họ (dạng <code>.../xem/[mã-ctv]</code>).</p>
-                  <p class="ctv-guide-line">📍 <strong>Lấy ở đâu:</strong> Bấm <strong>Lấy link web này</strong> để hệ thống tự điền theo địa chỉ web hiện tại (chỉ cần sửa khi bạn dùng tên miền riêng hoặc Vercel khác).</p>
+                  <p class="ctv-guide-line">📌 <strong>Dùng làm gì:</strong> Địa chỉ website gốc để tạo link dashboard
+                    riêng cho từng CTV xem hoa hồng và đơn hàng của họ (dạng <code>.../xem/[mã-ctv]</code>).</p>
+                  <p class="ctv-guide-line">📍 <strong>Lấy ở đâu:</strong> Bấm <strong>Lấy link web này</strong> để hệ
+                    thống tự điền theo địa chỉ web hiện tại (chỉ cần sửa khi bạn dùng tên miền riêng hoặc Vercel khác).
+                  </p>
                 </div>
               </div>
 
               <div class="lead-editor-grid">
                 <div class="field-group">
-                  <label class="field-label" for="select-ctv-sales-link-mode">Kiểu link bán hàng đầu ra (cho CTV)</label>
+                  <label class="field-label" for="select-ctv-sales-link-mode">Kiểu link bán hàng đầu ra (cho
+                    CTV)</label>
                   <select class="select-input" id="select-ctv-sales-link-mode" name="salesLinkMode">
                     <option value="short_auto">Link rút gọn tự động (ưu tiên AccessTrade shorten.asia → is.gd)</option>
                     <option value="short_isgd">Link rút gọn is.gd (giữ nguyên 100% link gốc + sub2)</option>
@@ -3380,42 +3478,50 @@
               <div class="panel-header-row" style="margin-bottom:var(--space-2);">
                 <div>
                   <h2 class="card-title">💼 2. Cấu hình link các dự án Affiliate</h2>
-                  <p class="field-hint">Dán link chiến dịch AccessTrade cho từng dự án để hệ thống tự động gán mã CTV (sub2) riêng.</p>
+                  <p class="field-hint">Dán link chiến dịch AccessTrade cho từng dự án để hệ thống tự động gán mã CTV
+                    (sub2) riêng.</p>
                 </div>
                 <div class="ctv-subtabs-nav" id="project-config-tabs" role="tablist" aria-label="Chọn dự án cấu hình">
-                  <button type="button" class="ctv-subtab-btn" data-project-tab="vietcredit" aria-selected="true">💳 1. VietCredit</button>
-                  <button type="button" class="ctv-subtab-btn" data-project-tab="tnex" aria-selected="false">🏦 2. TNEX (MSB)</button>
+                  <button type="button" class="ctv-subtab-btn" data-project-tab="vietcredit" aria-selected="true">💳 1.
+                    VietCredit</button>
+                  <button type="button" class="ctv-subtab-btn" data-project-tab="tnex" aria-selected="false">🏦 2. TNEX
+                    (MSB)</button>
                 </div>
               </div>
 
               <!-- DỰ ÁN 1: VIETCREDIT -->
               <div id="project-panel-vietcredit" class="project-config-subpanel">
                 <div class="field-group">
-                  <label class="field-label" for="input-ctv-sample-link">Link chiến dịch VietCredit (AccessTrade)</label>
+                  <label class="field-label" for="input-ctv-sample-link">Link chiến dịch VietCredit
+                    (AccessTrade)</label>
                   <div class="input-row">
                     <input class="text-input" id="input-ctv-sample-link" type="url" inputmode="url" autocomplete="off"
                       placeholder="https://shorten.asia/... hoặc https://go.isclix.com/deep_link/..." />
                     <button type="button" class="secondary-btn" id="btn-parse-ctv-sample">⚡ Tự tách mã</button>
                   </div>
                   <div class="ctv-guide-box">
-                    <p class="ctv-guide-line">📌 <strong>Dự án:</strong> Vay tín chấp &amp; Thẻ vay tiêu dùng Tín Việt (VietCredit).</p>
-                    <p class="ctv-guide-line">📍 <strong>Lấy link:</strong> Vào pub2.accesstrade.vn → Chiến dịch VietCredit → Bấm <strong>Tạo link rút gọn</strong> → Sao chép dán vào đây và bấm <strong>Tự tách mã</strong>.</p>
+                    <p class="ctv-guide-line">📌 <strong>Dự án:</strong> Vay tín chấp &amp; Thẻ vay tiêu dùng Tín Việt
+                      (VietCredit).</p>
+                    <p class="ctv-guide-line">📍 <strong>Lấy link:</strong> Vào pub2.accesstrade.vn → Chiến dịch
+                      VietCredit → Bấm <strong>Tạo link rút gọn</strong> → Sao chép dán vào đây và bấm <strong>Tự tách
+                        mã</strong>.</p>
                   </div>
                 </div>
 
                 <details class="advanced-details" id="ctv-base-link-details">
-                  <summary class="advanced-summary">⚙️ Chi tiết link VietCredit (Publisher, Campaign, Link đích)</summary>
+                  <summary class="advanced-summary">⚙️ Chi tiết link VietCredit (Publisher, Campaign, Link đích)
+                  </summary>
                   <div class="advanced-body">
                     <div class="lead-editor-grid">
                       <div class="field-group">
                         <label class="field-label" for="input-ctv-publisher">Mã publisher (19 chữ số)</label>
-                        <input class="text-input" id="input-ctv-publisher" name="publisher" type="text" inputmode="numeric"
-                          autocomplete="off" placeholder="Ví dụ: 4608706208340350795" />
+                        <input class="text-input" id="input-ctv-publisher" name="publisher" type="text"
+                          inputmode="numeric" autocomplete="off" placeholder="Ví dụ: 4608706208340350795" />
                       </div>
                       <div class="field-group">
                         <label class="field-label" for="input-ctv-campaign">Mã chiến dịch (dãy số)</label>
-                        <input class="text-input" id="input-ctv-campaign" name="campaign" type="text" inputmode="numeric"
-                          autocomplete="off" placeholder="Ví dụ: 6997817930567730686" />
+                        <input class="text-input" id="input-ctv-campaign" name="campaign" type="text"
+                          inputmode="numeric" autocomplete="off" placeholder="Ví dụ: 6997817930567730686" />
                       </div>
                     </div>
                     <div class="field-group">
@@ -3424,10 +3530,12 @@
                         autocomplete="off" placeholder="https://tinvay.vietcredit.com.vn" />
                     </div>
                     <div class="field-group">
-                      <label class="field-label" for="input-ctv-base-link">Link affiliate gốc VietCredit (nếu dùng)</label>
+                      <label class="field-label" for="input-ctv-base-link">Link affiliate gốc VietCredit (nếu
+                        dùng)</label>
                       <input class="text-input" id="input-ctv-base-link" name="baseSalesLink" type="url" inputmode="url"
                         autocomplete="off" placeholder="https://shorten.asia/..." />
-                      <button type="button" class="secondary-btn" id="btn-clear-ctv-base-link" style="margin-top:var(--space-2);">
+                      <button type="button" class="secondary-btn" id="btn-clear-ctv-base-link"
+                        style="margin-top:var(--space-2);">
                         Xoá link gốc (dùng 3 ô ở trên)
                       </button>
                     </div>
@@ -3436,26 +3544,33 @@
                     </button>
                   </div>
                 </details>
-                <div class="project-save-action-row" style="margin-top:var(--space-3);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
-                  <button type="button" class="primary-btn" id="btn-save-project-vietcredit" style="min-width:200px;padding:10px 16px;">
+                <div class="project-save-action-row"
+                  style="margin-top:var(--space-3);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
+                  <button type="button" class="primary-btn" id="btn-save-project-vietcredit"
+                    style="min-width:200px;padding:10px 16px;">
                     💾 Lưu cấu hình VietCredit
                   </button>
-                  <span class="project-save-tip" id="save-tip-vietcredit" style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
+                  <span class="project-save-tip" id="save-tip-vietcredit"
+                    style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
                 </div>
               </div>
 
               <!-- DỰ ÁN 2: TNEX -->
               <div id="project-panel-tnex" class="project-config-subpanel" hidden>
                 <div class="field-group">
-                  <label class="field-label" for="input-project-tnex-link">Link chiến dịch TNEX - Ngân hàng MSB (AccessTrade)</label>
+                  <label class="field-label" for="input-project-tnex-link">Link chiến dịch TNEX - Ngân hàng MSB
+                    (AccessTrade)</label>
                   <div class="input-row">
                     <input class="text-input" id="input-project-tnex-link" type="url" inputmode="url" autocomplete="off"
                       placeholder="https://shorten.asia/... hoặc https://go.isclix.com/deep_link/..." />
                     <button type="button" class="secondary-btn" id="btn-parse-project-tnex">⚡ Tự tách mã</button>
                   </div>
                   <div class="ctv-guide-box">
-                    <p class="ctv-guide-line">📌 <strong>Dự án:</strong> Vay tiêu dùng online &amp; Tài khoản Ngân hàng số TNEX (MSB).</p>
-                    <p class="ctv-guide-line">📍 <strong>Lấy link:</strong> Vào pub2.accesstrade.vn → Chiến dịch TNEX → Bấm <strong>Tạo link rút gọn</strong> → Sao chép dán vào đây và bấm <strong>Tự tách mã</strong>.</p>
+                    <p class="ctv-guide-line">📌 <strong>Dự án:</strong> Vay tiêu dùng online &amp; Tài khoản Ngân hàng
+                      số TNEX (MSB).</p>
+                    <p class="ctv-guide-line">📍 <strong>Lấy link:</strong> Vào pub2.accesstrade.vn → Chiến dịch TNEX →
+                      Bấm <strong>Tạo link rút gọn</strong> → Sao chép dán vào đây và bấm <strong>Tự tách mã</strong>.
+                    </p>
                   </div>
                 </div>
 
@@ -3486,11 +3601,14 @@
                     </div>
                   </div>
                 </details>
-                <div class="project-save-action-row" style="margin-top:var(--space-3);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
-                  <button type="button" class="primary-btn" id="btn-save-project-tnex" style="min-width:200px;padding:10px 16px;">
+                <div class="project-save-action-row"
+                  style="margin-top:var(--space-3);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
+                  <button type="button" class="primary-btn" id="btn-save-project-tnex"
+                    style="min-width:200px;padding:10px 16px;">
                     💾 Lưu cấu hình TNEX
                   </button>
-                  <span class="project-save-tip" id="save-tip-tnex" style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
+                  <span class="project-save-tip" id="save-tip-tnex"
+                    style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
                 </div>
               </div>
             </div>
@@ -3505,7 +3623,8 @@
               <div class="ctv-code-box" id="ctv-link-preview-box" hidden></div>
               <div id="ctv-link-config-feedback" hidden></div>
 
-              <button type="submit" class="primary-btn" id="btn-save-ctv-link-config" style="margin-top:var(--space-3);width:100%;padding:14px;font-size:var(--text-base);">
+              <button type="submit" class="primary-btn" id="btn-save-ctv-link-config"
+                style="margin-top:var(--space-3);width:100%;padding:14px;font-size:var(--text-base);">
                 💾 Lưu cấu hình link &amp; Đồng bộ toàn hệ thống
               </button>
             </div>
@@ -3519,14 +3638,14 @@
               <h1 class="section-heading" id="heading-ctv-add">Thêm mới Pub, CTV</h1>
               <p class="section-sub">Tạo ngay mã bán hàng riêng và link theo dõi đơn hàng cho Pub và CTV</p>
             </div>
-          <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang quản lý CTV">
-            <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
-            <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
-            <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
-          </div>
+            <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang quản lý CTV">
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
+            </div>
           </div>
 
-<form class="card settings-form" id="ctv-add-form" novalidate>
+          <form class="card settings-form" id="ctv-add-form" novalidate>
             <div>
               <h2 class="card-title">Thêm mới Cộng tác viên (CTV)</h2>
               <p class="field-hint">
@@ -3542,7 +3661,8 @@
               + Tạo mã CTV ngay
             </button>
             <p class="field-hint">
-              💡 Mỗi CTV sẽ được cấp 1 mã bán hàng riêng (gắn vào link chiến dịch) và 1 đường link xem dashboard riêng tư (chỉ xem được đơn hàng của họ).
+              💡 Mỗi CTV sẽ được cấp 1 mã bán hàng riêng (gắn vào link chiến dịch) và 1 đường link xem dashboard riêng
+              tư (chỉ xem được đơn hàng của họ).
             </p>
           </form>
         </section>
@@ -3554,14 +3674,14 @@
               <h1 class="section-heading" id="heading-ctv-list">Danh sách quản lý CTV</h1>
               <p class="section-sub">Quản lý mã CTV, theo dõi lượt nhấp thật, hồ sơ phát sinh và gửi link</p>
             </div>
-          <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang quản lý CTV">
-            <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
-            <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
-            <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
-          </div>
+            <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang quản lý CTV">
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
+            </div>
           </div>
 
-<section class="card lead-list-card" aria-labelledby="ctv-list-heading">
+          <section class="card lead-list-card" aria-labelledby="ctv-list-heading">
             <div class="ctv-search-wrap">
               <h2 class="card-title" id="ctv-list-heading">Danh sách &amp; Quản lý CTV</h2>
               <div class="field-group">
@@ -3578,7 +3698,8 @@
               <h3 class="ctv-backup-title" id="ctv-backup-heading">Sao lưu &amp; Khôi phục dữ liệu CTV</h3>
               <div class="notice notice-warning">
                 <p class="notice-body">
-                  Danh sách chỉ lưu trong trình duyệt của máy này. Hãy tải file sao lưu sau mỗi lần thêm hoặc đổi CTV. Mất
+                  Danh sách chỉ lưu trong trình duyệt của máy này. Hãy tải file sao lưu sau mỗi lần thêm hoặc đổi CTV.
+                  Mất
                   file là mất mã.
                 </p>
               </div>
@@ -3589,7 +3710,8 @@
                 <label class="field-label" for="input-restore-ctv-backup">Khôi phục từ file sao lưu</label>
                 <input class="file-input" id="input-restore-ctv-backup" type="file" accept="application/json,.json" />
                 <p class="field-hint">
-                  Chọn file JSON đã sao lưu trước đó. Hệ thống sẽ kiểm tra chặt định dạng trước khi hỏi xác nhận thay toàn
+                  Chọn file JSON đã sao lưu trước đó. Hệ thống sẽ kiểm tra chặt định dạng trước khi hỏi xác nhận thay
+                  toàn
                   bộ danh sách.
                 </p>
               </div>
@@ -3599,7 +3721,8 @@
         </section>
 
         <!-- Hidden anchor container for test backwards compatibility -->
-        <div id="panel-ctv" style="display:none;" aria-hidden="true"></div>        </section>
+        <div id="panel-ctv" style="display:none;" aria-hidden="true"></div>
+        </section>
 
         <!-- Footer Tinh Tế & Lưu Ý Ngắn Gọn (Admin) -->
         <footer class="app-site-footer" id="app-site-footer">
@@ -3680,7 +3803,8 @@
   <dialog id="order-detail-dialog" class="order-detail-dialog" aria-labelledby="order-detail-title">
     <div class="order-detail-header">
       <h2 class="order-detail-title" id="order-detail-title">Order detail</h2>
-      <button type="button" class="secondary-btn" id="btn-close-order-detail" aria-label="Đóng chi tiết đơn">✕ Đóng</button>
+      <button type="button" class="secondary-btn" id="btn-close-order-detail" aria-label="Đóng chi tiết đơn">✕
+        Đóng</button>
     </div>
     <div class="order-detail-body" id="order-detail-body"></div>
   </dialog>
@@ -3801,6 +3925,7 @@
         sampleShortCheck: null,
         ctvSearchQuery: "",
         leadSearchQuery: "",
+        showLeadCtvAssignMode: false,
         expandedCtvId: null,
         loading: false,
         usingFallbackDemo: false,
@@ -4213,6 +4338,15 @@
         return false;
       }
 
+      function maskPhoneClient(rawVal) {
+        var raw = String(rawVal == null ? "" : rawVal).trim();
+        if (!raw) return "";
+        if (/^0\d{9,10}$/.test(raw)) {
+          return raw.slice(0, 2) + "****" + raw.slice(-3);
+        }
+        return raw;
+      }
+
       function normalizeCategoryDisplay(rawVal) {
         var s = String(rawVal == null ? "" : rawVal).trim();
         if (!s) return "";
@@ -4221,7 +4355,7 @@
         if (lower === "medium" || lower === "med" || lower === "trung bình") return "Medium";
         if (lower === "low" || lower === "thấp" || lower === "rủi ro thấp") return "Low";
         if (lower === "none" || lower === "null" || lower === "n/a") return "None";
-        return s;
+        return maskPhoneClient(s);
       }
 
       function resolveClientProductStepMeta(rawProductId, statusKey, rejectionReason) {
@@ -4286,14 +4420,15 @@
               : "HS-" + (index + 1);
 
         var parsedTx = parseCompositeTransactionId(item.transaction_id || item.order_id);
-        var orderId =
+        var orderId = maskPhoneClient(
           item.order_id != null && String(item.order_id).trim() !== ""
             ? String(item.order_id).trim()
             : parsedTx.orderIdToken
               ? parsedTx.orderIdToken
               : item.transaction_id != null && String(item.transaction_id).trim() !== ""
                 ? String(item.transaction_id).trim()
-                : conversionId;
+                : conversionId
+        );
 
         var rawOrderVal =
           item.order_value != null && item.order_value !== ""
@@ -5539,7 +5674,7 @@
                   providerLabel: candEntry.providerLabel || "Link rút gọn"
                 };
               }
-            } catch (_ignoreCmp) {}
+            } catch (_ignoreCmp) { }
           }
         }
         return null;
@@ -6391,7 +6526,7 @@
           if (typeof window !== "undefined" && window.sessionStorage) {
             return window.sessionStorage.getItem(ADMIN_SECRET_SESSION_KEY) || "";
           }
-        } catch (_e) {}
+        } catch (_e) { }
         return "";
       }
 
@@ -6404,7 +6539,7 @@
               window.sessionStorage.removeItem(ADMIN_SECRET_SESSION_KEY);
             }
           }
-        } catch (_e) {}
+        } catch (_e) { }
       }
 
       function showAdminAuthGate(errorMessage) {
@@ -6425,7 +6560,7 @@
         var inputEl = document.getElementById("input-admin-secret");
         if (inputEl && typeof inputEl.focus === "function") {
           window.setTimeout(function () {
-            try { inputEl.focus(); } catch (_e) {}
+            try { inputEl.focus(); } catch (_e) { }
           }, 20);
         }
       }
@@ -6460,7 +6595,7 @@
                   errJson.error || "Phiên đăng nhập quản trị đã hết hạn. Vui lòng nhập lại mật khẩu."
                 );
               }
-            }).catch(function () {});
+            }).catch(function () { });
           }
           return resp;
         });
@@ -6616,31 +6751,31 @@
             };
           });
           return adminFetch(ep, {
-              method: "POST",
-              headers: headers,
-              body: JSON.stringify({
-                mode: state.mode,
-                skipLeadsSnapshot: Boolean(syncOptions && syncOptions.skipLeadsSnapshot),
-                replaceCtvList: Boolean(syncOptions && syncOptions.replaceCtvList),
-                revokeLegacyRef: (syncOptions && typeof syncOptions.revokeLegacyRef === "string") ? syncOptions.revokeLegacyRef : "",
-                ctvList: state.ctvList,
-                ctvLinkConfig: state.ctvLinkConfig,
-                ctvShortLinks: state.ctvShortLinks,
-                policy: {
-                  ownerName: state.ownerName,
-                  ctvField: state.ctvField,
-                  defaultRisk: state.defaultRisk,
-                  atRates: state.atRates,
-                  ctvRates: state.ctvRates,
-                  projectPolicies: state.projectPolicies,
-                  leadRisks: state.leadRisks,
-                  leadCtvMap: state.leadCtvMap,
-                  ctvBadges: state.ctvBadges,
-                  ctvExtraStats: state.ctvExtraStats
-                },
-                leads: compactLeads
-              })
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify({
+              mode: state.mode,
+              skipLeadsSnapshot: Boolean(syncOptions && syncOptions.skipLeadsSnapshot),
+              replaceCtvList: Boolean(syncOptions && syncOptions.replaceCtvList),
+              revokeLegacyRef: (syncOptions && typeof syncOptions.revokeLegacyRef === "string") ? syncOptions.revokeLegacyRef : "",
+              ctvList: state.ctvList,
+              ctvLinkConfig: state.ctvLinkConfig,
+              ctvShortLinks: state.ctvShortLinks,
+              policy: {
+                ownerName: state.ownerName,
+                ctvField: state.ctvField,
+                defaultRisk: state.defaultRisk,
+                atRates: state.atRates,
+                ctvRates: state.ctvRates,
+                projectPolicies: state.projectPolicies,
+                leadRisks: state.leadRisks,
+                leadCtvMap: state.leadCtvMap,
+                ctvBadges: state.ctvBadges,
+                ctvExtraStats: state.ctvExtraStats
+              },
+              leads: compactLeads
             })
+          })
             .then(function (r) {
               if (!r || !r.ok) return false;
               return r
@@ -6796,7 +6931,7 @@
           if (typeof window !== "undefined" && window.sessionStorage) {
             return window.sessionStorage.getItem(SYNC_SECRET_SESSION_KEY) || "";
           }
-        } catch (_e) {}
+        } catch (_e) { }
         return "";
       }
 
@@ -6809,7 +6944,7 @@
               window.sessionStorage.removeItem(SYNC_SECRET_SESSION_KEY);
             }
           }
-        } catch (_e) {}
+        } catch (_e) { }
       }
 
       function renderSyncPanelMeta() {
@@ -7211,7 +7346,7 @@
                 rawTxList = mergeOrdersListIntoTxClient(rawTxList, ordPayload.data);
               }
             }
-          } catch (_ignoreOrdErr) {}
+          } catch (_ignoreOrdErr) { }
 
           var liveLeads = normalizeAndSortLeads(rawTxList);
           var dbLeads = cachedSupabaseRows && cachedSupabaseRows.length > 0
@@ -7785,17 +7920,18 @@
             : "lead-commission";
 
           var matchedCtv = findCtvByRef(ctvCode || (item.subs && item.subs.sub2), state.ctvList);
-          var isEditingCtv = state.editingLeadCtvId === item.conversionId;
-          var hasManualCtv = Boolean(state.leadCtvMap && state.leadCtvMap[item.conversionId]);
-          var ctvBadgeText = matchedCtv
-            ? ("CTV " + matchedCtv.name + (!matchedCtv.active ? " (Đã nghỉ)" : "") + (hasManualCtv ? " · Đã gán" : ""))
-            : ("CTV: " + (ctvCode || "Chưa gán"));
+          var currentAssignedRef = (state.leadCtvMap && state.leadCtvMap[item.conversionId])
+            ? String(state.leadCtvMap[item.conversionId]).trim().toLowerCase()
+            : (matchedCtv && matchedCtv.ref ? String(matchedCtv.ref).trim().toLowerCase() : "");
+          var ctvDisplayHtml = matchedCtv
+            ? '<span>' + escapeHtml("CTV " + matchedCtv.name + (!matchedCtv.active ? " (Đã nghỉ)" : "")) + '</span>'
+            : (ctvCode ? '<span>' + escapeHtml("CTV " + ctvCode) + '</span>' : '<span style="color:#94a3b8;">—</span>');
+          var assignInlineHtml = state.showLeadCtvAssignMode
+            ? '<select class="inline-ctv-select" data-quick-lead-ctv="' + escapeHtml(item.conversionId) + '" aria-label="Chọn CTV cho đơn ' + escapeHtml(item.orderId || item.conversionId) + '">' +
+            buildCtvSelectOptionsHtml(state.leadCtvMap && state.leadCtvMap[item.conversionId] ? state.leadCtvMap[item.conversionId] : "") +
+            '</select>'
+            : "";
 
-          var trackingTags = [];
-          if (item.subs && item.subs.sub2) trackingTags.push("sub2: " + item.subs.sub2);
-          if (item.subs && item.subs.utm_campaign) trackingTags.push("utm_campaign: " + item.subs.utm_campaign);
-          if (item.subs && item.subs.utm_source) trackingTags.push("utm_source: " + item.subs.utm_source);
-          var trackingNote = trackingTags.length > 0 ? trackingTags.join(" · ") : (item.sub1 && item.sub1 !== "—" ? item.sub1 : "");
           var isTnex = resolveLeadProjectKey(item.campaignName) === "tnex";
           var detailPillClass = item.statusDetailKey === "rejected"
             ? "status-detail-pill status-detail-pill-rejected"
@@ -7809,9 +7945,9 @@
           var categoryCellHtml = isTnex
             ? '<div class="conversions-cell-title">' + escapeHtml(item.categoryId || "None") + '</div>'
             : '<div class="conversions-cell-title"><span class="status-label ' + split.riskMeta.cssClass + '">' +
-              escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
-              '</span></div>' +
-              (item.categoryId && item.categoryId !== "None" && !split.isManual ? '<div class="conversions-cell-sub"><span>Từ AT</span></div>' : '');
+            escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
+            '</span></div>' +
+            (item.categoryId && item.categoryId !== "None" && !split.isManual ? '<div class="conversions-cell-sub"><span>Từ AT</span></div>' : '');
 
           html +=
             '<tr class="conversions-row-main">' +
@@ -7823,85 +7959,26 @@
             '<div class="conversions-cell-sub"><span>Conv #' + escapeHtml(item.conversionId) + '</span></div></td>' +
             '<td class="conversions-cell-num">' + escapeHtml(formatVnd(item.orderValue || 0)) + '</td>' +
             '<td><div class="conversions-cell-title">' + escapeHtml(item.campaignName) + '</div>' +
-            '<div class="conversions-cell-sub"><span>' + escapeHtml(ctvBadgeText) + '</span>' +
-            (trackingNote ? '<span>· ' + escapeHtml(trackingNote) + '</span>' : '') +
+            '<div class="conversions-cell-sub">' + ctvDisplayHtml +
             (item.ctvConflict ? '<span class="status-label status-cancelled">⚠ Lệch mã</span>' : '') +
-            '<button type="button" class="btn-inline-risk" data-toggle-lead-ctv="' + escapeHtml(item.conversionId) + '" aria-expanded="' + (isEditingCtv ? "true" : "false") + '">' +
-            (isEditingCtv ? "Đóng gán" : (matchedCtv ? "Đổi CTV" : "Gán CTV")) + '</button>' +
+            assignInlineHtml +
             '</div></td>' +
             '<td>' + categoryCellHtml + '</td>' +
             '<td><div class="' + commClass + '">' + escapeHtml(formatVnd(item.commission)) + '</div>' +
             '</td>' +
             '</tr>';
 
-          if (isEditingCtv) {
-            var editorIdCtv = "edit-ctv-" + j;
-            var currentManualCtv = (state.leadCtvMap && state.leadCtvMap[item.conversionId]) || "";
-            var sortedCtvChoices = (Array.isArray(state.ctvList) ? state.ctvList.slice() : []).sort(function (a, b) {
-              return String(a && a.name || "").localeCompare(String(b && b.name || ""), "vi");
-            });
-            var ctvOptsHtml = '<option value="">— Tự động theo link tracking (nếu có) —</option>';
-            for (var co = 0; co < sortedCtvChoices.length; co++) {
-              var cOpt = sortedCtvChoices[co];
-              if (!cOpt || !cOpt.ref) continue;
-              var refOpt = String(cOpt.ref).trim().toLowerCase();
-              ctvOptsHtml += '<option value="' + escapeHtml(refOpt) + '"' + (currentManualCtv === refOpt ? " selected" : "") + '>' +
-                escapeHtml(cOpt.name + " (" + cOpt.ref + ")" + (!cOpt.active ? " - Đã nghỉ" : "")) + '</option>';
-            }
-            html +=
-              '<tr><td colspan="6" class="conversions-editor-cell">' +
-              '<form class="lead-editor" data-lead-ctv-form="' + escapeHtml(item.conversionId) + '">' +
-              '<div class="field-group">' +
-              '<label class="field-label" for="' + editorIdCtv + '">Gán CTV phụ trách đơn #' + escapeHtml(item.orderId || item.conversionId) + '</label>' +
-              '<select class="select-input" id="' + editorIdCtv + '" name="ctvRef">' + ctvOptsHtml + '</select>' +
-              '</div>' +
-              '<div class="lead-editor-actions">' +
-              '<button type="submit" class="primary-btn">Lưu gán CTV</button>' +
-              '<button type="button" class="secondary-btn" data-cancel-lead-ctv>Đóng</button>' +
-              '</div>' +
-              '</form></td></tr>';
-          }
-
         }
         html += "</tbody></table></div>";
         container.innerHTML = html;
 
-        var toggleCtvBtns = container.querySelectorAll("[data-toggle-lead-ctv]");
-        for (var tc = 0; tc < toggleCtvBtns.length; tc++) {
-          toggleCtvBtns[tc].addEventListener("click", function (ev) {
-            var cid = ev.currentTarget.getAttribute("data-toggle-lead-ctv");
-            state.editingLeadCtvId = state.editingLeadCtvId === cid ? null : cid;
-            renderLeads();
-          });
-        }
-
-        var editCtvForms = container.querySelectorAll("[data-lead-ctv-form]");
-        for (var fc = 0; fc < editCtvForms.length; fc++) {
-          editCtvForms[fc].addEventListener("submit", function (ev) {
-            ev.preventDefault();
-            var form = ev.currentTarget;
-            var cid = form.getAttribute("data-lead-ctv-form");
-            var refVal = form.elements.ctvRef ? String(form.elements.ctvRef.value || "").trim().toLowerCase() : "";
-            if (refVal) {
-              state.leadCtvMap[cid] = refVal;
-            } else {
-              delete state.leadCtvMap[cid];
-            }
-            saveLeadCtvMapToStorage();
-            state.editingLeadCtvId = null;
-            renderOverview();
-            renderLeads();
-            renderCtvListOnly();
-            syncCtvBridgeToServer();
-            showToast("success", refVal ? ("Đã gán đơn #" + cid + " cho CTV (" + refVal + ") và đồng bộ lên trang CTV.") : ("Đã bỏ gán thủ công đơn #" + cid + "."));
-          });
-        }
-
-        var cancelCtvBtns = container.querySelectorAll("[data-cancel-lead-ctv]");
-        for (var cc = 0; cc < cancelCtvBtns.length; cc++) {
-          cancelCtvBtns[cc].addEventListener("click", function () {
-            state.editingLeadCtvId = null;
-            renderLeads();
+        var quickCtvSelects = container.querySelectorAll("[data-quick-lead-ctv]");
+        for (var qc = 0; qc < quickCtvSelects.length; qc++) {
+          quickCtvSelects[qc].addEventListener("change", function (ev) {
+            var sel = ev.currentTarget;
+            var cid = sel.getAttribute("data-quick-lead-ctv");
+            var refVal = sel.value ? String(sel.value).trim().toLowerCase() : "";
+            applyManualLeadCtvAssignment(cid, refVal);
           });
         }
 
@@ -7912,6 +7989,39 @@
             openOrderDetailModal(cid);
           });
         }
+      }
+
+      function buildCtvSelectOptionsHtml(selectedRef) {
+        var normSel = selectedRef ? String(selectedRef).trim().toLowerCase() : "";
+        var sortedChoices = (Array.isArray(state.ctvList) ? state.ctvList.slice() : []).sort(function (a, b) {
+          return String((a && a.name) || "").localeCompare(String((b && b.name) || ""), "vi");
+        });
+        var opts = '<option value="">— Tự động theo link —</option>';
+        for (var ci = 0; ci < sortedChoices.length; ci++) {
+          var cOpt = sortedChoices[ci];
+          if (!cOpt || !cOpt.ref) continue;
+          var refOpt = String(cOpt.ref).trim().toLowerCase();
+          opts += '<option value="' + escapeHtml(refOpt) + '"' + (normSel === refOpt ? " selected" : "") + '>' +
+            escapeHtml(cOpt.name + " (" + cOpt.ref + ")" + (!cOpt.active ? " - Đã nghỉ" : "")) + '</option>';
+        }
+        return opts;
+      }
+
+      function applyManualLeadCtvAssignment(cid, refVal) {
+        if (!cid) return;
+        var cleanRef = refVal ? String(refVal).trim().toLowerCase() : "";
+        if (cleanRef) {
+          state.leadCtvMap[cid] = cleanRef;
+        } else {
+          delete state.leadCtvMap[cid];
+        }
+        saveLeadCtvMapToStorage();
+        state.editingLeadCtvId = null;
+        renderOverview();
+        renderLeads();
+        renderCtvListOnly();
+        syncCtvBridgeToServer();
+        showToast("success", cleanRef ? ("Đã gán đơn #" + cid + " cho CTV (" + cleanRef + ") và đồng bộ lên trang CTV.") : ("Đã chuyển đơn #" + cid + " về tự động theo link tracking."));
       }
 
       function closeOrderDetailModal() {
@@ -7966,13 +8076,25 @@
           ? '<span style="font-family:monospace;font-size:12px;">' + escapeHtml(trackingTags.join(" · ")) + '</span>'
           : '<span style="color:#b45309;font-size:12px;">Trống (AT chưa trả về sub/UTM)</span>';
 
+        var modalCtvCurrent = state.leadCtvMap && state.leadCtvMap[lead.conversionId]
+          ? String(state.leadCtvMap[lead.conversionId]).trim().toLowerCase()
+          : "";
+        var modalCtvControlsHtml =
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+          '<span>' + escapeHtml(ctvDisplay) + '</span>' +
+          '<select class="inline-ctv-select" id="detail-modal-ctv-select" aria-label="Gán hoặc đổi CTV phụ trách">' +
+          buildCtvSelectOptionsHtml(modalCtvCurrent) +
+          '</select>' +
+          '<button type="button" class="btn-inline-risk" id="btn-detail-modal-save-ctv">Lưu CTV</button>' +
+          '</div>';
+
         bodyEl.innerHTML =
           '<div>' +
           '<h3 class="order-detail-section-title">Detail</h3>' +
           '<table class="order-detail-kv-table">' +
           '<tbody>' +
           '<tr><th>Advertiser:</th><td>' + escapeHtml(lead.campaignName) + '</td></tr>' +
-          '<tr><th>CTV phụ trách:</th><td>' + escapeHtml(ctvDisplay) + '</td></tr>' +
+          '<tr><th>CTV phụ trách:</th><td>' + modalCtvControlsHtml + '</td></tr>' +
           '<tr><th>Top Device:</th><td>' + escapeHtml(lead.deviceType || "—") + '</td></tr>' +
           '<tr><th>Browsers:</th><td>' + escapeHtml(lead.browser || "—") + '</td></tr>' +
           '<tr><th>Order ID:</th><td style="font-family:monospace;">' + escapeHtml(lead.orderId || lead.conversionId) + '</td></tr>' +
@@ -8005,8 +8127,19 @@
           '<td>' + escapeHtml(lead.rejectionReason || "—") + '</td>' +
           '</tr></tbody></table></div>';
 
+        var saveModalCtvBtn = document.getElementById("btn-detail-modal-save-ctv");
+        var modalCtvSelect = document.getElementById("detail-modal-ctv-select");
+        if (saveModalCtvBtn && modalCtvSelect) {
+          saveModalCtvBtn.addEventListener("click", function () {
+            applyManualLeadCtvAssignment(lead.conversionId, modalCtvSelect.value);
+            openOrderDetailModal(lead.conversionId);
+          });
+        }
+
         if (typeof dialogEl.showModal === "function") {
-          dialogEl.showModal();
+          if (!dialogEl.open) {
+            dialogEl.showModal();
+          }
         } else {
           dialogEl.setAttribute("open", "open");
         }
@@ -8158,7 +8291,7 @@
                 list = parsed;
               }
             }
-          } catch (_e) {}
+          } catch (_e) { }
         }
 
         for (var i = 0; i < list.length; i++) {
@@ -8977,39 +9110,39 @@
               '<div class="ctv-actions-grid">' +
               (ctv.active
                 ? (ctvViewLink
-                    ? '<a class="primary-btn" data-ctv-open-view="' +
-                      escapeHtml(ctv.id) +
-                      '" href="' +
-                      escapeHtml(ctvViewLink) +
-                      '" target="_blank" rel="noopener noreferrer">Mở dashboard của ' +
-                      escapeHtml(ctv.name) +
-                      "</a>"
-                    : "") +
-                  '<button type="button" class="secondary-btn" data-ctv-action="copy-view" data-ctv-id="' +
+                  ? '<a class="primary-btn" data-ctv-open-view="' +
                   escapeHtml(ctv.id) +
-                  '">Sao chép link xem dashboard</button>' +
-                  (ctvViewLinkShort
-                    ? '<button type="button" class="secondary-btn" data-ctv-action="copy-view-short" data-ctv-id="' +
-                      escapeHtml(ctv.id) +
-                      '">Copy link dạng rút gọn</button>'
-                    : "")
+                  '" href="' +
+                  escapeHtml(ctvViewLink) +
+                  '" target="_blank" rel="noopener noreferrer">Mở dashboard của ' +
+                  escapeHtml(ctv.name) +
+                  "</a>"
+                  : "") +
+                '<button type="button" class="secondary-btn" data-ctv-action="copy-view" data-ctv-id="' +
+                escapeHtml(ctv.id) +
+                '">Sao chép link xem dashboard</button>' +
+                (ctvViewLinkShort
+                  ? '<button type="button" class="secondary-btn" data-ctv-action="copy-view-short" data-ctv-id="' +
+                  escapeHtml(ctv.id) +
+                  '">Copy link dạng rút gọn</button>'
+                  : "")
                 : '<span class="field-hint" style="margin:0;">CTV đã nghỉ — mã xem đã thu hồi. Bấm <strong>Cho làm lại</strong> bên dưới nếu muốn cấp lại trang xem.</span>') +
               "</div>" +
               (ctv.active
                 ? '<div class="ctv-manual-copy-box" style="margin-top:8px;">' +
-                  '<span class="field-hint" style="margin:0;font-weight:700;">🔗 Khôi phục link Dashboard cũ đã gửi cho ' +
-                  escapeHtml(ctv.name) +
-                  (legacyExtrasCount > 0 ? " (đang giữ " + legacyExtrasCount + " mã cũ hoạt động song song)" : "") +
-                  ":</span>" +
-                  '<div class="ctv-manual-copy-row">' +
-                  '<input type="text" class="text-input" data-legacy-restore-input="' +
-                  escapeHtml(ctv.id) +
-                  '" placeholder="Dán https://is.gd/Dashboard_... hoặc .../xem/..." />' +
-                  '<button type="button" class="secondary-btn" style="width:auto;min-height:36px;padding:6px 12px;" data-ctv-action="restore-legacy-view" data-ctv-id="' +
-                  escapeHtml(ctv.id) +
-                  '">Khôi phục link cũ</button>' +
-                  "</div>" +
-                  "</div>"
+                '<span class="field-hint" style="margin:0;font-weight:700;">🔗 Khôi phục link Dashboard cũ đã gửi cho ' +
+                escapeHtml(ctv.name) +
+                (legacyExtrasCount > 0 ? " (đang giữ " + legacyExtrasCount + " mã cũ hoạt động song song)" : "") +
+                ":</span>" +
+                '<div class="ctv-manual-copy-row">' +
+                '<input type="text" class="text-input" data-legacy-restore-input="' +
+                escapeHtml(ctv.id) +
+                '" placeholder="Dán https://is.gd/Dashboard_... hoặc .../xem/..." />' +
+                '<button type="button" class="secondary-btn" style="width:auto;min-height:36px;padding:6px 12px;" data-ctv-action="restore-legacy-view" data-ctv-id="' +
+                escapeHtml(ctv.id) +
+                '">Khôi phục link cũ</button>' +
+                "</div>" +
+                "</div>"
                 : "") +
               "</div>" +
               '<div class="ctv-action-section">' +
@@ -9220,6 +9353,19 @@
             if (typeof renderOrdersSummaryBar === "function") {
               renderOrdersSummaryBar();
             }
+          });
+        }
+
+        var chkCtvAssign = document.getElementById("chk-ctv-assign-mode");
+        var lblCtvAssign = document.getElementById("toggle-ctv-assign-label");
+        if (chkCtvAssign) {
+          chkCtvAssign.checked = Boolean(state.showLeadCtvAssignMode);
+          chkCtvAssign.addEventListener("change", function (event) {
+            state.showLeadCtvAssignMode = Boolean(event.target.checked);
+            if (lblCtvAssign) {
+              lblCtvAssign.classList.toggle("is-active", state.showLeadCtvAssignMode);
+            }
+            renderLeads();
           });
         }
 
@@ -10173,551 +10319,551 @@
         if (ctvListContainer) {
           ctvListContainer.addEventListener("click", async function (event) {
             try {
-            var toggleBtn = event.target.closest("[data-ctv-toggle]");
-            if (toggleBtn) {
-              var tid = toggleBtn.getAttribute("data-ctv-toggle");
-              state.expandedCtvId = state.expandedCtvId === tid ? null : tid;
-              renderCtvListOnly();
-              return;
-            }
-
-            var openViewAnchor = event.target.closest("[data-ctv-open-view], [data-ctv-test-sales]");
-            if (openViewAnchor) {
-              syncCtvBridgeToServer();
-              return;
-            }
-
-            var actionBtn = event.target.closest("[data-ctv-action]");
-            if (!actionBtn) return;
-            var action = actionBtn.getAttribute("data-ctv-action");
-            var ctvId = actionBtn.getAttribute("data-ctv-id");
-            var targetCtv = null;
-            for (var n = 0; n < state.ctvList.length; n++) {
-              if (state.ctvList[n].id === ctvId) {
-                targetCtv = state.ctvList[n];
-                break;
-              }
-            }
-            if (!targetCtv) return;
-
-            if (action === "copy-view") {
-              if (!targetCtv.active || !targetCtv.view) {
-                showToast(
-                  "warning",
-                  "CTV này đã nghỉ và không còn mã xem. Hãy bấm Cho làm lại để cấp mã xem mới."
-                );
-                return;
-              }
-              var effectiveVb = getEffectiveViewBaseUrl(state.ctvLinkConfig);
-              if (!effectiveVb) {
-                showCtvLinkConfigFeedback(
-                  "error",
-                  "Vui lòng nhập Địa chỉ trang xem dashboard của CTV (hoặc bấm 'Dùng trang này')."
-                );
-                showToast("warning", "Chưa có địa chỉ trang xem CTV hợp lệ.");
-                return;
-              }
-              syncCtvBridgeToServer().catch(function () {});
-              var viewText = buildCtvViewLink({ viewBase: effectiveVb }, targetCtv.view);
-              var copiedView = await copyTextToClipboard(viewText);
-              if (copiedView) flashCopyButton(ctvId, action, "");
-              showToast(
-                copiedView ? "success" : "error",
-                copiedView
-                  ? "Đã sao chép link mở dashboard của " + targetCtv.name + "."
-                  : "Không thể tự động sao chép, vui lòng thử lại."
-              );
-              return;
-            }
-
-            if (action === "copy-view-short") {
-              if (!targetCtv.active || !targetCtv.view) {
-                showToast(
-                  "warning",
-                  "CTV này đã nghỉ và không còn mã xem. Hãy bấm Cho làm lại để cấp mã xem mới."
-                );
-                return;
-              }
-              var effectiveVbShort = getEffectiveViewBaseUrl(state.ctvLinkConfig);
-              if (!effectiveVbShort) {
-                showCtvLinkConfigFeedback(
-                  "error",
-                  "Vui lòng nhập Địa chỉ trang xem dashboard của CTV (hoặc bấm 'Dùng trang này')."
-                );
-                showToast("warning", "Chưa có địa chỉ trang xem CTV hợp lệ.");
-                return;
-              }
-              syncCtvBridgeToServer().catch(function () {});
-              var viewCfgObj = { viewBase: effectiveVbShort };
-              var fallbackShortView = effectiveVbShort.replace(/\/+$/, "") + "/x/" + encodeURIComponent(targetCtv.view);
-              var cachedViewShortEntry = getCachedCtvViewShortEntry(viewCfgObj, targetCtv.view, state.ctvShortLinks);
-              var shortViewText = cachedViewShortEntry ? cachedViewShortEntry.shortUrl : "";
-              var newlyShortenedView = false;
-
-              if (!shortViewText) {
-                var isLoopbackView = false;
-                try {
-                  var parsedViewHost = new URL(effectiveVbShort).hostname;
-                  isLoopbackView = parsedViewHost === "localhost" || parsedViewHost === "127.0.0.1";
-                } catch (_eView) {}
-
-                if (isLoopbackView) {
-                  shortViewText = fallbackShortView;
-                } else {
-                  var origViewBtnLabel = actionBtn.getAttribute("data-orig-label") || actionBtn.textContent;
-                  actionBtn.setAttribute("data-orig-label", origViewBtnLabel);
-                  actionBtn.disabled = true;
-                  actionBtn.textContent = "⏳ Đang tạo link...";
-                  try {
-                    var createdViewShort = await requestShortDashboardViewLinkFromServer(viewCfgObj, targetCtv.view);
-                    shortViewText = createdViewShort.shortUrl;
-                    newlyShortenedView = true;
-                  } catch (_viewShortErr) {
-                    shortViewText = fallbackShortView;
-                  } finally {
-                    actionBtn.disabled = false;
-                    actionBtn.textContent = origViewBtnLabel;
-                  }
-                }
-              }
-
-              var copiedShort = await copyTextToClipboard(shortViewText);
-              if (copiedShort) {
-                state.manualCopyItem = null;
+              var toggleBtn = event.target.closest("[data-ctv-toggle]");
+              if (toggleBtn) {
+                var tid = toggleBtn.getAttribute("data-ctv-toggle");
+                state.expandedCtvId = state.expandedCtvId === tid ? null : tid;
                 renderCtvListOnly();
-                flashCopyButton(ctvId, action, "");
-                showToast(
-                  "success",
-                  (newlyShortenedView ? "Đã rút gọn & sao chép link dashboard: " : "Đã sao chép link dashboard: ") + shortViewText
-                );
-              } else {
-                state.manualCopyItem = {
-                  ctvId: targetCtv.id,
-                  label: "Dashboard",
-                  url: shortViewText
-                };
-                renderCtvListOnly();
-                var fallbackViewInput = ctvListContainer.querySelector('input[data-manual-copy-input="' + ctvId + '"]');
-                if (fallbackViewInput) {
-                  fallbackViewInput.focus();
-                  fallbackViewInput.select();
-                }
-                showToast("warning", "Đã tạo link dashboard! Bấm nút 'Chép ngay' hoặc Ctrl+C ở ô hiện sẵn.");
-              }
-              return;
-            }
-
-            if (action === "restore-legacy-view") {
-              if (!targetCtv.active) {
-                showToast("warning", "CTV này đã nghỉ. Hãy bấm Cho làm lại trước khi khôi phục link cũ.");
                 return;
               }
-              var restoreInputEl = ctvListContainer.querySelector('input[data-legacy-restore-input="' + ctvId + '"]');
-              var rawOldUrl = restoreInputEl ? String(restoreInputEl.value || "").trim() : "";
-              if (!rawOldUrl) {
-                if (restoreInputEl) restoreInputEl.focus();
-                showToast("warning", "Hãy dán link Dashboard cũ (is.gd/Dashboard_... hoặc .../xem/...) cần khôi phục.");
+
+              var openViewAnchor = event.target.closest("[data-ctv-open-view], [data-ctv-test-sales]");
+              if (openViewAnchor) {
+                syncCtvBridgeToServer();
                 return;
               }
-              var restoreEp = buildRestoreLegacyViewEndpoint(state.serverUrl);
-              if (!restoreEp) {
-                showToast("error", "Cần chạy qua máy chủ web để khôi phục link cũ.");
-                return;
-              }
-              var origRestoreLabel = actionBtn.textContent;
-              actionBtn.disabled = true;
-              actionBtn.textContent = "Đang khôi phục...";
-              try {
-                var restoreResp = await adminFetch(restoreEp, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", Accept: "application/json" },
-                  body: JSON.stringify({
-                    ref: targetCtv.ref,
-                    oldLink: rawOldUrl,
-                    promotePrimary: true
-                  })
-                });
-                var restoreJson = await restoreResp.json().catch(function () { return null; });
-                if (!restoreResp.ok || !restoreJson || !restoreJson.ok) {
-                  throw new Error((restoreJson && restoreJson.error) || "Không thể khôi phục link cũ.");
-                }
-                if (restoreJson.view) {
-                  targetCtv.view = restoreJson.view;
-                }
-                if (Array.isArray(restoreJson.legacyViews)) {
-                  state.ctvLegacyViews[String(targetCtv.ref).toLowerCase()] = restoreJson.legacyViews;
-                }
-                if (restoreJson.shortEntry && restoreJson.shortCacheKey) {
-                  state.ctvShortLinks[restoreJson.shortCacheKey] = restoreJson.shortEntry;
-                  saveCtvShortLinksToStorage();
-                }
-                saveCtvListToStorage();
-                renderCtvListOnly();
-                renderCtvLinkPreviewAndStatus(state.ctvLinkConfig);
-                showToast(
-                  "success",
-                  "Đã cứu sống link Dashboard cũ cho " + targetCtv.name + "! Các link đã gửi trước đó dùng lại được ngay."
-                );
-              } catch (restoreErr) {
-                showToast("error", (restoreErr && restoreErr.message) ? restoreErr.message : "Không thể khôi phục link cũ.");
-              } finally {
-                actionBtn.disabled = false;
-                actionBtn.textContent = origRestoreLabel;
-              }
-              return;
-            }
 
-            if (action === "copy-manual-ready") {
-              var manualText = (state.manualCopyItem && state.manualCopyItem.url) || "";
-              var manualInputEl = ctvListContainer.querySelector('input[data-manual-copy-input="' + ctvId + '"]');
-              if (manualInputEl && manualInputEl.value) {
-                manualText = manualInputEl.value;
-                manualInputEl.focus();
-                manualInputEl.select();
+              var actionBtn = event.target.closest("[data-ctv-action]");
+              if (!actionBtn) return;
+              var action = actionBtn.getAttribute("data-ctv-action");
+              var ctvId = actionBtn.getAttribute("data-ctv-id");
+              var targetCtv = null;
+              for (var n = 0; n < state.ctvList.length; n++) {
+                if (state.ctvList[n].id === ctvId) {
+                  targetCtv = state.ctvList[n];
+                  break;
+                }
               }
-              var copiedManual = await copyTextToClipboard(manualText);
-              if (copiedManual) {
-                var manualLabel = (state.manualCopyItem && state.manualCopyItem.label) || "";
-                state.manualCopyItem = null;
-                renderCtvListOnly();
-                showToast("success", "Đã sao chép " + (manualLabel ? manualLabel + ": " : "") + manualText);
-              } else {
-                showToast("warning", "Hãy nhấn Ctrl+C (hoặc Giữ → Sao chép) trong ô link bên trên.");
-              }
-              return;
-            }
+              if (!targetCtv) return;
 
-            if (
-              action === "copy-sales" ||
-              action === "copy-sales-short" ||
-              action === "copy-project-sales" ||
-              action === "copy-message" ||
-              action === "refresh-short"
-            ) {
-              var subFieldName = normalizeCtvField(state.ctvField);
-              if (action === "copy-project-sales") {
-                var targetProjKeyCheck = String(actionBtn.getAttribute("data-project-key") || "vietcredit").trim().toLowerCase();
-                var targetProjNameCheck = targetProjKeyCheck === "tnex" ? "TNEX (MSB)" : "VietCredit";
-                var checkProjRaw = getOutboundTrackingBaseLink(state.ctvLinkConfig, targetCtv.ref, subFieldName, targetProjKeyCheck);
-                if (!checkProjRaw) {
-                  var projErrMsg = "Chưa cấu hình link cho dự án " + targetProjNameCheck + ". Hãy vào Cấu hình link chiến dịch và bấm Lưu cấu hình " + targetProjNameCheck + ".";
-                  showCtvLinkConfigFeedback("warning", projErrMsg);
-                  showToast("warning", projErrMsg);
+              if (action === "copy-view") {
+                if (!targetCtv.active || !targetCtv.view) {
+                  showToast(
+                    "warning",
+                    "CTV này đã nghỉ và không còn mã xem. Hãy bấm Cho làm lại để cấp mã xem mới."
+                  );
                   return;
                 }
-              } else {
-                var cfgCheck = validateCtvLinkConfig(state.ctvLinkConfig);
-                if (!cfgCheck.ok) {
-                  var hasTnexReady = Boolean(getOutboundTrackingBaseLink(state.ctvLinkConfig, targetCtv.ref, subFieldName, "tnex"));
-                  if (!hasTnexReady) {
-                    showCtvLinkConfigFeedback("error", cfgCheck.reason);
-                    showToast("warning", "Cấu hình link chưa hợp lệ: " + cfgCheck.reason);
-                    return;
-                  }
+                var effectiveVb = getEffectiveViewBaseUrl(state.ctvLinkConfig);
+                if (!effectiveVb) {
+                  showCtvLinkConfigFeedback(
+                    "error",
+                    "Vui lòng nhập Địa chỉ trang xem dashboard của CTV (hoặc bấm 'Dùng trang này')."
+                  );
+                  showToast("warning", "Chưa có địa chỉ trang xem CTV hợp lệ.");
+                  return;
                 }
-              }
-              if (action === "copy-message" && (!targetCtv.active || !targetCtv.view)) {
+                syncCtvBridgeToServer().catch(function () { });
+                var viewText = buildCtvViewLink({ viewBase: effectiveVb }, targetCtv.view);
+                var copiedView = await copyTextToClipboard(viewText);
+                if (copiedView) flashCopyButton(ctvId, action, "");
                 showToast(
-                  "warning",
-                  "CTV này đã nghỉ và không còn mã xem. Hãy bấm Cho làm lại để cấp mã xem mới."
+                  copiedView ? "success" : "error",
+                  copiedView
+                    ? "Đã sao chép link mở dashboard của " + targetCtv.name + "."
+                    : "Không thể tự động sao chép, vui lòng thử lại."
                 );
                 return;
               }
 
-              var isTrackActive =
-                state.ctvLinkConfig.trackClicks === true &&
-                normalizeSalesLinkMode(state.ctvLinkConfig.salesLinkMode) !== "short_accesstrade";
-              if (action === "copy-message" || isTrackActive) {
-                syncCtvBridgeToServer().catch(function () {});
-              }
-
-              var isShortMode = isShortSalesLinkMode(state.ctvLinkConfig.salesLinkMode);
-              var defaultProjectKey = String(state.ctvLinkConfig.defaultProject || "vietcredit").trim().toLowerCase();
-              var origBtnLabel = actionBtn.getAttribute("data-orig-label") || actionBtn.textContent;
-              actionBtn.setAttribute("data-orig-label", origBtnLabel);
-
-              async function ensureShortForProjectKey(projKey, forceRefresh) {
-                var baseUrlProj = getOutboundTrackingBaseLink(
-                  state.ctvLinkConfig,
-                  targetCtv.ref,
-                  subFieldName,
-                  projKey
-                );
-                if (!baseUrlProj) {
-                  return { entry: null, newlyShortened: false, trackedFallback: false, configured: false };
-                }
-                var cached = isShortMode
-                  ? getCachedCtvShortEntry(state.ctvLinkConfig, targetCtv.ref, state.ctvShortLinks, subFieldName, projKey)
-                  : null;
-                if (!isShortMode || (cached && !forceRefresh)) {
-                  return { entry: cached, newlyShortened: false, trackedFallback: false, configured: true };
-                }
-                var isLoopbackTracked = false;
-                try {
-                  var parsedOut = new URL(baseUrlProj);
-                  isLoopbackTracked =
-                    parsedOut.hostname === "localhost" || parsedOut.hostname === "127.0.0.1";
-                } catch (_eOut) {
-                  isLoopbackTracked = false;
-                }
-                if (isTrackActive && isLoopbackTracked && !forceRefresh) {
-                  return { entry: null, newlyShortened: false, trackedFallback: true, configured: true };
-                }
-                actionBtn.disabled = true;
-                actionBtn.textContent = "⏳ Đang tạo link...";
-                try {
-                  var created = await requestShortLinkFromServer(
-                    state.ctvLinkConfig,
-                    targetCtv.ref,
-                    subFieldName,
-                    projKey,
-                    forceRefresh
+              if (action === "copy-view-short") {
+                if (!targetCtv.active || !targetCtv.view) {
+                  showToast(
+                    "warning",
+                    "CTV này đã nghỉ và không còn mã xem. Hãy bấm Cho làm lại để cấp mã xem mới."
                   );
-                  return { entry: created, newlyShortened: true, trackedFallback: false, configured: true };
-                } catch (shortErr) {
-                  if (!forceRefresh && baseUrlProj) {
-                    return { entry: null, newlyShortened: false, trackedFallback: true, configured: true, fallbackError: shortErr && shortErr.message };
-                  }
-                  throw shortErr;
-                } finally {
-                  actionBtn.disabled = false;
-                  actionBtn.textContent = origBtnLabel;
+                  return;
                 }
-              }
+                var effectiveVbShort = getEffectiveViewBaseUrl(state.ctvLinkConfig);
+                if (!effectiveVbShort) {
+                  showCtvLinkConfigFeedback(
+                    "error",
+                    "Vui lòng nhập Địa chỉ trang xem dashboard của CTV (hoặc bấm 'Dùng trang này')."
+                  );
+                  showToast("warning", "Chưa có địa chỉ trang xem CTV hợp lệ.");
+                  return;
+                }
+                syncCtvBridgeToServer().catch(function () { });
+                var viewCfgObj = { viewBase: effectiveVbShort };
+                var fallbackShortView = effectiveVbShort.replace(/\/+$/, "") + "/x/" + encodeURIComponent(targetCtv.view);
+                var cachedViewShortEntry = getCachedCtvViewShortEntry(viewCfgObj, targetCtv.view, state.ctvShortLinks);
+                var shortViewText = cachedViewShortEntry ? cachedViewShortEntry.shortUrl : "";
+                var newlyShortenedView = false;
 
-              async function copyAndAnnounce(textToCopy, successMsg, manualLabel, projectKeyForFlash) {
-                var copiedOk = await copyTextToClipboard(textToCopy);
-                if (copiedOk) {
+                if (!shortViewText) {
+                  var isLoopbackView = false;
+                  try {
+                    var parsedViewHost = new URL(effectiveVbShort).hostname;
+                    isLoopbackView = parsedViewHost === "localhost" || parsedViewHost === "127.0.0.1";
+                  } catch (_eView) { }
+
+                  if (isLoopbackView) {
+                    shortViewText = fallbackShortView;
+                  } else {
+                    var origViewBtnLabel = actionBtn.getAttribute("data-orig-label") || actionBtn.textContent;
+                    actionBtn.setAttribute("data-orig-label", origViewBtnLabel);
+                    actionBtn.disabled = true;
+                    actionBtn.textContent = "⏳ Đang tạo link...";
+                    try {
+                      var createdViewShort = await requestShortDashboardViewLinkFromServer(viewCfgObj, targetCtv.view);
+                      shortViewText = createdViewShort.shortUrl;
+                      newlyShortenedView = true;
+                    } catch (_viewShortErr) {
+                      shortViewText = fallbackShortView;
+                    } finally {
+                      actionBtn.disabled = false;
+                      actionBtn.textContent = origViewBtnLabel;
+                    }
+                  }
+                }
+
+                var copiedShort = await copyTextToClipboard(shortViewText);
+                if (copiedShort) {
                   state.manualCopyItem = null;
                   renderCtvListOnly();
-                  flashCopyButton(ctvId, action, projectKeyForFlash);
-                  showToast("success", successMsg);
+                  flashCopyButton(ctvId, action, "");
+                  showToast(
+                    "success",
+                    (newlyShortenedView ? "Đã rút gọn & sao chép link dashboard: " : "Đã sao chép link dashboard: ") + shortViewText
+                  );
                 } else {
                   state.manualCopyItem = {
                     ctvId: targetCtv.id,
-                    label: manualLabel,
-                    url: textToCopy
+                    label: "Dashboard",
+                    url: shortViewText
                   };
                   renderCtvListOnly();
-                  var fallbackInput = ctvListContainer.querySelector('input[data-manual-copy-input="' + ctvId + '"]');
-                  if (fallbackInput) {
-                    fallbackInput.focus();
-                    fallbackInput.select();
+                  var fallbackViewInput = ctvListContainer.querySelector('input[data-manual-copy-input="' + ctvId + '"]');
+                  if (fallbackViewInput) {
+                    fallbackViewInput.focus();
+                    fallbackViewInput.select();
                   }
-                  showToast("warning", "Đã tạo link " + manualLabel + "! Bấm nút 'Chép ngay' hoặc Ctrl+C ở ô hiện sẵn.");
-                }
-              }
-
-              if (action === "copy-project-sales") {
-                var pKey = String(actionBtn.getAttribute("data-project-key") || "vietcredit").trim().toLowerCase();
-                var pName = pKey === "tnex" ? "TNEX (MSB)" : "VietCredit";
-                try {
-                  var pShortRes = await ensureShortForProjectKey(pKey, false);
-                  if (!pShortRes.configured) {
-                    showToast("warning", "Chưa cấu hình link dự án " + pName + ".");
-                    return;
-                  }
-                  var pLink = (pShortRes.entry && pShortRes.entry.shortUrl)
-                    ? pShortRes.entry.shortUrl
-                    : getEffectiveCtvSalesLink(state.ctvLinkConfig, targetCtv.ref, state.ctvShortLinks, subFieldName, pKey);
-                  if (!pLink) {
-                    showToast("error", "Không tạo được link cho dự án " + pName + ". Vui lòng kiểm tra lại cấu hình.");
-                    return;
-                  }
-                  var msgProj = pShortRes.newlyShortened
-                    ? "Đã rút gọn & sao chép link " + pName + ": " + pLink
-                    : pShortRes.trackedFallback
-                      ? "Đã sao chép link " + pName + " (dự phòng): " + pLink
-                      : "Đã sao chép link " + pName + ": " + pLink;
-                  await copyAndAnnounce(pLink, msgProj, pName, pKey);
-                } catch (pShortErr) {
-                  showToast("error", (pShortErr && pShortErr.message) ? pShortErr.message : "Không thể rút gọn link " + pName + ".");
+                  showToast("warning", "Đã tạo link dashboard! Bấm nút 'Chép ngay' hoặc Ctrl+C ở ô hiện sẵn.");
                 }
                 return;
               }
 
-              var newlyShortened = false;
-              var usedTrackedDirectFallback = false;
-              var existingShort = null;
-
-              try {
-                if (action === "copy-message") {
-                  var projKeysToPrepare = ["vietcredit", "tnex"];
-                  for (var pkIdx = 0; pkIdx < projKeysToPrepare.length; pkIdx++) {
-                    var msgRes = await ensureShortForProjectKey(projKeysToPrepare[pkIdx], false);
-                    if (msgRes.newlyShortened) newlyShortened = true;
-                    if (msgRes.trackedFallback) usedTrackedDirectFallback = true;
+              if (action === "restore-legacy-view") {
+                if (!targetCtv.active) {
+                  showToast("warning", "CTV này đã nghỉ. Hãy bấm Cho làm lại trước khi khôi phục link cũ.");
+                  return;
+                }
+                var restoreInputEl = ctvListContainer.querySelector('input[data-legacy-restore-input="' + ctvId + '"]');
+                var rawOldUrl = restoreInputEl ? String(restoreInputEl.value || "").trim() : "";
+                if (!rawOldUrl) {
+                  if (restoreInputEl) restoreInputEl.focus();
+                  showToast("warning", "Hãy dán link Dashboard cũ (is.gd/Dashboard_... hoặc .../xem/...) cần khôi phục.");
+                  return;
+                }
+                var restoreEp = buildRestoreLegacyViewEndpoint(state.serverUrl);
+                if (!restoreEp) {
+                  showToast("error", "Cần chạy qua máy chủ web để khôi phục link cũ.");
+                  return;
+                }
+                var origRestoreLabel = actionBtn.textContent;
+                actionBtn.disabled = true;
+                actionBtn.textContent = "Đang khôi phục...";
+                try {
+                  var restoreResp = await adminFetch(restoreEp, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Accept: "application/json" },
+                    body: JSON.stringify({
+                      ref: targetCtv.ref,
+                      oldLink: rawOldUrl,
+                      promotePrimary: true
+                    })
+                  });
+                  var restoreJson = await restoreResp.json().catch(function () { return null; });
+                  if (!restoreResp.ok || !restoreJson || !restoreJson.ok) {
+                    throw new Error((restoreJson && restoreJson.error) || "Không thể khôi phục link cũ.");
                   }
-                  if (targetCtv.active && targetCtv.view && !getCachedCtvViewShortEntry(state.ctvLinkConfig, targetCtv.view, state.ctvShortLinks)) {
-                    var msgViewBase = getEffectiveViewBaseUrl(state.ctvLinkConfig);
-                    var isLoopbackMsgView = false;
-                    try {
-                      var hMsgView = msgViewBase ? new URL(msgViewBase).hostname : "";
-                      isLoopbackMsgView = !hMsgView || hMsgView === "localhost" || hMsgView === "127.0.0.1";
-                    } catch (_eMv) {
-                      isLoopbackMsgView = true;
-                    }
-                    if (!isLoopbackMsgView) {
-                      try {
-                        await requestShortDashboardViewLinkFromServer(state.ctvLinkConfig, targetCtv.view);
-                        newlyShortened = true;
-                      } catch (_ignoreMsgViewErr) {}
-                    }
+                  if (restoreJson.view) {
+                    targetCtv.view = restoreJson.view;
+                  }
+                  if (Array.isArray(restoreJson.legacyViews)) {
+                    state.ctvLegacyViews[String(targetCtv.ref).toLowerCase()] = restoreJson.legacyViews;
+                  }
+                  if (restoreJson.shortEntry && restoreJson.shortCacheKey) {
+                    state.ctvShortLinks[restoreJson.shortCacheKey] = restoreJson.shortEntry;
+                    saveCtvShortLinksToStorage();
+                  }
+                  saveCtvListToStorage();
+                  renderCtvListOnly();
+                  renderCtvLinkPreviewAndStatus(state.ctvLinkConfig);
+                  showToast(
+                    "success",
+                    "Đã cứu sống link Dashboard cũ cho " + targetCtv.name + "! Các link đã gửi trước đó dùng lại được ngay."
+                  );
+                } catch (restoreErr) {
+                  showToast("error", (restoreErr && restoreErr.message) ? restoreErr.message : "Không thể khôi phục link cũ.");
+                } finally {
+                  actionBtn.disabled = false;
+                  actionBtn.textContent = origRestoreLabel;
+                }
+                return;
+              }
+
+              if (action === "copy-manual-ready") {
+                var manualText = (state.manualCopyItem && state.manualCopyItem.url) || "";
+                var manualInputEl = ctvListContainer.querySelector('input[data-manual-copy-input="' + ctvId + '"]');
+                if (manualInputEl && manualInputEl.value) {
+                  manualText = manualInputEl.value;
+                  manualInputEl.focus();
+                  manualInputEl.select();
+                }
+                var copiedManual = await copyTextToClipboard(manualText);
+                if (copiedManual) {
+                  var manualLabel = (state.manualCopyItem && state.manualCopyItem.label) || "";
+                  state.manualCopyItem = null;
+                  renderCtvListOnly();
+                  showToast("success", "Đã sao chép " + (manualLabel ? manualLabel + ": " : "") + manualText);
+                } else {
+                  showToast("warning", "Hãy nhấn Ctrl+C (hoặc Giữ → Sao chép) trong ô link bên trên.");
+                }
+                return;
+              }
+
+              if (
+                action === "copy-sales" ||
+                action === "copy-sales-short" ||
+                action === "copy-project-sales" ||
+                action === "copy-message" ||
+                action === "refresh-short"
+              ) {
+                var subFieldName = normalizeCtvField(state.ctvField);
+                if (action === "copy-project-sales") {
+                  var targetProjKeyCheck = String(actionBtn.getAttribute("data-project-key") || "vietcredit").trim().toLowerCase();
+                  var targetProjNameCheck = targetProjKeyCheck === "tnex" ? "TNEX (MSB)" : "VietCredit";
+                  var checkProjRaw = getOutboundTrackingBaseLink(state.ctvLinkConfig, targetCtv.ref, subFieldName, targetProjKeyCheck);
+                  if (!checkProjRaw) {
+                    var projErrMsg = "Chưa cấu hình link cho dự án " + targetProjNameCheck + ". Hãy vào Cấu hình link chiến dịch và bấm Lưu cấu hình " + targetProjNameCheck + ".";
+                    showCtvLinkConfigFeedback("warning", projErrMsg);
+                    showToast("warning", projErrMsg);
+                    return;
                   }
                 } else {
-                  if (action === "refresh-short") {
-                    var okRefreshShort = await openConfirmDialog(
-                      "Tạo lại link rút gọn mới",
-                      "Link rút gọn cũ của " + targetCtv.name + " đang được khóa cố định. Chỉ tạo link mới nếu bạn thật sự muốn đổi sang một địa chỉ rút gọn khác?"
-                    );
-                    if (!okRefreshShort) return;
+                  var cfgCheck = validateCtvLinkConfig(state.ctvLinkConfig);
+                  if (!cfgCheck.ok) {
+                    var hasTnexReady = Boolean(getOutboundTrackingBaseLink(state.ctvLinkConfig, targetCtv.ref, subFieldName, "tnex"));
+                    if (!hasTnexReady) {
+                      showCtvLinkConfigFeedback("error", cfgCheck.reason);
+                      showToast("warning", "Cấu hình link chưa hợp lệ: " + cfgCheck.reason);
+                      return;
+                    }
                   }
-                  var defRes = await ensureShortForProjectKey(defaultProjectKey, action === "refresh-short");
-                  existingShort = defRes.entry;
-                  newlyShortened = defRes.newlyShortened;
-                  usedTrackedDirectFallback = defRes.trackedFallback;
                 }
-              } catch (shortErr) {
-                var shortErrMsg =
-                  shortErr && shortErr.message
-                    ? shortErr.message
-                    : "Không thể tạo link rút gọn cho CTV.";
-                showToast("error", shortErrMsg);
-                return;
-              }
+                if (action === "copy-message" && (!targetCtv.active || !targetCtv.view)) {
+                  showToast(
+                    "warning",
+                    "CTV này đã nghỉ và không còn mã xem. Hãy bấm Cho làm lại để cấp mã xem mới."
+                  );
+                  return;
+                }
 
-              if (action === "refresh-short") {
-                renderCtvListOnly();
-                showToast(
-                  "success",
-                  "Đã tạo lại link rút gọn cho " + targetCtv.name + ": " + (existingShort ? existingShort.shortUrl : "")
-                );
-                return;
-              }
+                var isTrackActive =
+                  state.ctvLinkConfig.trackClicks === true &&
+                  normalizeSalesLinkMode(state.ctvLinkConfig.salesLinkMode) !== "short_accesstrade";
+                if (action === "copy-message" || isTrackActive) {
+                  syncCtvBridgeToServer().catch(function () { });
+                }
 
-              if (action === "copy-sales-short") {
-                var shortLinkToCopy = (existingShort && existingShort.shortUrl)
-                  ? existingShort.shortUrl
-                  : getEffectiveCtvSalesLink(state.ctvLinkConfig, targetCtv.ref, state.ctvShortLinks, subFieldName, defaultProjectKey);
+                var isShortMode = isShortSalesLinkMode(state.ctvLinkConfig.salesLinkMode);
+                var defaultProjectKey = String(state.ctvLinkConfig.defaultProject || "vietcredit").trim().toLowerCase();
+                var origBtnLabel = actionBtn.getAttribute("data-orig-label") || actionBtn.textContent;
+                actionBtn.setAttribute("data-orig-label", origBtnLabel);
+
+                async function ensureShortForProjectKey(projKey, forceRefresh) {
+                  var baseUrlProj = getOutboundTrackingBaseLink(
+                    state.ctvLinkConfig,
+                    targetCtv.ref,
+                    subFieldName,
+                    projKey
+                  );
+                  if (!baseUrlProj) {
+                    return { entry: null, newlyShortened: false, trackedFallback: false, configured: false };
+                  }
+                  var cached = isShortMode
+                    ? getCachedCtvShortEntry(state.ctvLinkConfig, targetCtv.ref, state.ctvShortLinks, subFieldName, projKey)
+                    : null;
+                  if (!isShortMode || (cached && !forceRefresh)) {
+                    return { entry: cached, newlyShortened: false, trackedFallback: false, configured: true };
+                  }
+                  var isLoopbackTracked = false;
+                  try {
+                    var parsedOut = new URL(baseUrlProj);
+                    isLoopbackTracked =
+                      parsedOut.hostname === "localhost" || parsedOut.hostname === "127.0.0.1";
+                  } catch (_eOut) {
+                    isLoopbackTracked = false;
+                  }
+                  if (isTrackActive && isLoopbackTracked && !forceRefresh) {
+                    return { entry: null, newlyShortened: false, trackedFallback: true, configured: true };
+                  }
+                  actionBtn.disabled = true;
+                  actionBtn.textContent = "⏳ Đang tạo link...";
+                  try {
+                    var created = await requestShortLinkFromServer(
+                      state.ctvLinkConfig,
+                      targetCtv.ref,
+                      subFieldName,
+                      projKey,
+                      forceRefresh
+                    );
+                    return { entry: created, newlyShortened: true, trackedFallback: false, configured: true };
+                  } catch (shortErr) {
+                    if (!forceRefresh && baseUrlProj) {
+                      return { entry: null, newlyShortened: false, trackedFallback: true, configured: true, fallbackError: shortErr && shortErr.message };
+                    }
+                    throw shortErr;
+                  } finally {
+                    actionBtn.disabled = false;
+                    actionBtn.textContent = origBtnLabel;
+                  }
+                }
+
+                async function copyAndAnnounce(textToCopy, successMsg, manualLabel, projectKeyForFlash) {
+                  var copiedOk = await copyTextToClipboard(textToCopy);
+                  if (copiedOk) {
+                    state.manualCopyItem = null;
+                    renderCtvListOnly();
+                    flashCopyButton(ctvId, action, projectKeyForFlash);
+                    showToast("success", successMsg);
+                  } else {
+                    state.manualCopyItem = {
+                      ctvId: targetCtv.id,
+                      label: manualLabel,
+                      url: textToCopy
+                    };
+                    renderCtvListOnly();
+                    var fallbackInput = ctvListContainer.querySelector('input[data-manual-copy-input="' + ctvId + '"]');
+                    if (fallbackInput) {
+                      fallbackInput.focus();
+                      fallbackInput.select();
+                    }
+                    showToast("warning", "Đã tạo link " + manualLabel + "! Bấm nút 'Chép ngay' hoặc Ctrl+C ở ô hiện sẵn.");
+                  }
+                }
+
+                if (action === "copy-project-sales") {
+                  var pKey = String(actionBtn.getAttribute("data-project-key") || "vietcredit").trim().toLowerCase();
+                  var pName = pKey === "tnex" ? "TNEX (MSB)" : "VietCredit";
+                  try {
+                    var pShortRes = await ensureShortForProjectKey(pKey, false);
+                    if (!pShortRes.configured) {
+                      showToast("warning", "Chưa cấu hình link dự án " + pName + ".");
+                      return;
+                    }
+                    var pLink = (pShortRes.entry && pShortRes.entry.shortUrl)
+                      ? pShortRes.entry.shortUrl
+                      : getEffectiveCtvSalesLink(state.ctvLinkConfig, targetCtv.ref, state.ctvShortLinks, subFieldName, pKey);
+                    if (!pLink) {
+                      showToast("error", "Không tạo được link cho dự án " + pName + ". Vui lòng kiểm tra lại cấu hình.");
+                      return;
+                    }
+                    var msgProj = pShortRes.newlyShortened
+                      ? "Đã rút gọn & sao chép link " + pName + ": " + pLink
+                      : pShortRes.trackedFallback
+                        ? "Đã sao chép link " + pName + " (dự phòng): " + pLink
+                        : "Đã sao chép link " + pName + ": " + pLink;
+                    await copyAndAnnounce(pLink, msgProj, pName, pKey);
+                  } catch (pShortErr) {
+                    showToast("error", (pShortErr && pShortErr.message) ? pShortErr.message : "Không thể rút gọn link " + pName + ".");
+                  }
+                  return;
+                }
+
+                var newlyShortened = false;
+                var usedTrackedDirectFallback = false;
+                var existingShort = null;
+
+                try {
+                  if (action === "copy-message") {
+                    var projKeysToPrepare = ["vietcredit", "tnex"];
+                    for (var pkIdx = 0; pkIdx < projKeysToPrepare.length; pkIdx++) {
+                      var msgRes = await ensureShortForProjectKey(projKeysToPrepare[pkIdx], false);
+                      if (msgRes.newlyShortened) newlyShortened = true;
+                      if (msgRes.trackedFallback) usedTrackedDirectFallback = true;
+                    }
+                    if (targetCtv.active && targetCtv.view && !getCachedCtvViewShortEntry(state.ctvLinkConfig, targetCtv.view, state.ctvShortLinks)) {
+                      var msgViewBase = getEffectiveViewBaseUrl(state.ctvLinkConfig);
+                      var isLoopbackMsgView = false;
+                      try {
+                        var hMsgView = msgViewBase ? new URL(msgViewBase).hostname : "";
+                        isLoopbackMsgView = !hMsgView || hMsgView === "localhost" || hMsgView === "127.0.0.1";
+                      } catch (_eMv) {
+                        isLoopbackMsgView = true;
+                      }
+                      if (!isLoopbackMsgView) {
+                        try {
+                          await requestShortDashboardViewLinkFromServer(state.ctvLinkConfig, targetCtv.view);
+                          newlyShortened = true;
+                        } catch (_ignoreMsgViewErr) { }
+                      }
+                    }
+                  } else {
+                    if (action === "refresh-short") {
+                      var okRefreshShort = await openConfirmDialog(
+                        "Tạo lại link rút gọn mới",
+                        "Link rút gọn cũ của " + targetCtv.name + " đang được khóa cố định. Chỉ tạo link mới nếu bạn thật sự muốn đổi sang một địa chỉ rút gọn khác?"
+                      );
+                      if (!okRefreshShort) return;
+                    }
+                    var defRes = await ensureShortForProjectKey(defaultProjectKey, action === "refresh-short");
+                    existingShort = defRes.entry;
+                    newlyShortened = defRes.newlyShortened;
+                    usedTrackedDirectFallback = defRes.trackedFallback;
+                  }
+                } catch (shortErr) {
+                  var shortErrMsg =
+                    shortErr && shortErr.message
+                      ? shortErr.message
+                      : "Không thể tạo link rút gọn cho CTV.";
+                  showToast("error", shortErrMsg);
+                  return;
+                }
+
+                if (action === "refresh-short") {
+                  renderCtvListOnly();
+                  showToast(
+                    "success",
+                    "Đã tạo lại link rút gọn cho " + targetCtv.name + ": " + (existingShort ? existingShort.shortUrl : "")
+                  );
+                  return;
+                }
+
+                if (action === "copy-sales-short") {
+                  var shortLinkToCopy = (existingShort && existingShort.shortUrl)
+                    ? existingShort.shortUrl
+                    : getEffectiveCtvSalesLink(state.ctvLinkConfig, targetCtv.ref, state.ctvShortLinks, subFieldName, defaultProjectKey);
+                  await copyAndAnnounce(
+                    shortLinkToCopy,
+                    "Đã sao chép link bán hàng rút gọn: " + shortLinkToCopy,
+                    "rút gọn",
+                    ""
+                  );
+                  return;
+                }
+
+                var textToCopy =
+                  action === "copy-sales"
+                    ? getEffectiveCtvSalesLink(
+                      state.ctvLinkConfig,
+                      targetCtv.ref,
+                      state.ctvShortLinks,
+                      subFieldName,
+                      defaultProjectKey
+                    )
+                    : buildCtvInviteMessage(
+                      targetCtv,
+                      state.ctvLinkConfig,
+                      state.ctvShortLinks,
+                      subFieldName
+                    );
+                var finalSuccessMsg =
+                  action === "copy-sales"
+                    ? usedTrackedDirectFallback
+                      ? "Đã sao chép link theo dõi lượt nhấp: " + textToCopy
+                      : (newlyShortened ? "Đã rút gọn & sao chép link: " : "Đã sao chép link: ") + textToCopy
+                    : usedTrackedDirectFallback
+                      ? "Đã sao chép tin nhắn gửi " + targetCtv.name + "."
+                      : (newlyShortened ? "Đã rút gọn link & sao chép tin nhắn gửi " : "Đã sao chép tin nhắn gửi ") +
+                      targetCtv.name +
+                      ".";
                 await copyAndAnnounce(
-                  shortLinkToCopy,
-                  "Đã sao chép link bán hàng rút gọn: " + shortLinkToCopy,
-                  "rút gọn",
+                  textToCopy,
+                  finalSuccessMsg,
+                  action === "copy-sales" ? "bán hàng" : "tin nhắn CTV",
                   ""
                 );
                 return;
               }
 
-              var textToCopy =
-                action === "copy-sales"
-                  ? getEffectiveCtvSalesLink(
-                    state.ctvLinkConfig,
-                    targetCtv.ref,
-                    state.ctvShortLinks,
-                    subFieldName,
-                    defaultProjectKey
-                  )
-                  : buildCtvInviteMessage(
-                    targetCtv,
-                    state.ctvLinkConfig,
-                    state.ctvShortLinks,
-                    subFieldName
-                  );
-              var finalSuccessMsg =
-                action === "copy-sales"
-                  ? usedTrackedDirectFallback
-                    ? "Đã sao chép link theo dõi lượt nhấp: " + textToCopy
-                    : (newlyShortened ? "Đã rút gọn & sao chép link: " : "Đã sao chép link: ") + textToCopy
-                  : usedTrackedDirectFallback
-                    ? "Đã sao chép tin nhắn gửi " + targetCtv.name + "."
-                    : (newlyShortened ? "Đã rút gọn link & sao chép tin nhắn gửi " : "Đã sao chép tin nhắn gửi ") +
-                      targetCtv.name +
-                      ".";
-              await copyAndAnnounce(
-                textToCopy,
-                finalSuccessMsg,
-                action === "copy-sales" ? "bán hàng" : "tin nhắn CTV",
-                ""
-              );
-              return;
-            }
-
-            if (action === "rotate-view") {
-              var okRotate = await openConfirmDialog(
-                "Đổi mã xem CTV",
-                "Đổi mã xem cho CTV " +
-                targetCtv.name +
-                "? Link xem cũ sẽ hết tác dụng ngay lập tức."
-              );
-              if (!okRotate) return;
-              state.ctvList = rotateCtvViewCode(state.ctvList, ctvId).list;
-              if (state.ctvLegacyViews && targetCtv.ref) {
-                delete state.ctvLegacyViews[String(targetCtv.ref).toLowerCase()];
+              if (action === "rotate-view") {
+                var okRotate = await openConfirmDialog(
+                  "Đổi mã xem CTV",
+                  "Đổi mã xem cho CTV " +
+                  targetCtv.name +
+                  "? Link xem cũ sẽ hết tác dụng ngay lập tức."
+                );
+                if (!okRotate) return;
+                state.ctvList = rotateCtvViewCode(state.ctvList, ctvId).list;
+                if (state.ctvLegacyViews && targetCtv.ref) {
+                  delete state.ctvLegacyViews[String(targetCtv.ref).toLowerCase()];
+                }
+                saveCtvListToStorage();
+                renderCtvListOnly();
+                syncCtvBridgeToServer({ revokeLegacyRef: targetCtv.ref });
+                showToast("success", "Đã đổi mã xem mới cho " + targetCtv.name + ".");
+                return;
               }
-              saveCtvListToStorage();
-              renderCtvListOnly();
-              syncCtvBridgeToServer({ revokeLegacyRef: targetCtv.ref });
-              showToast("success", "Đã đổi mã xem mới cho " + targetCtv.name + ".");
-              return;
-            }
 
-            if (action === "retire") {
-              var okRetire = await openConfirmDialog(
-                "Cho CTV nghỉ",
-                "Cho CTV " +
-                targetCtv.name +
-                " nghỉ? Mã xem sẽ bị xoá nhưng mã bán hàng vẫn giữ để đối chiếu hồ sơ cũ."
-              );
-              if (!okRetire) return;
-              state.ctvList = retireCtv(state.ctvList, ctvId).list;
-              saveCtvListToStorage();
-              renderCtvListOnly();
-              renderLeads();
-              syncCtvBridgeToServer();
-              showToast("success", "Đã cho " + targetCtv.name + " nghỉ và xoá mã xem.");
-              return;
-            }
+              if (action === "retire") {
+                var okRetire = await openConfirmDialog(
+                  "Cho CTV nghỉ",
+                  "Cho CTV " +
+                  targetCtv.name +
+                  " nghỉ? Mã xem sẽ bị xoá nhưng mã bán hàng vẫn giữ để đối chiếu hồ sơ cũ."
+                );
+                if (!okRetire) return;
+                state.ctvList = retireCtv(state.ctvList, ctvId).list;
+                saveCtvListToStorage();
+                renderCtvListOnly();
+                renderLeads();
+                syncCtvBridgeToServer();
+                showToast("success", "Đã cho " + targetCtv.name + " nghỉ và xoá mã xem.");
+                return;
+              }
 
-            if (action === "reactivate") {
-              state.ctvList = reactivateCtv(state.ctvList, ctvId).list;
-              saveCtvListToStorage();
-              renderCtvListOnly();
-              renderLeads();
-              syncCtvBridgeToServer();
-              showToast("success", "Đã bật lại " + targetCtv.name + " và tạo mã xem mới.");
-              return;
-            }
+              if (action === "reactivate") {
+                state.ctvList = reactivateCtv(state.ctvList, ctvId).list;
+                saveCtvListToStorage();
+                renderCtvListOnly();
+                renderLeads();
+                syncCtvBridgeToServer();
+                showToast("success", "Đã bật lại " + targetCtv.name + " và tạo mã xem mới.");
+                return;
+              }
 
-            if (action === "delete") {
-              var okDelete = await openConfirmDialog(
-                "Xoá CTV vĩnh viễn",
-                "Bạn có chắc chắn muốn xoá hoàn toàn CTV " +
-                targetCtv.name +
-                " (" +
-                targetCtv.ref +
-                ")? Toàn bộ liên kết và mã xem của CTV này sẽ bị xoá khỏi hệ thống."
-              );
-              if (!okDelete) return;
-              state.ctvList = state.ctvList.filter(function (c) {
-                return c && c.id !== ctvId && c.ref !== targetCtv.ref;
-              });
-              saveCtvListToStorage();
-              renderCtvListOnly();
-              renderLeads();
-              try {
-                var epDel =
-                  (state.serverUrl ? state.serverUrl.replace(/\/+$/, "") : window.location.origin) +
-                  "/api/ctv-bridge/delete";
-                await adminFetch(epDel, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ ctvId: ctvId, ref: targetCtv.ref })
-                }).catch(function () { });
-              } catch (_e) { }
-              await syncCtvBridgeToServer({ replaceCtvList: true });
-              showToast("success", "Đã xoá vĩnh viễn CTV " + targetCtv.name + ".");
-              return;
-            }
+              if (action === "delete") {
+                var okDelete = await openConfirmDialog(
+                  "Xoá CTV vĩnh viễn",
+                  "Bạn có chắc chắn muốn xoá hoàn toàn CTV " +
+                  targetCtv.name +
+                  " (" +
+                  targetCtv.ref +
+                  ")? Toàn bộ liên kết và mã xem của CTV này sẽ bị xoá khỏi hệ thống."
+                );
+                if (!okDelete) return;
+                state.ctvList = state.ctvList.filter(function (c) {
+                  return c && c.id !== ctvId && c.ref !== targetCtv.ref;
+                });
+                saveCtvListToStorage();
+                renderCtvListOnly();
+                renderLeads();
+                try {
+                  var epDel =
+                    (state.serverUrl ? state.serverUrl.replace(/\/+$/, "") : window.location.origin) +
+                    "/api/ctv-bridge/delete";
+                  await adminFetch(epDel, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ctvId: ctvId, ref: targetCtv.ref })
+                  }).catch(function () { });
+                } catch (_e) { }
+                await syncCtvBridgeToServer({ replaceCtvList: true });
+                showToast("success", "Đã xoá vĩnh viễn CTV " + targetCtv.name + ".");
+                return;
+              }
             } catch (unexpectedClickErr) {
               var unexpectedMsg =
                 unexpectedClickErr && unexpectedClickErr.message
@@ -10915,7 +11061,7 @@
                   renderCtvListOnly();
                 }
               }
-            }).catch(function () {});
+            }).catch(function () { });
           }
         }
 
