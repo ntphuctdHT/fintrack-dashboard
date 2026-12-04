@@ -768,6 +768,52 @@ function sanitizeSnapshotLead(l) {
   };
 }
 
+function mergeSnapshotLeadsServer(incomingLeads, existingLeads) {
+  const out = [];
+  const indexByKey = new Map();
+  const pushLead = (lead, preferIncoming) => {
+    if (!lead || typeof lead !== "object") return;
+    const clean = sanitizeSnapshotLead(lead);
+    const cid = clean.conversionId ? String(clean.conversionId).trim() : "";
+    const key = cid || `${clean.orderId || ""}|${clean.timeRaw || ""}|${clean.campaignName || ""}`;
+    if (!key) {
+      out.push(clean);
+      return;
+    }
+    if (!indexByKey.has(key)) {
+      indexByKey.set(key, out.length);
+      out.push(clean);
+    } else {
+      const idx = indexByKey.get(key);
+      const existing = out[idx];
+      const primary = preferIncoming ? clean : existing;
+      const secondary = preferIncoming ? existing : clean;
+      const mergedSubs = { ...(secondary.subs || {}), ...(primary.subs || {}) };
+      for (const sk of ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+        if (!primary.subs?.[sk] && secondary.subs?.[sk]) mergedSubs[sk] = secondary.subs[sk];
+      }
+      out[idx] = {
+        ...secondary,
+        ...primary,
+        ctvRef: primary.ctvRef || secondary.ctvRef || "",
+        subs: mergedSubs
+      };
+    }
+  };
+  if (Array.isArray(incomingLeads)) {
+    for (const item of incomingLeads) pushLead(item, true);
+  }
+  if (Array.isArray(existingLeads)) {
+    for (const item of existingLeads) pushLead(item, false);
+  }
+  out.sort((a, b) => {
+    const ta = Date.parse(a.timeRaw || "") || 0;
+    const tb = Date.parse(b.timeRaw || "") || 0;
+    return tb - ta;
+  });
+  return out.slice(0, 2000);
+}
+
 async function saveLeadsSnapshotToSupabase(leadsList) {
   if (!Array.isArray(leadsList) || leadsList.length === 0) return false;
   try {
@@ -1675,9 +1721,17 @@ function mapAccessTradeItemToConversionRow(item) {
   }
   const sub2 = pickAtTrackingField(item, "sub2");
   const utmCampaign = pickAtTrackingField(item, "utm_campaign");
+  const utmSource = pickAtTrackingField(item, "utm_source");
   const sub2Norm = sub2.trim().toLowerCase();
   const utmNorm = utmCampaign.trim().toLowerCase();
-  const ctvRef = sub2Norm || utmNorm || null;
+  const utmSrcNorm = utmSource.trim().toLowerCase();
+  const knownRefs = new Set(
+    Array.isArray(bridgeState && bridgeState.ctvList)
+      ? bridgeState.ctvList.map((c) => (c && c.ref ? String(c.ref).trim().toLowerCase() : "")).filter(Boolean)
+      : []
+  );
+  const matchedUtmSrc = !sub2Norm && !utmNorm && utmSrcNorm && knownRefs.has(utmSrcNorm) ? utmSrcNorm : "";
+  const ctvRef = sub2Norm || utmNorm || matchedUtmSrc || null;
   let ctvSource = "none";
   if (sub2Norm && utmNorm) {
     ctvSource = sub2Norm === utmNorm ? "both" : "sub2";
@@ -1685,6 +1739,8 @@ function mapAccessTradeItemToConversionRow(item) {
     ctvSource = "sub2";
   } else if (utmNorm) {
     ctvSource = "utm_campaign";
+  } else if (matchedUtmSrc) {
+    ctvSource = "utm_source";
   }
   const ctvConflict = Boolean(sub2Norm && utmNorm && sub2Norm !== utmNorm);
 
@@ -1779,6 +1835,80 @@ async function upsertConversionsBatch(rows) {
     totalUpserted += chunk.length;
   }
   return { ok: true, count: totalUpserted };
+}
+
+let lastBgConversionsUpsertAt = 0;
+let bgConversionsUpsertInFlight = null;
+
+async function upsertRecentTransactionsToConversionsBg(rawItems) {
+  if (
+    bridgeState.mode === "demo" ||
+    !SUPABASE_URL ||
+    !SUPABASE_SERVICE_ROLE_KEY ||
+    !Array.isArray(rawItems) ||
+    rawItems.length === 0
+  ) {
+    return 0;
+  }
+  const nowMs = Date.now();
+  if (bgConversionsUpsertInFlight) return bgConversionsUpsertInFlight;
+  if (nowMs - lastBgConversionsUpsertAt < 3 * 60000) return 0;
+
+  bgConversionsUpsertInFlight = (async () => {
+    try {
+      const leadCtvMap = sanitizeLeadCtvMapServer(bridgeState.policy && bridgeState.policy.leadCtvMap);
+      const mappedRows = [];
+      for (const item of rawItems) {
+        const row = mapAccessTradeItemToConversionRow(item);
+        if (!row) continue;
+        const cidStr = String(row.conversion_id);
+        if (!row.ctv_ref && leadCtvMap[cidStr]) {
+          row.ctv_ref = leadCtvMap[cidStr];
+          row.ctv_source = "manual_map";
+        }
+        mappedRows.push(row);
+      }
+      if (mappedRows.length === 0) return 0;
+
+      // Bảo toàn ctv_ref đã có sẵn trong bảng conversions (tránh ghi đè thành null)
+      const idsNeedCheck = mappedRows
+        .filter((r) => !r.ctv_ref)
+        .map((r) => r.conversion_id)
+        .slice(0, 200);
+      if (idsNeedCheck.length > 0) {
+        try {
+          const exRes = await supabaseServiceFetch(
+            `conversions?conversion_id=in.(${idsNeedCheck.join(",")})&select=conversion_id,ctv_ref,ctv_source`
+          );
+          if (exRes && exRes.ok) {
+            const exRows = await exRes.json().catch(() => []);
+            if (Array.isArray(exRows)) {
+              const exMap = new Map(exRows.map((e) => [String(e.conversion_id), e]));
+              for (const r of mappedRows) {
+                if (!r.ctv_ref) {
+                  const prev = exMap.get(String(r.conversion_id));
+                  if (prev && prev.ctv_ref) {
+                    r.ctv_ref = prev.ctv_ref;
+                    if (prev.ctv_source) r.ctv_source = prev.ctv_source;
+                  }
+                }
+              }
+            }
+          }
+        } catch (_ignoreCheckErr) {}
+      }
+
+      const res = await upsertConversionsBatch(mappedRows);
+      lastBgConversionsUpsertAt = Date.now();
+      return res && res.count ? res.count : 0;
+    } catch (_bgErr) {
+      return 0;
+    } finally {
+      bgConversionsUpsertInFlight = null;
+    }
+  })();
+
+  return bgConversionsUpsertInFlight;
 }
 
 async function scrubLegacyConversionsInSupabase() {
@@ -4138,6 +4268,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
               for (const fl of freshLeads) snapshotLeads.push(fl);
               bridgeState.syncedLeads = freshLeads;
               saveLeadsSnapshotToSupabase(freshLeads).catch(() => {});
+              upsertRecentTransactionsToConversionsBg(rawList).catch(() => {});
             }
           } catch (_fetchErr) {}
         }
@@ -4155,6 +4286,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             for (const fl of freshLeads) snapshotLeads.push(fl);
             bridgeState.syncedLeads = freshLeads;
             saveLeadsSnapshotToSupabase(freshLeads).catch(() => {});
+            upsertRecentTransactionsToConversionsBg(rawList).catch(() => {});
           }
         } catch (_ignoreFetchErr) {}
       }
@@ -4818,10 +4950,23 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
 
           let baseShortLinks = bridgeState.ctvShortLinks || {};
           let baseLegacyViews = bridgeState.legacyViews || {};
+          let existingDbSnapshotLeads =
+            (!SUPABASE_URL || !SUPABASE_KEY) &&
+            bridgeState &&
+            bridgeState.mode === "real" &&
+            Array.isArray(bridgeState.syncedLeads)
+              ? bridgeState.syncedLeads
+              : [];
+          const skipLeadsSnapshot = Boolean(body.skipLeadsSnapshot);
 
           // Khi đồng bộ chế độ thật, nạp settings từ Supabase để merge bất biến ctvShortLinks & legacyViews (tránh trình duyệt mất cache làm ghi đè rỗng)
           if (targetMode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
-            const existingDbSettings = await getSettingsFromSupabase().catch(() => null);
+            const [existingDbSettings, existingDbSnap] = await Promise.all([
+              getSettingsFromSupabase().catch(() => null),
+              !skipLeadsSnapshot && cleanLeads.length > 0
+                ? getLeadsSnapshotFromSupabase().catch(() => null)
+                : Promise.resolve(null)
+            ]);
             if (existingDbSettings && typeof existingDbSettings === "object") {
               if (!hasIncomingProjects && !hasMemoryProjects && existingDbSettings.ctvLinkConfig) {
                 baseLinkCfg = mergeCtvLinkConfigs(baseLinkCfg, existingDbSettings.ctvLinkConfig, false);
@@ -4833,7 +4978,17 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
                 baseLegacyViews = mergeLegacyViewsMaps(existingDbSettings.legacyViews, baseLegacyViews);
               }
             }
+            if (existingDbSnap && Array.isArray(existingDbSnap.leads) && existingDbSnap.leads.length > 0) {
+              existingDbSnapshotLeads = existingDbSnap.leads;
+            }
           }
+
+          const mergedCleanLeads =
+            skipLeadsSnapshot
+              ? existingDbSnapshotLeads
+              : cleanLeads.length > 0
+                ? mergeSnapshotLeadsServer(cleanLeads, existingDbSnapshotLeads)
+                : existingDbSnapshotLeads;
 
           const mergedShortLinks = mergeShortLinksImmutable(baseShortLinks, body.ctvShortLinks);
           let nextLegacyViews = mergeLegacyViewsMaps(baseLegacyViews, body.legacyViews);
@@ -4878,7 +5033,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
                   ? rawPolicy.ctvExtraStats
                   : (bridgeState.policy && bridgeState.policy.ctvExtraStats) || {}
             },
-            syncedLeads: cleanLeads,
+            syncedLeads: mergedCleanLeads,
             accessKey: bridgeRuntimeKey || (bridgeState && bridgeState.accessKey) || ""
           };
           saveBridgeStateToDisk();
@@ -4897,8 +5052,8 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
                 ctvList: cleanCtvList
               })
             ];
-            if (cleanLeads.length > 0) {
-              supaPromises.push(saveLeadsSnapshotToSupabase(cleanLeads));
+            if (!skipLeadsSnapshot && cleanLeads.length > 0 && mergedCleanLeads.length > 0) {
+              supaPromises.push(saveLeadsSnapshotToSupabase(mergedCleanLeads));
             }
             await Promise.all(supaPromises).catch(() => { });
           }
@@ -5211,6 +5366,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             if (sanitizedData.length > 0 && bridgeState.mode !== "demo") {
               const normalized = sanitizedData.map(normalizeServerRawTransaction);
               saveLeadsSnapshotToSupabase(normalized).catch(() => { });
+              upsertRecentTransactionsToConversionsBg(data).catch(() => { });
             }
             sendJson(res, 200, { data: sanitizedData });
           } catch (err) {

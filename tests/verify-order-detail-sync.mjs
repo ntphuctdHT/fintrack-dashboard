@@ -1021,3 +1021,290 @@ test("/l/:ref attaches parallel UTM params while preserving sub2, deep tracking 
     mockSupabase.close();
   }
 });
+
+test("Admin loadData merges live AT orders with Supabase conversions, /api/ctv-bridge/sync never drops newer snapshot leads, and server upserts new AT orders into conversions in background", async () => {
+  // 1. Verify index.html loadData + mergeNormalizedLeadsLists preserves history and updates from live AT
+  assert.ok(!/if\s*\(!forceLiveRefresh\)\s*\{\s*state\.leads\s*=\s*normalizeAndSortLeads\(dbPayload\.rows\);[\s\S]{0,300}return\s+\{\s*ok:\s*true\s*\}/m.test(INDEX_HTML),
+    "loadData must not return early after loading cached conversions DB rows without fetching live AT");
+
+  const indexMatch = INDEX_HTML.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(indexMatch);
+  const idxCtx = vm.createContext({
+    window: {
+      location: { protocol: "https:", origin: "https://example.vn", pathname: "/", search: "", hash: "" },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      addEventListener() {},
+      setInterval: () => 0
+    },
+    document: {
+      visibilityState: "visible",
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener() {}
+    },
+    Intl, Date, Number, String, Array, Math, URL, URLSearchParams, JSON, Object,
+    encodeURIComponent, decodeURIComponent
+  });
+  const hookScript = indexMatch[1].replace(
+    "applyBranding();",
+    "globalThis.__MERGE_API__ = { normalizeLead, mergeNormalizedLeadsLists }; return;"
+  );
+  vm.runInContext(hookScript, idxCtx);
+  const { normalizeLead, mergeNormalizedLeadsLists } = idxCtx.__MERGE_API__;
+
+  const oldDbLead = normalizeLead({
+    conversion_id: "700001",
+    order_id: "12*****OLD1",
+    advertiser: "vcredit2026",
+    order_value: 15000000,
+    commission: 367500,
+    status: 1,
+    sales_time: "2026-11-10T10:00:00+07:00",
+    sub2: "w79kfna7"
+  }, 0);
+  const overlapDbLead = normalizeLead({
+    conversion_id: "700002",
+    order_id: "0984174378",
+    advertiser: "tnex_vay",
+    status: 0,
+    sales_time: "2026-12-03T19:00:00+07:00",
+    utm_source: "w79kfna7"
+  }, 1);
+  const liveOverlapLead = normalizeLead({
+    conversion_id: "700002",
+    order_id: "0984174378",
+    advertiser: "tnex_vay",
+    status: 2,
+    sales_time: "2026-12-03T19:00:00+07:00"
+  }, 0);
+  const liveNewLead = normalizeLead({
+    conversion_id: "700003",
+    order_id: "13*****NEW4",
+    advertiser: "vcredit2026",
+    order_value: 20000000,
+    commission: 490000,
+    status: 1,
+    sales_time: "2026-12-04T16:26:11+07:00",
+    utm_campaign: "w79kfna7"
+  }, 1);
+
+  const mergedClient = mergeNormalizedLeadsLists([liveOverlapLead, liveNewLead], [oldDbLead, overlapDbLead]);
+  assert.equal(mergedClient.length, 3);
+  assert.equal(mergedClient[0].conversionId, "700003", "Newest live lead must sort first");
+  const updatedOverlap = mergedClient.find((x) => x.conversionId === "700002");
+  assert.equal(updatedOverlap.statusInfo.key, "cancelled", "Live AT status update must override older DB status");
+  assert.equal(updatedOverlap.subs.utm_source, "w79kfna7", "Existing DB tracking must be preserved on merge");
+  assert.ok(mergedClient.some((x) => x.conversionId === "700001"), "Older DB history beyond 30 days must remain");
+
+  // 2. Server test: /api/ctv-bridge/sync preserves newer snapshot leads + /api/view auto-upserts to conversions
+  const secret = "test-bg-conv-upsert";
+  const ctvRef = "w79kfna7";
+  const ctvView = "aa001bgconvview998877";
+  const upsertedConversions = new Map();
+  upsertedConversions.set("710001", {
+    conversion_id: 710001,
+    order_id: "12*****MAN1",
+    advertiser: "vcredit2026",
+    ctv_ref: ctvRef,
+    ctv_source: "manual_map",
+    status: 1,
+    sales_time: "2026-11-27T10:00:00+07:00"
+  });
+
+  const storedSettings = {
+    ctv_dashboard_state_v1: {
+      mode: "real",
+      ctvList: [{ id: "c1", name: "AA001", ref: ctvRef, view: ctvView, active: true }],
+      ctvLinkConfig: {
+        defaultProject: "vietcredit",
+        projects: {
+          tnex: { id: "tnex", name: "TNEX", publisher: "4876420781540702864", campaign: "7091882757562927591", targetUrl: "https://www.tnex.com.vn/", enabled: true }
+        }
+      },
+      policy: { ownerName: "Dasboard Fin", ctvField: "sub2", defaultRisk: "high", leadCtvMap: {} }
+    },
+    at_leads_cache: {
+      updated_at: new Date(Date.now() - 300000).toISOString(),
+      expires_at: new Date(Date.now() - 60000).toISOString(),
+      total_leads: 2,
+      leads: [
+        { conversionId: "710001", orderId: "12*****MAN1", campaignName: "vcredit2026", timeRaw: "2026-11-27T10:00:00+07:00", statusKey: "approved", ctvRef },
+        { conversionId: "710002", orderId: "0984174378", campaignName: "tnex_vay", timeRaw: "2026-12-04T16:26:11+07:00", statusKey: "pending", ctvRef, subs: { utm_source: ctvRef } }
+      ]
+    }
+  };
+
+  const mockAt = http.createServer((req, res) => {
+    const u = new URL(req.url, "http://127.0.0.1");
+    if (u.pathname === "/v1/transactions") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        data: [
+          {
+            conversion_id: 710001,
+            order_id: "12*****MAN1",
+            merchant: "vcredit2026",
+            status: 1,
+            sales_time: "2026-11-27T10:00:00+07:00"
+          },
+          {
+            conversion_id: 710002,
+            order_id: "0984174378",
+            merchant: "tnex_vay",
+            status: 2,
+            sales_time: "2026-12-04T16:26:11+07:00",
+            utm_source: ctvRef,
+            utm_content: "tnex"
+          }
+        ]
+      }));
+      return;
+    }
+    if (u.pathname === "/v1/order-list") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ data: [] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  const mockSupabase = http.createServer((req, res) => {
+    const u = new URL(req.url, "http://127.0.0.1");
+    if (u.pathname.includes("app_settings")) {
+      if (req.method === "GET") {
+        const key = (u.searchParams.get("key") || "").replace(/^eq\./, "");
+        if (key && storedSettings[key]) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify([{ key, value: storedSettings[key] }]));
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify([]));
+        return;
+      }
+      if (req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += c; });
+        req.on("end", () => {
+          try {
+            const p = JSON.parse(body);
+            if (p && p.key) storedSettings[p.key] = p.value;
+          } catch (_e) {}
+          res.writeHead(201, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true }));
+        });
+        return;
+      }
+    }
+    if (u.pathname.includes("/rest/v1/conversions")) {
+      if (req.method === "GET") {
+        const inParam = u.searchParams.get("conversion_id") || "";
+        let rows = Array.from(upsertedConversions.values());
+        if (inParam.startsWith("in.(")) {
+          const idSet = new Set(inParam.slice(4, -1).split(","));
+          rows = rows.filter((r) => idSet.has(String(r.conversion_id)));
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(rows));
+        return;
+      }
+      if (req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += c; });
+        req.on("end", () => {
+          try {
+            const rows = JSON.parse(body);
+            if (Array.isArray(rows)) {
+              for (const r of rows) upsertedConversions.set(String(r.conversion_id), r);
+            }
+          } catch (_e) {}
+          res.writeHead(201, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true }));
+        });
+        return;
+      }
+    }
+    if (u.pathname.includes("ctvs")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify([{ id: "c1", name: "AA001", ref: ctvRef, view: ctvView, active: true }]));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify([]));
+  });
+
+  await Promise.all([
+    new Promise((r) => mockAt.listen(0, "127.0.0.1", r)),
+    new Promise((r) => mockSupabase.listen(0, "127.0.0.1", r))
+  ]);
+  const atPort = mockAt.address().port;
+  const sbPort = mockSupabase.address().port;
+
+  const child = spawn(process.execPath, ["server.js"], {
+    env: {
+      ...process.env,
+      PORT: "0",
+      AT_BASE: `http://127.0.0.1:${atPort}`,
+      ACCESSTRADE_KEY: "test_server_key_bg_upsert",
+      ADMIN_SECRET: secret,
+      SUPABASE_URL: `http://127.0.0.1:${sbPort}`,
+      SUPABASE_KEY: "mock-anon",
+      SUPABASE_SERVICE_ROLE_KEY: "mock-service-role"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  let serverPort = null;
+  await new Promise((resolve, reject) => {
+    child.stdout.on("data", (d) => {
+      const m = d.toString().match(/http:\/\/localhost:(\d+)/i);
+      if (m && !serverPort) {
+        serverPort = Number(m[1]);
+        resolve();
+      }
+    });
+    child.stderr.on("data", () => {});
+    child.on("error", reject);
+    setTimeout(() => reject(new Error("server.js timed out")), 10000);
+  });
+
+  try {
+    // 2a. Stale Admin /api/ctv-bridge/sync with only 710001 MUST NOT delete 710002 from at_leads_cache
+    const staleSyncRes = await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-secret": secret },
+      body: JSON.stringify({
+        mode: "real",
+        ctvList: [{ id: "c1", name: "AA001", ref: ctvRef, view: ctvView, active: true }],
+        policy: { ownerName: "Dasboard Fin", ctvField: "sub2", defaultRisk: "high" },
+        leads: [{ conversionId: "710001", orderId: "12*****MAN1", campaignName: "vcredit2026", timeRaw: "2026-11-27T10:00:00+07:00", statusKey: "approved", ctvRef }]
+      })
+    });
+    assert.equal(staleSyncRes.status, 200);
+    await new Promise((r) => setTimeout(r, 80));
+    const snapIds = (storedSettings.at_leads_cache.leads || []).map((l) => l.conversionId);
+    assert.ok(snapIds.includes("710001") && snapIds.includes("710002"),
+      "at_leads_cache must keep newer order 710002 even after Admin syncs only 710001, got: " + JSON.stringify(snapIds));
+
+    // Expire snapshot manually so /api/view triggers AccessTrade refresh + background conversions upsert
+    storedSettings.at_leads_cache.expires_at = new Date(Date.now() - 60000).toISOString();
+    const viewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/${ctvView}`);
+    assert.equal(viewRes.status, 200);
+    await new Promise((r) => setTimeout(r, 150));
+
+    // 2b. Background upsert must save new order 710002 with utm_source->ctv_ref AND preserve 710001 manual ctv_ref
+    const row710002 = upsertedConversions.get("710002");
+    const row710001 = upsertedConversions.get("710001");
+    assert.ok(row710002, "New TNEX order 710002 must be upserted into conversions automatically");
+    assert.equal(row710002.ctv_ref, ctvRef, "utm_source matching CTV ref must resolve ctv_ref on background upsert");
+    assert.equal(row710002.status, 2, "Latest status=2 from AT must persist");
+    assert.equal(row710001.ctv_ref, ctvRef, "Existing manual ctv_ref in conversions must not be overwritten with null");
+  } finally {
+    child.kill();
+    mockAt.close();
+    mockSupabase.close();
+  }
+});

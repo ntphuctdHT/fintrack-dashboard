@@ -6620,6 +6620,7 @@
               headers: headers,
               body: JSON.stringify({
                 mode: state.mode,
+                skipLeadsSnapshot: Boolean(syncOptions && syncOptions.skipLeadsSnapshot),
                 replaceCtvList: Boolean(syncOptions && syncOptions.replaceCtvList),
                 revokeLegacyRef: (syncOptions && typeof syncOptions.revokeLegacyRef === "string") ? syncOptions.revokeLegacyRef : "",
                 ctvList: state.ctvList,
@@ -7065,6 +7066,53 @@
         }
       }
 
+      function mergeNormalizedLeadsLists(primaryLeads, fallbackLeads) {
+        var out = [];
+        var indexByKey = Object.create(null);
+        function addOrMerge(item, preferIncoming) {
+          if (!item || typeof item !== "object") return;
+          var cid = item.conversionId != null && String(item.conversionId).trim() !== ""
+            ? String(item.conversionId).trim()
+            : "";
+          var key = cid || (String(item.orderId || "") + "|" + String(item.timeRaw || "") + "|" + String(item.campaignName || ""));
+          if (!key) {
+            out.push(item);
+            return;
+          }
+          if (!(key in indexByKey)) {
+            indexByKey[key] = out.length;
+            out.push(item);
+          } else {
+            var existing = out[indexByKey[key]];
+            var primary = preferIncoming ? item : existing;
+            var secondary = preferIncoming ? existing : item;
+            var mergedSubs = Object.assign({}, secondary.subs || {}, primary.subs || {});
+            var subKeys = ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"];
+            for (var si = 0; si < subKeys.length; si++) {
+              var sk = subKeys[si];
+              if ((!primary.subs || !primary.subs[sk]) && secondary.subs && secondary.subs[sk]) {
+                mergedSubs[sk] = secondary.subs[sk];
+              }
+            }
+            out[indexByKey[key]] = Object.assign({}, secondary, primary, {
+              ctvRef: primary.ctvRef || secondary.ctvRef || "",
+              subs: mergedSubs
+            });
+          }
+        }
+        var pList = Array.isArray(primaryLeads) ? primaryLeads : [];
+        var fList = Array.isArray(fallbackLeads) ? fallbackLeads : [];
+        for (var i = 0; i < pList.length; i++) addOrMerge(pList[i], true);
+        for (var j = 0; j < fList.length; j++) addOrMerge(fList[j], false);
+        out.sort(function (a, b) {
+          var ta = Number(a && a.timeMs) || 0;
+          var tb = Number(b && b.timeMs) || 0;
+          if (tb !== ta) return tb - ta;
+          return String((b && b.conversionId) || "").localeCompare(String((a && a.conversionId) || ""));
+        });
+        return out;
+      }
+
       async function loadData(options) {
         var fromSettingsSave = Boolean(options && options.fromSettingsSave);
         var forceLiveRefresh = Boolean(options && options.forceLiveRefresh);
@@ -7073,7 +7121,7 @@
         state.errorMessage = "";
         render();
 
-        // Thử đọc dữ liệu hồ sơ đã đồng bộ từ bảng public.conversions trên Supabase trước (trừ khi bấm Làm mới trực tiếp)
+        // Nạp nhanh dữ liệu đã đồng bộ từ bảng public.conversions lên UI trước, nhưng vẫn lấy thêm AccessTrade live trong ngày để tránh đóng băng dữ liệu cũ
         if (state.mode === "real" && !fromSettingsSave) {
           var dbPayload = await loadConversionsFromSupabase();
           if (dbPayload && dbPayload.available && Array.isArray(dbPayload.rows) && dbPayload.rows.length > 0) {
@@ -7085,9 +7133,6 @@
               state.errorMessage = "";
               state.lastUpdated = new Date();
               render();
-              syncCtvBridgeToServer();
-              ensureAutoSyncAndPolling(false);
-              return { ok: true };
             }
           }
         }
@@ -7099,7 +7144,7 @@
           state.errorMessage = "";
           state.lastUpdated = new Date();
           render();
-          syncCtvBridgeToServer();
+          syncCtvBridgeToServer(cachedSupabaseRows ? { skipLeadsSnapshot: true } : undefined);
           ensureAutoSyncAndPolling(fromSettingsSave);
 
           if (fromSettingsSave) {
@@ -7168,7 +7213,13 @@
             }
           } catch (_ignoreOrdErr) {}
 
-          state.leads = normalizeAndSortLeads(rawTxList);
+          var liveLeads = normalizeAndSortLeads(rawTxList);
+          var dbLeads = cachedSupabaseRows && cachedSupabaseRows.length > 0
+            ? normalizeAndSortLeads(cachedSupabaseRows)
+            : [];
+          state.leads = dbLeads.length > 0
+            ? mergeNormalizedLeadsLists(liveLeads, dbLeads)
+            : liveLeads;
           state.loading = false;
           state.errorMessage = "";
           state.lastUpdated = new Date();
@@ -7198,14 +7249,17 @@
                   ? rawMsg
                   : rawMsg + ".";
 
-          if (forceLiveRefresh && cachedSupabaseRows && cachedSupabaseRows.length > 0) {
+          if (cachedSupabaseRows && cachedSupabaseRows.length > 0) {
             state.leads = normalizeAndSortLeads(cachedSupabaseRows);
             state.loading = false;
             state.errorMessage = "";
             state.lastUpdated = new Date();
             render();
-            syncCtvBridgeToServer();
-            showToast("warning", "Chưa tải thêm được từ AccessTrade (" + reason + ") — đang hiển thị dữ liệu Supabase.");
+            syncCtvBridgeToServer({ skipLeadsSnapshot: true });
+            ensureAutoSyncAndPolling(fromSettingsSave);
+            if (forceLiveRefresh) {
+              showToast("warning", "Chưa tải thêm được từ AccessTrade (" + reason + ") — đang hiển thị dữ liệu Supabase.");
+            }
             return { ok: false, error: reason };
           }
 
