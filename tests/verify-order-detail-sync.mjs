@@ -760,3 +760,264 @@ test("index.html and ctv-view.html client normalization handles Category ID and 
   }
   assert.ok(emptyHtml.includes("Chưa có hồ sơ nào phát sinh."));
 });
+
+test("/l/:ref attaches parallel UTM params while preserving sub2, deep tracking extracts stringified _extra & aliases, and CTV view auto-refreshes expired snapshot even when conversions DB has rows", async () => {
+  const secret = "test-admin-secret-utm-sync";
+  const ctvRef = "b34mwkyu";
+  const ctvView = "zz99viewcode88776655";
+  const expiredAt = new Date(Date.now() - 60000).toISOString();
+  let savedSnapshotExpiresAt = "";
+  let atTxCalls = 0;
+
+  // Mock AccessTrade upstream returning stringified _extra on /v1/transactions and sub2 via /v1/order-list
+  const mockAt = http.createServer((req, res) => {
+    const u = new URL(req.url, "http://127.0.0.1");
+    if (u.pathname === "/v1/transactions") {
+      atTxCalls += 1;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        data: [
+          {
+            conversion_id: 500001,
+            order_id: "13*****NEW1",
+            merchant: "vcredit2026",
+            campaign_id: "6997817930567730686",
+            category_id: "Low",
+            order_value: 20000000,
+            commission: 490000,
+            status: 1,
+            sales_time: "2026-12-04T15:00:00+07:00",
+            _extra: JSON.stringify({ pub_sub4: "oneatweb", parameters: { pub_sub2: ctvRef } })
+          },
+          {
+            conversion_id: 500002,
+            order_id: "0998877665",
+            merchant: "tnex_vay",
+            campaign_id: "7091882757562927591",
+            category_id: "0998877665",
+            order_value: 0,
+            commission: 0,
+            status: 0,
+            sales_time: "2026-12-04T15:05:00+07:00"
+          }
+        ]
+      }));
+      return;
+    }
+    if (u.pathname === "/v1/order-list") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        data: [
+          {
+            order_id: "0998877665",
+            advertiser: "tnex_vay",
+            extra: { utm_source: ctvRef, aff_sub4: "oneatweb" }
+          }
+        ]
+      }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  // Mock Supabase with 1 existing conversion row in DB and 1 expired at_leads_cache snapshot
+  const storedSettings = {
+    ctv_dashboard_state_v1: {
+      mode: "real",
+      ctvList: [{ id: "c_aa010", name: "AA010", ref: ctvRef, view: ctvView, active: true }],
+      ctvLinkConfig: {
+        trackClicks: true,
+        defaultProject: "vietcredit",
+        projects: {
+          vietcredit: {
+            id: "vietcredit",
+            name: "VietCredit",
+            publisher: "4876420781540702864",
+            campaign: "6997817930567730686",
+            targetUrl: "https://tinvay.vietcredit.com.vn/",
+            enabled: true
+          },
+          tnex: {
+            id: "tnex",
+            name: "TNEX",
+            publisher: "4876420781540702864",
+            campaign: "7091882757562927591",
+            targetUrl: "https://www.tnex.com.vn/",
+            enabled: true
+          }
+        }
+      },
+      policy: {
+        ownerName: "Dasboard Fin",
+        ctvField: "sub2",
+        defaultRisk: "high",
+        atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+        ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
+        projectPolicies: {
+          vietcredit: { mode: "risk_tier", atRates: { low: 2.45, medium: 1.93, high: 1.58 }, ctvRates: { low: 1.8, medium: 1.28, high: 1.0 } },
+          tnex: { mode: "flat_percent", ctvSharePercent: 70 },
+          other: { mode: "flat_percent", ctvSharePercent: 70 }
+        }
+      },
+      leadCtvMap: {}
+    },
+    at_leads_cache: {
+      updated_at: new Date(Date.now() - 120000).toISOString(),
+      expires_at: expiredAt,
+      leads: []
+    }
+  };
+
+  const mockSupabase = http.createServer((req, res) => {
+    const u = new URL(req.url, "http://127.0.0.1");
+    if (u.pathname.includes("app_settings")) {
+      if (req.method === "GET") {
+        const keyParam = u.searchParams.get("key") || "";
+        const key = keyParam.replace(/^eq\./, "");
+        if (key && storedSettings[key]) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify([{ key, value: storedSettings[key] }]));
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify([]));
+        return;
+      }
+      if (req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += c; });
+        req.on("end", () => {
+          try {
+            const parsed = JSON.parse(body);
+            if (parsed && parsed.key) {
+              storedSettings[parsed.key] = parsed.value;
+              if (parsed.key === "at_leads_cache" && parsed.value && parsed.value.expires_at) {
+                savedSnapshotExpiresAt = parsed.value.expires_at;
+              }
+            }
+          } catch (_e) {}
+          res.writeHead(201, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true }));
+        });
+        return;
+      }
+    }
+    if (u.pathname.includes("/rest/v1/conversions")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify([
+        {
+          conversion_id: 500000,
+          order_id: "13*****OLD0",
+          advertiser: "vcredit2026",
+          campaign_id: "6997817930567730686",
+          ctv_ref: ctvRef,
+          sub2: ctvRef,
+          category_id: "High",
+          order_value: 10000000,
+          commission: 158000,
+          status: 1,
+          sales_time: "2026-12-01T10:00:00+07:00"
+        }
+      ]));
+      return;
+    }
+    if (u.pathname.includes("ctvs")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify([{ id: "c_aa010", name: "AA010", ref: ctvRef, view: ctvView, active: true }]));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify([]));
+  });
+
+  await Promise.all([
+    new Promise((r) => mockAt.listen(0, "127.0.0.1", r)),
+    new Promise((r) => mockSupabase.listen(0, "127.0.0.1", r))
+  ]);
+  const atPort = mockAt.address().port;
+  const sbPort = mockSupabase.address().port;
+
+  const child = spawn(process.execPath, ["server.js"], {
+    env: {
+      ...process.env,
+      PORT: "0",
+      AT_BASE: `http://127.0.0.1:${atPort}`,
+      ACCESSTRADE_KEY: "test_server_key_999999",
+      ADMIN_SECRET: secret,
+      SUPABASE_URL: `http://127.0.0.1:${sbPort}`,
+      SUPABASE_KEY: "mock-sb-key"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  let serverPort = null;
+  const started = new Promise((resolve, reject) => {
+    child.stdout.on("data", (d) => {
+      const m = d.toString().match(/http:\/\/localhost:(\d+)/i);
+      if (m && !serverPort) {
+        serverPort = Number(m[1]);
+        resolve();
+      }
+    });
+    child.stderr.on("data", () => {});
+    child.on("error", reject);
+    setTimeout(() => reject(new Error("server.js timed out")), 10000);
+  });
+
+  try {
+    await started;
+
+    // 1. /l/:ref and /l/:ref/tnex must keep sub2 AND add parallel UTM tags without changing the /l/:ref path
+    const vcRedirectRes = await fetch(`http://127.0.0.1:${serverPort}/l/${ctvRef}`, { redirect: "manual" });
+    assert.equal(vcRedirectRes.status, 302);
+    const vcLoc = new URL(vcRedirectRes.headers.get("location"));
+    assert.equal(vcLoc.searchParams.get("sub2"), ctvRef);
+    assert.equal(vcLoc.searchParams.get("utm_campaign"), ctvRef);
+    assert.equal(vcLoc.searchParams.get("utm_source"), ctvRef);
+    assert.equal(vcLoc.searchParams.get("utm_content"), "vietcredit");
+
+    const tnexRedirectRes = await fetch(`http://127.0.0.1:${serverPort}/l/${ctvRef}/tnex`, { redirect: "manual" });
+    assert.equal(tnexRedirectRes.status, 302);
+    const tnexLoc = new URL(tnexRedirectRes.headers.get("location"));
+    assert.equal(tnexLoc.searchParams.get("sub2"), ctvRef);
+    assert.equal(tnexLoc.searchParams.get("utm_campaign"), ctvRef);
+    assert.equal(tnexLoc.searchParams.get("utm_source"), ctvRef);
+    assert.equal(tnexLoc.searchParams.get("utm_content"), "tnex");
+
+    // 2. /api/view/:code refreshes expired snapshot from AT + /v1/order-list EVEN when conversions DB already returned row 500000
+    const beforeCallMs = Date.now();
+    const viewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/${ctvView}`);
+    assert.equal(viewRes.status, 200);
+    const viewJson = await viewRes.json();
+    assert.ok(atTxCalls >= 1, "Expired snapshot must refresh from AccessTrade even with existing conversions DB rows");
+    const ids = viewJson.orders.map((o) => o.id);
+    assert.ok(ids.includes("13*****OLD0"), "Existing Supabase DB order must be preserved, got: " + JSON.stringify(ids));
+    assert.ok(ids.includes("13*****NEW1"), "New VietCredit order with stringified _extra.parameters.pub_sub2 must appear for CTV, got: " + JSON.stringify(ids));
+    assert.ok(
+      ids.some((id) => id.startsWith("099887")),
+      "New TNEX order matched via /v1/order-list utm_source must appear for CTV, got: " + JSON.stringify(ids)
+    );
+
+    // Wait briefly for async saveLeadsSnapshotToSupabase POST and verify 3-minute TTL
+    await new Promise((r) => setTimeout(r, 120));
+    assert.ok(savedSnapshotExpiresAt, "Refreshed snapshot should persist updated expires_at");
+    const ttlMs = new Date(savedSnapshotExpiresAt).getTime() - beforeCallMs;
+    assert.ok(ttlMs > 120000 && ttlMs <= 210000, `Expected ~3m snapshot TTL, got ${ttlMs}ms`);
+
+    // 3. /api/transactions exposes normalized flat sub2/sub4 from stringified _extra for index.html
+    const txRes = await fetch(`http://127.0.0.1:${serverPort}/api/transactions?since=2026-12-01&until=2026-12-04`, {
+      headers: { "x-admin-secret": secret }
+    });
+    assert.equal(txRes.status, 200);
+    const txJson = await txRes.json();
+    const vcTx = txJson.data.find((d) => String(d.conversion_id) === "500001");
+    assert.ok(vcTx);
+    assert.equal(vcTx.sub2, ctvRef);
+    assert.equal(vcTx.sub4, "oneatweb");
+  } finally {
+    child.kill();
+    mockAt.close();
+    mockSupabase.close();
+  }
+});

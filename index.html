@@ -4004,23 +4004,29 @@
         if (lead.subs) {
           var val = lead.subs[field];
           if (val && val !== "—") return String(val).trim();
-          if (field === "sub2" && lead.subs.utm_campaign) return String(lead.subs.utm_campaign).trim();
         }
         if (lead.ctvRef) return String(lead.ctvRef).trim();
-        if (lead.subs && Array.isArray(state.ctvList) && state.ctvList.length > 0) {
-          var fallbackCandidates = [
-            lead.subs.utm_source,
-            lead.subs.utm_medium,
-            lead.subs.utm_content,
-            lead.subs.sub1,
-            lead.subs.sub3,
-            lead.subs.sub4
-          ];
-          for (var i = 0; i < fallbackCandidates.length; i++) {
-            var cand = fallbackCandidates[i] ? String(fallbackCandidates[i]).trim() : "";
-            if (!cand) continue;
-            var matched = findCtvByRef(cand, state.ctvList);
-            if (matched && matched.ref) return String(matched.ref).trim().toLowerCase();
+        if (lead.subs) {
+          if (Array.isArray(state.ctvList) && state.ctvList.length > 0) {
+            var fallbackCandidates = [
+              lead.subs.utm_campaign,
+              lead.subs.utm_source,
+              lead.subs.utm_medium,
+              lead.subs.utm_content,
+              lead.subs.sub1,
+              lead.subs.sub2,
+              lead.subs.sub3,
+              lead.subs.sub4
+            ];
+            for (var i = 0; i < fallbackCandidates.length; i++) {
+              var cand = fallbackCandidates[i] ? String(fallbackCandidates[i]).trim() : "";
+              if (!cand || cand === "—") continue;
+              var matched = findCtvByRef(cand, state.ctvList);
+              if (matched && matched.ref) return String(matched.ref).trim().toLowerCase();
+            }
+          }
+          if (field === "sub2" && lead.subs.utm_campaign && lead.subs.utm_campaign !== "—") {
+            return String(lead.subs.utm_campaign).trim();
           }
         }
         return "";
@@ -7891,6 +7897,21 @@
           ? (lead.productId + (lead.statusDetail && lead.statusDetail !== lead.productId ? " (" + lead.statusDetail + ")" : ""))
           : (lead.statusDetail || lead.statusInfo.fullLabel);
 
+        var trackingTags = [];
+        if (lead.subs && typeof lead.subs === "object") {
+          var trackKeys = ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"];
+          for (var ti = 0; ti < trackKeys.length; ti++) {
+            var tk = trackKeys[ti];
+            var tv = lead.subs[tk] ? String(lead.subs[tk]).trim() : "";
+            if (tv && tv !== "—") {
+              trackingTags.push(tk + "=" + tv);
+            }
+          }
+        }
+        var trackingHtml = trackingTags.length > 0
+          ? '<span style="font-family:monospace;font-size:12px;">' + escapeHtml(trackingTags.join(" · ")) + '</span>'
+          : '<span style="color:#b45309;font-size:12px;">Trống (AT chưa trả về sub/UTM)</span>';
+
         bodyEl.innerHTML =
           '<div>' +
           '<h3 class="order-detail-section-title">Detail</h3>' +
@@ -7907,6 +7928,7 @@
           '<tr><th>Estimation approved date:</th><td>' + escapeHtml(lead.estApprovedDate || "—") + '</td></tr>' +
           '<tr><th>Order value:</th><td>' + escapeHtml(lead.orderValue > 0 ? formatVnd(lead.orderValue) : "0") + '</td></tr>' +
           '<tr><th>Commission:</th><td><strong>' + escapeHtml(formatVnd(lead.commission)) + '</strong></td></tr>' +
+          '<tr><th>Tracking gốc (AT):</th><td>' + trackingHtml + '</td></tr>' +
           '</tbody></table></div>' +
           '<div class="order-detail-products-wrap">' +
           '<table class="order-detail-products-table">' +

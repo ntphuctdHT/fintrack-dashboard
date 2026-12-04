@@ -773,8 +773,8 @@ async function saveLeadsSnapshotToSupabase(leadsList) {
   try {
     const clean = leadsList.slice(0, 2000).map(sanitizeSnapshotLead);
     const now = new Date();
-    // Snapshot TTL: 10 phút (giảm tải 100% việc gọi AccessTrade liên tục)
-    const expires = new Date(now.getTime() + 10 * 60000);
+    // Snapshot TTL: 3 phút (giảm tải AccessTrade nhờ 60s in-memory cache + vẫn tự làm mới nhanh cho CTV)
+    const expires = new Date(now.getTime() + 3 * 60000);
     return await saveSettingsToSupabase({
       cached_at: now.toISOString(),
       expires_at: expires.toISOString(),
@@ -1139,14 +1139,73 @@ function ensureGmt7Iso(rawVal) {
   return Number.isNaN(dt.getTime()) ? null : withOffset;
 }
 
+const AT_TRACKING_KEY_ALIASES = {
+  sub1: ["sub1", "pub_sub1", "aff_sub1", "sub_id1", "subid1"],
+  sub2: ["sub2", "pub_sub2", "aff_sub2", "sub_id2", "subid2", "aff_sub"],
+  sub3: ["sub3", "pub_sub3", "aff_sub3", "sub_id3", "subid3"],
+  sub4: ["sub4", "pub_sub4", "aff_sub4", "sub_id4", "subid4"],
+  utm_source: ["utm_source", "utmsource", "utmSource"],
+  utm_medium: ["utm_medium", "utmmedium", "utmMedium"],
+  utm_campaign: ["utm_campaign", "utmcampaign", "utmCampaign"],
+  utm_content: ["utm_content", "utmcontent", "utmContent"]
+};
+
+function parseAtTrackingContainer(val) {
+  if (!val) return null;
+  if (typeof val === "object" && !Array.isArray(val)) return val;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      } catch (_e) {}
+    }
+  }
+  return null;
+}
+
+function readTrackingAliasFromContainer(container, aliases) {
+  if (!container || typeof container !== "object") return "";
+  for (const alias of aliases) {
+    const val = container[alias];
+    if (val != null) {
+      const s = String(val).trim();
+      if (s && s.toLowerCase() !== "(not set)") return s;
+    }
+  }
+  const lowerAliases = aliases.map((a) => a.toLowerCase());
+  for (const k of Object.keys(container)) {
+    if (lowerAliases.includes(k.toLowerCase())) {
+      const val = container[k];
+      if (val != null) {
+        const s = String(val).trim();
+        if (s && s.toLowerCase() !== "(not set)") return s;
+      }
+    }
+  }
+  return "";
+}
+
 function pickAtTrackingField(item, keyName) {
   if (!item || typeof item !== "object") return "";
-  const extra = item._extra && typeof item._extra === "object" ? item._extra : {};
-  const extraParams = extra.parameters && typeof extra.parameters === "object" ? extra.parameters : {};
-  const params = item.parameters && typeof item.parameters === "object" ? item.parameters : {};
-  const candidates = [item[keyName], extra[keyName], extraParams[keyName], params[keyName]];
-  for (const c of candidates) {
-    if (c != null && String(c).trim() !== "") return String(c).trim();
+  const aliases = AT_TRACKING_KEY_ALIASES[keyName] || [keyName];
+  const parsedExtra = parseAtTrackingContainer(item._extra);
+  const parsedAltExtra = parseAtTrackingContainer(item.extra);
+  const containers = [
+    item,
+    parsedExtra,
+    parsedExtra && parseAtTrackingContainer(parsedExtra.parameters),
+    parsedExtra && parseAtTrackingContainer(parsedExtra.tracking),
+    parsedExtra && parseAtTrackingContainer(parsedExtra.extra),
+    parsedAltExtra,
+    parsedAltExtra && parseAtTrackingContainer(parsedAltExtra.parameters),
+    parseAtTrackingContainer(item.parameters),
+    parseAtTrackingContainer(item.tracking)
+  ];
+  for (const container of containers) {
+    const found = readTrackingAliasFromContainer(container, aliases);
+    if (found) return found;
   }
   return "";
 }
@@ -1505,20 +1564,25 @@ function sanitizeTransactionItemForClient(rawItem) {
   if (detail.deviceType) copy.device_type = detail.deviceType;
   if (detail.browser) copy.browser = detail.browser;
 
-  if (copy._extra && typeof copy._extra === "object") {
-    const cleanedExtra = sanitizeTrackingForStorage({
-      sub1: pickAtTrackingField(rawItem, "sub1"),
-      sub2: pickAtTrackingField(rawItem, "sub2"),
-      sub3: pickAtTrackingField(rawItem, "sub3"),
-      sub4: pickAtTrackingField(rawItem, "sub4"),
-      utm_source: pickAtTrackingField(rawItem, "utm_source"),
-      utm_medium: pickAtTrackingField(rawItem, "utm_medium"),
-      utm_campaign: pickAtTrackingField(rawItem, "utm_campaign"),
-      utm_content: pickAtTrackingField(rawItem, "utm_content"),
-      device_type: detail.deviceType,
-      browser: detail.browser
-    });
-    copy._extra = cleanedExtra;
+  const normalizedTracking = sanitizeTrackingForStorage({
+    sub1: pickAtTrackingField(rawItem, "sub1"),
+    sub2: pickAtTrackingField(rawItem, "sub2"),
+    sub3: pickAtTrackingField(rawItem, "sub3"),
+    sub4: pickAtTrackingField(rawItem, "sub4"),
+    utm_source: pickAtTrackingField(rawItem, "utm_source"),
+    utm_medium: pickAtTrackingField(rawItem, "utm_medium"),
+    utm_campaign: pickAtTrackingField(rawItem, "utm_campaign"),
+    utm_content: pickAtTrackingField(rawItem, "utm_content"),
+    device_type: detail.deviceType,
+    browser: detail.browser
+  });
+  for (const sk of ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+    if (!copy[sk] && normalizedTracking[sk]) {
+      copy[sk] = normalizedTracking[sk];
+    }
+  }
+  if (copy._extra) {
+    copy._extra = normalizedTracking;
   }
   return copy;
 }
@@ -2391,6 +2455,17 @@ async function getCachedTransactions(since, until, accessKey) {
 
 async function getCachedOrdersList(since, until, accessKey) {
   return getCachedEndpointData("orders|", "/v1/order-list", since, until, accessKey);
+}
+
+async function fetchMergedTransactionsAndOrders(since, until, accessKey) {
+  const [txList, orderList] = await Promise.all([
+    getCachedTransactions(since, until, accessKey),
+    getCachedOrdersList(since, until, accessKey).catch(() => [])
+  ]);
+  if (Array.isArray(orderList) && orderList.length > 0) {
+    return mergeOrderListIntoTransactionItems(txList, orderList);
+  }
+  return txList;
 }
 
 async function createAccessTradeTrackingLink({ campaignId, targetUrl, accessKey, extraSubs }) {
@@ -3720,6 +3795,28 @@ function buildFallbackFullSalesLink(cfg, ref, ctvField, projectKey) {
   return "";
 }
 
+function appendParallelUtmToRedirectUrl(destUrlObj, ref, projectKey, ctvField) {
+  if (!destUrlObj || !ref) return destUrlObj;
+  const cleanRef = String(ref).trim();
+  const field = normalizeCtvFieldServer(ctvField);
+  if (cleanRef) {
+    if (!destUrlObj.searchParams.get(field)) {
+      destUrlObj.searchParams.set(field, cleanRef);
+    }
+    if (!destUrlObj.searchParams.get("utm_source")) {
+      destUrlObj.searchParams.set("utm_source", cleanRef);
+    }
+    if (!destUrlObj.searchParams.get("utm_campaign")) {
+      destUrlObj.searchParams.set("utm_campaign", cleanRef);
+    }
+  }
+  const cleanProject = String(projectKey || "").trim().toLowerCase();
+  if (cleanProject && !destUrlObj.searchParams.get("utm_content")) {
+    destUrlObj.searchParams.set("utm_content", cleanProject);
+  }
+  return destUrlObj;
+}
+
 function findSalesLinkForCtv(ctv, reqOrigin, projectKey) {
   const cfg = bridgeState.ctvLinkConfig || {};
   const field = normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField);
@@ -4026,11 +4123,11 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       if (cachedLeads && cachedLeads.length > 0) {
         for (const cl of cachedLeads) snapshotLeads.push(cl);
         bridgeState.syncedLeads = cachedLeads;
-        if (!loadedFromConversionsDb && isExpired && effectiveKey) {
+        if (isExpired && effectiveKey) {
           try {
             const now = new Date();
             const start = new Date(now.getTime() - 29 * 86400000);
-            const rawList = await getCachedTransactions(
+            const rawList = await fetchMergedTransactionsAndOrders(
               formatServerYmdGmt7(start),
               formatServerYmdGmt7(now),
               effectiveKey
@@ -4044,11 +4141,11 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             }
           } catch (_fetchErr) {}
         }
-      } else if (!loadedFromConversionsDb && effectiveKey) {
+      } else if (effectiveKey) {
         try {
           const now = new Date();
           const start = new Date(now.getTime() - 29 * 86400000);
-          const rawList = await getCachedTransactions(
+          const rawList = await fetchMergedTransactionsAndOrders(
             formatServerYmdGmt7(start),
             formatServerYmdGmt7(now),
             effectiveKey
@@ -4347,6 +4444,14 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
             recordRealClick(matchedCtv.ref);
             await Promise.race([triggerClickPersistToSupabase(matchedCtv.ref), sleepMs(450)]);
           }
+
+          const effectiveProjectKey =
+            reqProjectKey ||
+            (bridgeState.ctvLinkConfig && typeof bridgeState.ctvLinkConfig.defaultProject === "string"
+              ? bridgeState.ctvLinkConfig.defaultProject.trim().toLowerCase()
+              : "") ||
+            "vietcredit";
+          appendParallelUtmToRedirectUrl(destObj, matchedCtv.ref, effectiveProjectKey, field);
 
           res.writeHead(302, {
             Location: destObj.toString(),
