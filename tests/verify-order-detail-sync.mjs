@@ -45,6 +45,13 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /class="project-cards-grid"/);
   assert.match(INDEX_HTML, /id="project-panel-tnex" class="project-card project-config-subpanel">/);
   assert.match(INDEX_HTML, /repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(INDEX_HTML, /function ensureMissingShortLinksForCtv/);
+  const agentsRule = fs.readFileSync(path.join(process.cwd(), "AGENTS.md"), "utf8");
+  const protectSkill = fs.readFileSync(path.join(process.cwd(), ".agents", "skills", "protect-sales-links", "SKILL.md"), "utf8");
+  assert.match(agentsRule, /ctvShortLinks/);
+  assert.match(agentsRule, /protect-sales-links/);
+  assert.match(protectSkill, /name:\s*protect-sales-links/);
+  assert.match(protectSkill, /appendParallelUtmToRedirectUrl/);
   assert.match(INDEX_HTML, /Estimation approved date/);
   assert.match(INDEX_HTML, /Rejection reason/);
   assert.match(CTV_VIEW_HTML, /<th>Time<\/th>[\s\S]*?<th>Đơn hàng<\/th>[\s\S]*?<th>Giá trị<\/th>[\s\S]*?<th>Phân loại \(risk\)<\/th>[\s\S]*?<th>Hoa hồng<\/th>/);

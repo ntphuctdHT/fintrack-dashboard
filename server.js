@@ -2188,6 +2188,17 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
   let pagesFetched = 0;
 
   try {
+    if (!Array.isArray(bridgeState.ctvList) || bridgeState.ctvList.length === 0) {
+      const dbCtvs = await getCtvsFromSupabase().catch(() => null);
+      if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
+        bridgeState.ctvList = dbCtvs;
+      } else {
+        const dbSettings = await getSettingsFromSupabase().catch(() => null);
+        if (dbSettings && Array.isArray(dbSettings.ctvList) && dbSettings.ctvList.length > 0) {
+          bridgeState.ctvList = dbSettings.ctvList;
+        }
+      }
+    }
     const allRows = [];
     if (normalizedMode === "incremental") {
       const syncDays = Math.min(30, Math.max(1, Math.round(Number(days) || 7)));
