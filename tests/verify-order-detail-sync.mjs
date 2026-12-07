@@ -38,6 +38,13 @@ test("Order detail sync merges /v1/order-list + composite transaction_id into Su
   assert.match(INDEX_HTML, /<th>Sales time<\/th>[\s\S]*?<th>Order ID<\/th>[\s\S]*?<th>Order Value<\/th>[\s\S]*?<th>Advertiser<\/th>[\s\S]*?<th>Category ID<\/th>[\s\S]*?<th>Commission<\/th>/);
   assert.match(INDEX_HTML, /id="toggle-ctv-assign-label"/);
   assert.match(INDEX_HTML, /function maskPhoneClient/);
+  assert.match(INDEX_HTML, /Thiết lập chung &amp; Nhận diện CTV/);
+  assert.doesNotMatch(INDEX_HTML, /Cấu hình chia hoa hồng CTV/);
+  assert.match(INDEX_HTML, /Điều chỉnh &amp; Thưởng KPI/);
+  assert.doesNotMatch(INDEX_HTML, /Thêm số liệu vào dashboard/);
+  assert.match(INDEX_HTML, /class="project-cards-grid"/);
+  assert.match(INDEX_HTML, /id="project-panel-tnex" class="project-card project-config-subpanel">/);
+  assert.match(INDEX_HTML, /repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(INDEX_HTML, /Estimation approved date/);
   assert.match(INDEX_HTML, /Rejection reason/);
   assert.match(CTV_VIEW_HTML, /<th>Time<\/th>[\s\S]*?<th>Đơn hàng<\/th>[\s\S]*?<th>Giá trị<\/th>[\s\S]*?<th>Phân loại \(risk\)<\/th>[\s\S]*?<th>Hoa hồng<\/th>/);

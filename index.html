@@ -988,6 +988,22 @@
       color: var(--color-primary);
     }
 
+    .policy-compare-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+
+    .policy-general-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+
+    .policy-general-grid .policy-owner-field {
+      grid-column: 1 / -1;
+    }
+
     .policy-two-col {
       display: grid;
       grid-template-columns: 1fr;
@@ -1003,17 +1019,36 @@
 
     .risk-rates-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: var(--space-3);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-2);
+    }
+
+    .risk-rates-grid .field-label {
+      font-size: 12px;
     }
 
     @media (min-width: 640px) {
+      .policy-general-grid {
+        grid-template-columns: 1.3fr 1fr 1fr;
+      }
+
+      .policy-general-grid .policy-owner-field {
+        grid-column: auto;
+      }
+
       .risk-rates-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-3);
       }
 
       .policy-two-col {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 960px) {
+      .policy-compare-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
       }
     }
 
@@ -2428,12 +2463,74 @@
       border-color: var(--c-ink);
     }
 
-    /* ===== PC 2 HÀNG DỌC CHO DANH SÁCH CTV ===== */
+    /* ===== PC 2-3 CỘT DỌC CHO DANH SÁCH CTV & THẺ DỰ ÁN ===== */
+    .project-cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+
+    .project-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--c-border);
+      background-color: var(--c-bg);
+    }
+
+    .project-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--c-border);
+    }
+
+    .project-card-title {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: 700;
+      color: var(--c-ink);
+    }
+
+    .project-status-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--c-border);
+      background-color: var(--c-card);
+      color: var(--c-sub);
+    }
+
+    .project-status-badge.is-ready {
+      background-color: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
+    }
+
+    .project-status-badge.is-pending {
+      background-color: #fffbeb;
+      border-color: #fde68a;
+      color: #b45309;
+    }
+
+    @media (min-width: 960px) {
+      .project-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
+    }
+
     @media (min-width: 768px) {
       #ctv-list-container .lead-list {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--space-3);
+        gap: var(--space-2);
         align-items: start;
       }
 
@@ -2441,12 +2538,23 @@
         border: 1px solid var(--c-border) !important;
         border-radius: 10px;
         background-color: var(--c-card);
-        padding: var(--space-3) var(--space-4);
+        padding: 10px 14px;
         transition: transform var(--transition-fast), border-color var(--transition-fast);
+      }
+
+      #ctv-list-container .lead-row.is-expanded {
+        grid-column: 1 / -1;
       }
 
       #ctv-list-container .lead-row:hover {
         border-color: var(--c-ink) !important;
+      }
+    }
+
+    @media (min-width: 1120px) {
+      #ctv-list-container .lead-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-3);
       }
     }
 
@@ -2736,7 +2844,7 @@
             </button>
             <button type="button" class="sidebar-sub-item" id="sidebar-tab-settings-extra-stats"
               data-tab="settings-extra-stats">
-              <span class="sub-nav-dot"></span>Thêm số liệu vào dashboard CTV
+              <span class="sub-nav-dot"></span>Điều chỉnh &amp; Thưởng KPI
             </button>
           </div>
         </div>
@@ -2917,8 +3025,7 @@
                 Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
                 (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
-                CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">🎁 Điều chỉnh &amp; Thưởng KPI</button>
             </div>
           </div>
 
@@ -2997,25 +3104,24 @@
                 Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
                 (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
-                CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">🎁 Điều chỉnh &amp; Thưởng KPI</button>
             </div>
           </div>
 
           <form class="card settings-form" id="ctv-policy-form" novalidate>
             <div class="policy-group">
               <div class="policy-group-head">
-                <h2 class="policy-subhead" id="ctv-policy-heading">Cấu hình chia hoa hồng CTV</h2>
-                <span class="field-hint">Thiết lập hiển thị và nhận diện mã CTV</span>
+                <h2 class="policy-subhead" id="ctv-policy-heading">Thiết lập chung &amp; Nhận diện CTV</h2>
+                <span class="field-hint">Hiển thị thương hiệu, tham số link và rủi ro mặc định</span>
               </div>
-              <div class="risk-rates-grid">
-                <div class="field-group">
+              <div class="policy-general-grid">
+                <div class="field-group policy-owner-field">
                   <label class="field-label" for="input-owner-name">Tên chủ hiển thị trên trang CTV</label>
                   <input class="text-input" id="input-owner-name" name="ownerName" type="text"
                     placeholder="Dasboard Fin" />
                 </div>
                 <div class="field-group">
-                  <label class="field-label" for="select-ctv-field">Trường chứa mã CTV</label>
+                  <label class="field-label" for="select-ctv-field">Trường mã CTV</label>
                   <select class="select-input" id="select-ctv-field" name="ctvField">
                     <option value="sub1">sub1</option>
                     <option value="sub2">sub2 (mặc định)</option>
@@ -3024,7 +3130,7 @@
                   </select>
                 </div>
                 <div class="field-group">
-                  <label class="field-label" for="select-default-risk">Mức rủi ro mặc định (hồ sơ chưa gán)</label>
+                  <label class="field-label" for="select-default-risk">Rủi ro mặc định</label>
                   <select class="select-input" id="select-default-risk" name="defaultRisk">
                     <option value="high">High (mặc định)</option>
                     <option value="medium">Medium</option>
@@ -3034,6 +3140,7 @@
               </div>
             </div>
 
+            <div class="policy-compare-grid">
             <div class="policy-group" id="section-aff-origin-policy">
               <div class="policy-group-head">
                 <h3 class="policy-subhead">Chính sách Aff gốc</h3>
@@ -3131,6 +3238,7 @@
                 </div>
               </div>
             </div>
+            </div>
 
             <button type="submit" class="primary-btn" id="btn-save-ctv-policy">
               Lưu Chính sách AFF Pub
@@ -3152,8 +3260,7 @@
                 Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
                 (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
-                CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">🎁 Điều chỉnh &amp; Thưởng KPI</button>
             </div>
           </div>
 
@@ -3248,14 +3355,14 @@
           </form>
         </section>
 
-        <!-- MÀN 3D: THÊM SỐ LIỆU VÀO BẢNG DASHBOARD CỘNG TÁC VIÊN -->
+        <!-- MÀN 3D: ĐIỀU CHỈNH & THƯỞNG KPI CỘNG TÁC VIÊN -->
         <section id="panel-settings-extra-stats" class="screen-panel" aria-labelledby="heading-settings-extra-stats"
           hidden>
           <div class="panel-header-row">
             <div>
-              <h1 class="section-heading" id="heading-settings-extra-stats">Thêm số liệu vào dashboard cộng tác viên
+              <h1 class="section-heading" id="heading-settings-extra-stats">Điều chỉnh &amp; Thưởng KPI
               </h1>
-              <p class="section-sub">Cộng thêm số liệu hiển thị cho từng CTV chỉ định mà không ảnh hưởng số liệu gốc</p>
+              <p class="section-sub">Ghi nhận thưởng KPI, bù hồ sơ ngoại tuyến hoặc số dư kỳ trước cho CTV chỉ định</p>
             </div>
             <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang Cài đặt">
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-general">⚙️ Cài đặt</button>
@@ -3263,32 +3370,31 @@
                 Pub</button>
               <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-badges">🏷️ Thẻ số liệu
                 (Badge)</button>
-              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">➕ Thêm số liệu
-                CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-settings-subtab="settings-extra-stats">🎁 Điều chỉnh &amp; Thưởng KPI</button>
             </div>
           </div>
 
           <section class="card settings-form" id="section-ctv-extra-stats" aria-labelledby="extra-stats-heading">
             <div>
-              <h2 class="card-title" id="extra-stats-heading">Thêm số liệu vào bảng dashboard cộng tác viên</h2>
+              <h2 class="card-title" id="extra-stats-heading">Điều chỉnh &amp; Thưởng KPI cho CTV</h2>
               <p class="field-hint">
-                Chọn CTV chỉ định để cộng thêm số liệu hiển thị trên trang dashboard của bạn đó. Dữ liệu gốc đồng bộ từ
+                Chọn CTV cần cộng thêm thưởng KPI hoặc số liệu bù ngoại tuyến vào thẻ tổng quan. Dữ liệu gốc đồng bộ từ
                 AccessTrade không bị thay đổi.
               </p>
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="extra-stats-ctv-select">Chọn CTV chỉ định áp dụng</label>
+              <label class="field-label" for="extra-stats-ctv-select">Chọn CTV áp dụng</label>
               <select class="select-input" id="extra-stats-ctv-select">
                 <option value="">-- Chọn một cộng tác viên --</option>
               </select>
-              <p class="field-hint">Chọn bạn CTV cần điều chỉnh số liệu hiển thị trên dashboard riêng.</p>
+              <p class="field-hint">Chọn CTV để nhập mức thưởng hoặc số liệu điều chỉnh trên trang tổng quan riêng.</p>
             </div>
 
             <div id="extra-stats-fields">
               <p class="field-hint"
                 style="margin-top: 12px; margin-bottom: 6px; font-weight: 700; color: var(--c-ink);">
-                Bảng 6 tiêu chí cộng thêm (Tích chọn để bật và nhập số lượng cộng thêm):
+                Các chỉ tiêu thưởng / điều chỉnh cộng thêm (Tích chọn để bật và nhập giá trị):
               </p>
               <div class="extra-stats-grid">
                 <!-- 1. Tổng hồ sơ -->
@@ -3443,13 +3549,16 @@
                     autocomplete="off" placeholder="https://ten-web-dashboard-cua-ban" />
                   <button type="button" class="secondary-btn" id="btn-use-current-view-base">⚡ Lấy link web này</button>
                 </div>
-                <div class="ctv-guide-box">
-                  <p class="ctv-guide-line">📌 <strong>Dùng làm gì:</strong> Địa chỉ website gốc để tạo link dashboard
-                    riêng cho từng CTV xem hoa hồng và đơn hàng của họ (dạng <code>.../xem/[mã-ctv]</code>).</p>
-                  <p class="ctv-guide-line">📍 <strong>Lấy ở đâu:</strong> Bấm <strong>Lấy link web này</strong> để hệ
-                    thống tự điền theo địa chỉ web hiện tại (chỉ cần sửa khi bạn dùng tên miền riêng hoặc Vercel khác).
-                  </p>
-                </div>
+                <details class="advanced-details">
+                  <summary class="advanced-summary">📌 Hướng dẫn nhanh địa chỉ Dashboard CTV</summary>
+                  <div class="ctv-guide-box" style="margin-top:var(--space-2);">
+                    <p class="ctv-guide-line">📌 <strong>Dùng làm gì:</strong> Địa chỉ website gốc để tạo link dashboard
+                      riêng cho từng CTV xem hoa hồng và đơn hàng của họ (dạng <code>.../xem/[mã-ctv]</code>).</p>
+                    <p class="ctv-guide-line">📍 <strong>Lấy ở đâu:</strong> Bấm <strong>Lấy link web này</strong> để hệ
+                      thống tự điền theo địa chỉ web hiện tại (chỉ cần sửa khi bạn dùng tên miền riêng hoặc Vercel khác).
+                    </p>
+                  </div>
+                </details>
               </div>
 
               <div class="lead-editor-grid">
@@ -3473,24 +3582,20 @@
               </div>
             </div>
 
-            <!-- KHỐI 2: CẤU HÌNH LINK CÁC DỰ ÁN AFFILIATE (ĐA DỰ ÁN) -->
+            <!-- KHỐI 2: CẤU HÌNH LINK CÁC DỰ ÁN AFFILIATE (DẠNG LƯỚI THẺ SONG SONG) -->
             <div class="card settings-form">
-              <div class="panel-header-row" style="margin-bottom:var(--space-2);">
-                <div>
-                  <h2 class="card-title">💼 2. Cấu hình link các dự án Affiliate</h2>
-                  <p class="field-hint">Dán link chiến dịch AccessTrade cho từng dự án để hệ thống tự động gán mã CTV
-                    (sub2) riêng.</p>
-                </div>
-                <div class="ctv-subtabs-nav" id="project-config-tabs" role="tablist" aria-label="Chọn dự án cấu hình">
-                  <button type="button" class="ctv-subtab-btn" data-project-tab="vietcredit" aria-selected="true">💳 1.
-                    VietCredit</button>
-                  <button type="button" class="ctv-subtab-btn" data-project-tab="tnex" aria-selected="false">🏦 2. TNEX
-                    (MSB)</button>
-                </div>
+              <div>
+                <h2 class="card-title">💼 2. Cấu hình link các dự án Affiliate</h2>
+                <p class="field-hint">Mỗi dự án là một thẻ riêng biệt để dễ theo dõi, tách mã và lưu độc lập.</p>
               </div>
 
-              <!-- DỰ ÁN 1: VIETCREDIT -->
-              <div id="project-panel-vietcredit" class="project-config-subpanel">
+              <div class="project-cards-grid">
+              <!-- THẺ DỰ ÁN 1: VIETCREDIT -->
+              <div id="project-panel-vietcredit" class="project-card project-config-subpanel">
+                <div class="project-card-head">
+                  <h3 class="project-card-title">💳 Dự án 1 · VietCredit</h3>
+                  <span class="project-status-badge is-pending" id="status-badge-vietcredit">Chưa cấu hình</span>
+                </div>
                 <div class="field-group">
                   <label class="field-label" for="input-ctv-sample-link">Link chiến dịch VietCredit
                     (AccessTrade)</label>
@@ -3499,13 +3604,7 @@
                       placeholder="https://shorten.asia/... hoặc https://go.isclix.com/deep_link/..." />
                     <button type="button" class="secondary-btn" id="btn-parse-ctv-sample">⚡ Tự tách mã</button>
                   </div>
-                  <div class="ctv-guide-box">
-                    <p class="ctv-guide-line">📌 <strong>Dự án:</strong> Vay tín chấp &amp; Thẻ vay tiêu dùng Tín Việt
-                      (VietCredit).</p>
-                    <p class="ctv-guide-line">📍 <strong>Lấy link:</strong> Vào pub2.accesstrade.vn → Chiến dịch
-                      VietCredit → Bấm <strong>Tạo link rút gọn</strong> → Sao chép dán vào đây và bấm <strong>Tự tách
-                        mã</strong>.</p>
-                  </div>
+                  <p class="field-hint">Vào pub2.accesstrade.vn → Chiến dịch VietCredit → Tạo link rút gọn → Dán vào đây rồi bấm <strong>Tự tách mã</strong>.</p>
                 </div>
 
                 <details class="advanced-details" id="ctv-base-link-details">
@@ -3545,9 +3644,9 @@
                   </div>
                 </details>
                 <div class="project-save-action-row"
-                  style="margin-top:var(--space-3);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
+                  style="margin-top:auto;display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
                   <button type="button" class="primary-btn" id="btn-save-project-vietcredit"
-                    style="min-width:200px;padding:10px 16px;">
+                    style="min-width:190px;padding:10px 16px;">
                     💾 Lưu cấu hình VietCredit
                   </button>
                   <span class="project-save-tip" id="save-tip-vietcredit"
@@ -3555,8 +3654,12 @@
                 </div>
               </div>
 
-              <!-- DỰ ÁN 2: TNEX -->
-              <div id="project-panel-tnex" class="project-config-subpanel" hidden>
+              <!-- THẺ DỰ ÁN 2: TNEX -->
+              <div id="project-panel-tnex" class="project-card project-config-subpanel">
+                <div class="project-card-head">
+                  <h3 class="project-card-title">🏦 Dự án 2 · TNEX (MSB)</h3>
+                  <span class="project-status-badge is-pending" id="status-badge-tnex">Chưa cấu hình</span>
+                </div>
                 <div class="field-group">
                   <label class="field-label" for="input-project-tnex-link">Link chiến dịch TNEX - Ngân hàng MSB
                     (AccessTrade)</label>
@@ -3565,13 +3668,7 @@
                       placeholder="https://shorten.asia/... hoặc https://go.isclix.com/deep_link/..." />
                     <button type="button" class="secondary-btn" id="btn-parse-project-tnex">⚡ Tự tách mã</button>
                   </div>
-                  <div class="ctv-guide-box">
-                    <p class="ctv-guide-line">📌 <strong>Dự án:</strong> Vay tiêu dùng online &amp; Tài khoản Ngân hàng
-                      số TNEX (MSB).</p>
-                    <p class="ctv-guide-line">📍 <strong>Lấy link:</strong> Vào pub2.accesstrade.vn → Chiến dịch TNEX →
-                      Bấm <strong>Tạo link rút gọn</strong> → Sao chép dán vào đây và bấm <strong>Tự tách mã</strong>.
-                    </p>
-                  </div>
+                  <p class="field-hint">Vào pub2.accesstrade.vn → Chiến dịch TNEX → Tạo link rút gọn → Dán vào đây rồi bấm <strong>Tự tách mã</strong>.</p>
                 </div>
 
                 <details class="advanced-details" id="tnex-base-link-details">
@@ -3602,14 +3699,15 @@
                   </div>
                 </details>
                 <div class="project-save-action-row"
-                  style="margin-top:var(--space-3);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
+                  style="margin-top:auto;display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
                   <button type="button" class="primary-btn" id="btn-save-project-tnex"
-                    style="min-width:200px;padding:10px 16px;">
+                    style="min-width:190px;padding:10px 16px;">
                     💾 Lưu cấu hình TNEX
                   </button>
                   <span class="project-save-tip" id="save-tip-tnex"
                     style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -8896,6 +8994,30 @@
           tnexDetailsEl.open = true;
         }
         renderCtvLinkPreviewAndStatus(state.ctvLinkConfig);
+        refreshProjectCardStatusBadges();
+      }
+
+      function refreshProjectCardStatusBadges() {
+        var vcBadge = document.getElementById("status-badge-vietcredit");
+        var tnexBadge = document.getElementById("status-badge-tnex");
+        var hasVc = Boolean(
+          ((document.getElementById("input-ctv-base-link") || {}).value || "").trim() ||
+          (((document.getElementById("input-ctv-publisher") || {}).value || "").trim() &&
+            ((document.getElementById("input-ctv-campaign") || {}).value || "").trim())
+        );
+        var hasTnex = Boolean(
+          ((document.getElementById("input-project-tnex-base-link") || {}).value || "").trim() ||
+          (((document.getElementById("input-project-tnex-publisher") || {}).value || "").trim() &&
+            ((document.getElementById("input-project-tnex-campaign") || {}).value || "").trim())
+        );
+        if (vcBadge) {
+          vcBadge.textContent = hasVc ? "✔ Đã cấu hình" : "Chưa cấu hình";
+          vcBadge.className = "project-status-badge " + (hasVc ? "is-ready" : "is-pending");
+        }
+        if (tnexBadge) {
+          tnexBadge.textContent = hasTnex ? "✔ Đã cấu hình" : "Chưa cấu hình";
+          tnexBadge.className = "project-status-badge " + (hasTnex ? "is-ready" : "is-pending");
+        }
       }
 
       function renderCtvListOnly() {
@@ -8957,7 +9079,7 @@
           var badgeText = ctv.active ? "✔ Đang hoạt động" : "✖ Đã nghỉ";
 
           html +=
-            '<li class="lead-row">' +
+            '<li class="lead-row' + (isExpanded ? " is-expanded" : "") + '">' +
             '<button type="button" class="lead-row-btn" data-ctv-toggle="' +
             escapeHtml(ctv.id) +
             '" aria-expanded="' +
@@ -9883,26 +10005,11 @@
           });
         }
 
-        // Chuyển tab giữa các dự án (VietCredit / TNEX)
-        var projectTabBtns = document.querySelectorAll("#project-config-tabs button[data-project-tab]");
-        projectTabBtns.forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            var targetTab = btn.getAttribute("data-project-tab");
-            projectTabBtns.forEach(function (b) {
-              b.classList.remove("active");
-              b.setAttribute("aria-selected", "false");
-            });
-            btn.classList.add("active");
-            btn.setAttribute("aria-selected", "true");
-            var panels = document.querySelectorAll(".project-config-subpanel");
-            panels.forEach(function (p) {
-              p.hidden = true;
-            });
-            var targetPanel = document.getElementById("project-panel-" + targetTab);
-            if (targetPanel) {
-              targetPanel.hidden = false;
-            }
-          });
+        // Cập nhật trạng thái cấu hình trực quan trên từng thẻ dự án (VietCredit / TNEX)
+        refreshProjectCardStatusBadges();
+        ["input-ctv-base-link", "input-ctv-publisher", "input-ctv-campaign", "input-project-tnex-base-link", "input-project-tnex-publisher", "input-project-tnex-campaign"].forEach(function (fid) {
+          var fel = document.getElementById(fid);
+          if (fel) fel.addEventListener("input", refreshProjectCardStatusBadges);
         });
 
         // Nút Lưu riêng cho dự án VietCredit
