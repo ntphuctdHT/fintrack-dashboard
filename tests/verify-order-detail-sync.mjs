@@ -698,6 +698,17 @@ test("index.html and ctv-view.html client normalization handles Category ID and 
   assert.equal(leadTnexPhone.orderId, "09****378");
   assert.equal(leadTnexPhone.categoryId, "09****378");
 
+  const leadTempReject = idxApi.normalizeLead({
+    conversion_id: "1004",
+    order_id: "0912345678",
+    advertiser: "tnex_vay",
+    product_id: "bi tu choi, cho dang ky lai (temp_reject)",
+    status: 0
+  }, 3);
+  assert.equal(leadTempReject.statusInfo.key, "pending");
+  assert.equal(leadTempReject.statusDetailKey, "temp_rejected");
+  assert.equal(leadTempReject.statusDetail, "⏳ Tạm từ chối (chờ đăng ký lại)");
+
   assert.ok(INDEX_HTML.includes('id="chk-ctv-assign-mode"'), "Orders toolbar must expose the CTV assign toggle checkbox");
   assert.ok(!INDEX_HTML.includes('trackingTags.push("utm_campaign: "'), "Main Advertiser cell must not render utm_campaign debug strings");
   assert.ok(!INDEX_HTML.includes('(isEditingCtv ? "Đóng gán" : (matchedCtv ? "Đổi CTV" : "Gán CTV"))'), "Main Advertiser cell must not render Đổi CTV / Gán CTV buttons by default");
@@ -1129,6 +1140,15 @@ test("Admin loadData merges live AT orders with Supabase conversions, /api/ctv-b
     status: 1,
     sales_time: "2026-11-27T10:00:00+07:00"
   });
+  upsertedConversions.set("710002", {
+    conversion_id: 710002,
+    order_id: "09****378",
+    advertiser: "tnex_vay",
+    ctv_ref: ctvRef,
+    ctv_source: "utm_source",
+    status: 0,
+    sales_time: "2026-12-04T16:26:11+07:00"
+  });
 
   const storedSettings = {
     ctv_dashboard_state_v1: {
@@ -1310,6 +1330,10 @@ test("Admin loadData merges live AT orders with Supabase conversions, /api/ctv-b
     storedSettings.at_leads_cache.expires_at = new Date(Date.now() - 60000).toISOString();
     const viewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/${ctvView}`);
     assert.equal(viewRes.status, 200);
+    const viewJson = await viewRes.json();
+    assert.equal(viewJson.totals.cancelled, 1, "Fresh AT status=2 must immediately override stale status=0 in conversions DB on CTV view");
+    const tnexOrder = viewJson.orders.find((o) => o.id === "09****378");
+    assert.ok(tnexOrder && tnexOrder.status === "cancelled", "TNEX order 710002 must show cancelled immediately on CTV view");
     await new Promise((r) => setTimeout(r, 150));
 
     // 2b. Background upsert must save new order 710002 with utm_source->ctv_ref AND preserve 710001 manual ctv_ref

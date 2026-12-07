@@ -1348,6 +1348,16 @@ function resolveFriendlyProductStatus(rawProductId, statusKey, rejectionReason) 
 
   if (normalized) {
     if (
+      statusKey !== "cancelled" &&
+      (normalized.includes("temp_reject") || normalized.includes("cho dang ky lai"))
+    ) {
+      return {
+        rawProductId: opaque ? "" : raw,
+        statusDetailKey: "temp_rejected",
+        statusDetailLabel: "⏳ Tạm từ chối (chờ đăng ký lại)"
+      };
+    }
+    if (
       normalized.includes("tu choi") ||
       normalized.includes("rejected") ||
       normalized.includes("reject") ||
@@ -3773,11 +3783,19 @@ function isRealHumanClickRequest(req) {
   }
   const ua = String(req.headers["user-agent"] || "");
   if (
-    /(facebookexternalhit|facebot|zalopc|zalo\/|zalobot|zalo-bot|telegrambot|slackbot|whatsapp|discordbot|googlebot|bingbot|twitterbot|linkedinbot|applebot|\bbot\b|\bcrawler\b|\bspider\b)/i.test(
+    /(facebookexternalhit|facebot|zalobot|zalo-bot|zalopreview|telegrambot|slackbot|whatsapp|discordbot|googlebot|bingbot|twitterbot|linkedinbot|applebot|\bbot\b|\bcrawler\b|\bspider\b)/i.test(
       ua
     )
   ) {
     return false;
+  }
+  // Chặn bot xem trước link của Zalo (vd "Zalo/1.0", "ZaloPC") nhưng VẪN ĐẾM khách thật mở link trong app Zalo WebView
+  if (/(zalopc|zalo\/)/i.test(ua)) {
+    const isRealBrowserWebview =
+      /Mozilla\/5\.0/i.test(ua) && /(AppleWebKit|Chrome|Safari|Gecko|Mobile)/i.test(ua);
+    if (!isRealBrowserWebview) {
+      return false;
+    }
   }
   return true;
 }
@@ -4301,22 +4319,36 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
     } catch (_convErr) { }
   }
 
-  // Hợp nhất dữ liệu từ conversions DB + snapshot/memory (khử trùng theo conversionId, ưu tiên conversions DB)
+  // Hợp nhất dữ liệu: ưu tiên snapshotLeads (AccessTrade mới nhất) để trạng thái mới (vd Đã huỷ / Đã duyệt) lên ngay cho CTV,
+  // sau đó mới bổ sung convLeads (lịch sử >29 ngày & giữ lại ctvRef / tracking đã gán từ DB) và memLeads
   const memLeads = Array.isArray(bridgeState.syncedLeads) ? bridgeState.syncedLeads : [];
   const sourceLeads = [];
-  const seenLeadIds = new Set();
+  const indexByKey = new Map();
   const pushUniqueLead = (l) => {
     if (!l || typeof l !== "object") return;
     const cid = l.conversionId != null && String(l.conversionId).trim() !== "" ? String(l.conversionId).trim() : "";
     const dedupKey = cid || ((l.orderId || "") + "|" + (l.timeRaw || "") + "|" + (l.campaignName || ""));
-    if (dedupKey && seenLeadIds.has(dedupKey)) return;
-    if (dedupKey) seenLeadIds.add(dedupKey);
+    if (dedupKey && indexByKey.has(dedupKey)) {
+      const idx = indexByKey.get(dedupKey);
+      const prev = sourceLeads[idx];
+      const mergedSubs = { ...(l.subs || {}), ...(prev.subs || {}) };
+      for (const sk of ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+        if (!prev.subs?.[sk] && l.subs?.[sk]) mergedSubs[sk] = l.subs[sk];
+      }
+      sourceLeads[idx] = {
+        ...prev,
+        ctvRef: prev.ctvRef || l.ctvRef || "",
+        subs: mergedSubs
+      };
+      return;
+    }
+    if (dedupKey) indexByKey.set(dedupKey, sourceLeads.length);
     sourceLeads.push(l);
   };
-  for (const cl of convLeads) pushUniqueLead(cl);
   if (bridgeState.mode !== "demo") {
     for (const sl of snapshotLeads) pushUniqueLead(sl);
   }
+  for (const cl of convLeads) pushUniqueLead(cl);
   for (const ml of memLeads) pushUniqueLead(ml);
 
   const clickInfo = getClickSummaryForRef(ctv.ref);
@@ -4582,7 +4614,7 @@ const server = http.createServer(async (req, res) => {
 
     if (isRealHumanClickRequest(req)) {
       recordRealClick(matchedCtv.ref);
-      await Promise.race([triggerClickPersistToSupabase(matchedCtv.ref), sleepMs(450)]);
+      await Promise.race([triggerClickPersistToSupabase(matchedCtv.ref), sleepMs(1200)]);
     }
 
     const effectiveProjectKey =

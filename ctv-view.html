@@ -1896,13 +1896,13 @@
             var order = filtered[k];
             var stepCls = order.statusDetailKey === "rejected"
               ? "order-step-pill order-step-pill-rejected"
-              : order.statusDetailKey === "form_filled"
+              : (order.statusDetailKey === "form_filled" || order.statusDetailKey === "temp_rejected")
                 ? "order-step-pill order-step-pill-form"
                 : "order-step-pill";
             var showStepInline = Boolean(
               order.statusDetail &&
               order.statusDetail !== order.statusLabel &&
-              (order.statusDetailKey === "form_filled" || order.statusDetailKey === "rejected")
+              (order.statusDetailKey === "form_filled" || order.statusDetailKey === "rejected" || order.statusDetailKey === "temp_rejected")
             );
             var riskCellHtml = order.customerRiskRating
               ? '<span class="order-risk-pill">' + escapeHtml(order.customerRiskRating) + '</span>'

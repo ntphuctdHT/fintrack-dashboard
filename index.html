@@ -4366,6 +4366,12 @@
 
         if (norm) {
           if (
+            statusKey !== "cancelled" &&
+            (norm.indexOf("temp_reject") !== -1 || norm.indexOf("cho dang ky lai") !== -1)
+          ) {
+            return { rawProductId: opaque ? "" : raw, statusDetailKey: "temp_rejected", statusDetail: "⏳ Tạm từ chối (chờ đăng ký lại)" };
+          }
+          if (
             norm.indexOf("tu choi") !== -1 ||
             norm.indexOf("rejected") !== -1 ||
             norm.indexOf("reject") !== -1 ||
@@ -7360,6 +7366,7 @@
           state.lastUpdated = new Date();
           render();
           syncCtvBridgeToServer();
+          fetchCtvClicksFromServer();
           ensureAutoSyncAndPolling(fromSettingsSave);
 
           if (fromSettingsSave) {
@@ -7935,7 +7942,7 @@
           var isTnex = resolveLeadProjectKey(item.campaignName) === "tnex";
           var detailPillClass = item.statusDetailKey === "rejected"
             ? "status-detail-pill status-detail-pill-rejected"
-            : item.statusDetailKey === "form_filled"
+            : (item.statusDetailKey === "form_filled" || item.statusDetailKey === "temp_rejected")
               ? "status-detail-pill status-detail-pill-form"
               : (item.statusDetailKey === "approved" || item.statusDetailKey === "reconciled")
                 ? "status-detail-pill status-detail-pill-approved"

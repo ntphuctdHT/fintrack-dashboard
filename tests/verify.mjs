@@ -1505,6 +1505,19 @@ test("server.js runs standalone without ACCESSTRADE_KEY env, accepts X-AccessTra
     const resyncJson = await resyncRes.json();
     assert.equal(resyncJson.clicksByRef.ab23cd45.total, 1);
 
+    // Real human clicking link inside Zalo in-app WebView (Mozilla/5.0 + browser engine + Zalo/) MUST be counted
+    const zaloWebviewRes = await fetch(`http://127.0.0.1:${serverPort}/l/ab23cd45`, {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Zalo/24.11"
+      }
+    });
+    assert.equal(zaloWebviewRes.status, 302);
+    const afterZaloRes = await fetch(`http://127.0.0.1:${serverPort}/api/ctv-clicks`);
+    const afterZaloJson = await afterZaloRes.json();
+    assert.equal(afterZaloJson.clicksByRef.ab23cd45.total, 2, "Zalo mobile in-app browser human click must be counted");
+
     // Shortening /l/<ref> works with auto/is.gd and rejects accesstrade or mismatched ref
     const shortenBridgeRes = await fetch(`http://127.0.0.1:${serverPort}/api/shorten-link`, {
       method: "POST",
