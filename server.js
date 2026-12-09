@@ -723,6 +723,42 @@ function resolveLeadRefWithFallbackServer(lead, ctvField, ctvRefsSet, leadCtvMap
   return "";
 }
 
+const BUILTIN_CTV_ALIAS_REFS = {
+  r8vjezsk: ["bg84h432"]
+};
+const RETIRED_DUPLICATE_ALIAS_TO_PRIMARY = {
+  bg84h432: "r8vjezsk"
+};
+const RETIRED_VIEW_CODES = new Set([
+  "6as7acnjq8cqs42ygg3y9bqm"
+]);
+
+function normalizeCtvNameKey(name) {
+  return String(name == null ? "" : name).trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function getCtvAllRefs(ctv) {
+  if (!ctv || typeof ctv !== "object") return [];
+  const out = [];
+  const seen = new Set();
+  const addRef = (r) => {
+    const clean = typeof r === "string" ? r.trim().toLowerCase() : "";
+    if (clean && /^[a-z0-9_]{3,40}$/i.test(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  };
+  addRef(ctv.ref);
+  if (Array.isArray(ctv.aliasRefs)) {
+    for (const a of ctv.aliasRefs) addRef(a);
+  }
+  const primaryLower = typeof ctv.ref === "string" ? ctv.ref.trim().toLowerCase() : "";
+  if (primaryLower && Array.isArray(BUILTIN_CTV_ALIAS_REFS[primaryLower])) {
+    for (const a of BUILTIN_CTV_ALIAS_REFS[primaryLower]) addRef(a);
+  }
+  return out;
+}
+
 function sanitizeSnapshotLead(l) {
   const item = l && typeof l === "object" ? l : {};
   const subs = item.subs && typeof item.subs === "object" ? item.subs : {};
@@ -740,6 +776,16 @@ function sanitizeSnapshotLead(l) {
   const apiRiskLevel =
     normalizeRiskTier(item.apiRiskLevel) ||
     normalizeRiskTier(categoryId);
+  const rawStatusKey = String(item.statusKey || "pending");
+  const isConfirmedInt =
+    item.isConfirmed === 1 ||
+    item.isConfirmed === true ||
+    item.is_confirmed === 1 ||
+    item.is_confirmed === true ||
+    rawStatusKey === "confirmed" ||
+    rawStatusKey === "reconciled"
+      ? 1
+      : 0;
   return {
     conversionId: String(item.conversionId || item.conversion_id || ""),
     orderId: cleanOrderRaw ? maskOrderId(cleanOrderRaw) : "",
@@ -748,8 +794,10 @@ function sanitizeSnapshotLead(l) {
       : 0,
     campaignName: String(item.campaignName || item.advertiser || "Sản phẩm tài chính"),
     timeRaw: String(item.timeRaw || item.sales_time || ""),
+    updateTime: ensureGmt7Iso(item.updateTime || item.update_time || item.timeRaw || item.sales_time) || "",
+    isConfirmed: isConfirmedInt,
     commission: Number.isFinite(Number(item.commission)) ? Math.round(Number(item.commission)) : 0,
-    statusKey: String(item.statusKey || "pending"),
+    statusKey: isConfirmedInt === 1 && rawStatusKey !== "cancelled" ? "confirmed" : rawStatusKey,
     ctvRef,
     subs: {
       sub1: typeof subs.sub1 === "string" ? subs.sub1.trim() : "",
@@ -850,6 +898,7 @@ function generateServerViewCode(usedSet) {
 
 async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {}) {
   const existingViewByRef = new Map();
+  const existingAliasesByRef = new Map();
   const usedTokens = new Set();
 
   const collectFromList = (list) => {
@@ -859,9 +908,13 @@ async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {
       const r = String(item.ref).trim().toLowerCase();
       const v = typeof item.view === "string" ? item.view.trim() : "";
       if (r) usedTokens.add(r);
+      if (Array.isArray(item.aliasRefs) && item.aliasRefs.length > 0 && r) {
+        const mergedA = new Set([...(existingAliasesByRef.get(r) || []), ...item.aliasRefs.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean)]);
+        existingAliasesByRef.set(r, Array.from(mergedA));
+      }
       if (v && /^[a-z0-9]{10,40}$/i.test(v)) {
         usedTokens.add(v.toLowerCase());
-        if (!existingViewByRef.has(r)) {
+        if (!existingViewByRef.has(r) && !RETIRED_VIEW_CODES.has(v.toLowerCase())) {
           existingViewByRef.set(r, v);
         }
       }
@@ -889,9 +942,10 @@ async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {
     const refLower = String(c.ref || "").trim().toLowerCase();
     const isActive = c.active !== false;
     let finalView = typeof c.view === "string" ? c.view.trim() : "";
-    if (!isActive) {
+    if (!isActive || RETIRED_VIEW_CODES.has(finalView.toLowerCase())) {
       finalView = "";
-    } else if (!/^[a-z0-9]{10,40}$/i.test(finalView)) {
+    }
+    if (isActive && !/^[a-z0-9]{10,40}$/i.test(finalView)) {
       const preserved = existingViewByRef.get(refLower) || "";
       if (preserved && /^[a-z0-9]{10,40}$/i.test(preserved)) {
         finalView = preserved;
@@ -900,11 +954,22 @@ async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {
         healedAny = true;
       }
     }
-    return {
+    const mergedAliases = new Set([
+      ...(Array.isArray(c.aliasRefs) ? c.aliasRefs : []),
+      ...(existingAliasesByRef.get(refLower) || []),
+      ...(BUILTIN_CTV_ALIAS_REFS[refLower] || [])
+    ].map((x) => String(x || "").trim().toLowerCase()).filter((x) => x && x !== refLower));
+    const nextItem = {
       ...c,
       view: finalView,
       active: isActive
     };
+    if (mergedAliases.size > 0) {
+      nextItem.aliasRefs = Array.from(mergedAliases);
+    } else {
+      delete nextItem.aliasRefs;
+    }
+    return nextItem;
   });
 
   return { list: result, healedAny };
@@ -2364,14 +2429,35 @@ async function runConversionsSync({ mode = "incremental", source = "manual", wee
   }
 }
 
-async function getConversionsFromSupabase({ ctvRef = "", limit = 1000 } = {}) {
+async function getConversionsFromSupabase({ ctvRef = "", aliasRefs = [], limit = 1000 } = {}) {
   const fetcher = SUPABASE_SERVICE_ROLE_KEY ? supabaseServiceFetch : supabaseFetch;
   if (!SUPABASE_URL || (!SUPABASE_SERVICE_ROLE_KEY && !SUPABASE_KEY)) return null;
   const maxRows = Math.min(2000, Math.max(1, Math.round(Number(limit) || 1000)));
   let pathStr = `conversions?select=*&order=sales_time.desc&limit=${maxRows}`;
-  if (ctvRef) {
-    const refSafe = encodeURIComponent(String(ctvRef).trim().toLowerCase());
+  const allRefs = [];
+  const seenRefs = new Set();
+  const addRefFilter = (r) => {
+    const clean = typeof r === "string" ? r.trim().toLowerCase() : "";
+    if (clean && /^[a-z0-9_]{3,40}$/i.test(clean) && !seenRefs.has(clean)) {
+      seenRefs.add(clean);
+      allRefs.push(clean);
+    }
+  };
+  addRefFilter(ctvRef);
+  if (Array.isArray(aliasRefs)) {
+    for (const a of aliasRefs) addRefFilter(a);
+  }
+  if (allRefs.length === 1) {
+    const refSafe = encodeURIComponent(allRefs[0]);
     pathStr = `conversions?or=(ctv_ref.eq.${refSafe},sub2.ilike.${refSafe},utm_campaign.ilike.${refSafe})&select=*&order=sales_time.desc&limit=${maxRows}`;
+  } else if (allRefs.length > 1) {
+    const inList = allRefs.map((r) => encodeURIComponent(r)).join(",");
+    const orParts = [`ctv_ref.in.(${inList})`];
+    for (const r of allRefs) {
+      const rs = encodeURIComponent(r);
+      orParts.push(`sub2.ilike.${rs}`, `utm_campaign.ilike.${rs}`);
+    }
+    pathStr = `conversions?or=(${orParts.join(",")})&select=*&order=sales_time.desc&limit=${maxRows}`;
   }
   const res = await fetcher(pathStr, {
     headers: { Prefer: "count=exact" }
@@ -3862,6 +3948,30 @@ function getClickSummaryForRef(ref) {
   };
 }
 
+function getClickSummaryForCtv(ctv) {
+  const refs = getCtvAllRefs(ctv);
+  if (refs.length <= 1) {
+    return getClickSummaryForRef(refs[0] || (ctv && ctv.ref) || "");
+  }
+  let total = 0;
+  let today = 0;
+  let lastClickAt = "";
+  let lastMs = 0;
+  for (const r of refs) {
+    const sub = getClickSummaryForRef(r);
+    total += sub.total;
+    today += sub.today;
+    if (sub.lastClickAt) {
+      const ms = Date.parse(sub.lastClickAt) || 0;
+      if (ms >= lastMs) {
+        lastMs = ms;
+        lastClickAt = sub.lastClickAt;
+      }
+    }
+  }
+  return { total, today, lastClickAt };
+}
+
 function buildClicksSummaryMap() {
   const out = {};
   const seen = new Set();
@@ -4098,12 +4208,20 @@ function normalizeServerRawTransaction(raw, idx) {
       : item.transaction_value != null && item.transaction_value !== ""
         ? Number(item.transaction_value)
         : Number(item.billing);
+  const isConfInt =
+    item.is_confirmed === true ||
+    Number(item.is_confirmed) === 1 ||
+    String(item.is_confirmed).toLowerCase() === "true"
+      ? 1
+      : 0;
   return {
     conversionId: id,
     orderId: maskOrderId(rawOrderId),
     orderValue: Number.isFinite(rawOrderVal) ? rawOrderVal : 0,
     campaignName: String(campaign),
     timeRaw: String(item.transaction_time || item.sales_time || item.click_time || ""),
+    updateTime: ensureGmt7Iso(item.update_time || item.transaction_time || item.sales_time || item.click_time) || "",
+    isConfirmed: isConfInt,
     commission: Number.isFinite(Number(item.commission)) ? Number(item.commission) : 0,
     statusKey: mapServerLeadStatus(item.status, item.is_confirmed),
     subs,
@@ -4138,12 +4256,21 @@ function normalizeConversionRowToLead(row) {
     },
     subs
   );
+  const isConfInt =
+    row.is_confirmed === true ||
+    Number(row.is_confirmed) === 1 ||
+    String(row.is_confirmed).toLowerCase() === "true"
+      ? 1
+      : 0;
   return {
     conversionId: String(row.conversion_id || ""),
     orderId: maskOrderId(cleanOrderRaw),
     orderValue: Number.isFinite(Number(row.order_value)) ? Number(row.order_value) : 0,
     campaignName: String(row.advertiser || "Sản phẩm tài chính"),
     timeRaw: String(row.sales_time || row.update_time || ""),
+    updateTime: ensureGmt7Iso(row.update_time || row.synced_at || row.sales_time) || "",
+    isConfirmed: isConfInt,
+    ctvSource: typeof row.ctv_source === "string" ? row.ctv_source.trim().toLowerCase() : "",
     commission: Number.isFinite(Number(row.commission)) ? Number(row.commission) : 0,
     statusKey: mapServerLeadStatus(row.status, row.is_confirmed),
     ctvRef: row.ctv_ref ? String(row.ctv_ref).trim().toLowerCase() : (sub2 || utmCampaign).toLowerCase(),
@@ -4227,9 +4354,13 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   const leadRisks = policy.leadRisks || {};
   const leadCtvMap = sanitizeLeadCtvMapServer(policy.leadCtvMap);
   const ctvRefLower = String(ctv.ref || "").trim().toLowerCase();
-  const ctvRefsSet = new Set([ctvRefLower]);
+  const allRefsForCtv = getCtvAllRefs(ctv);
+  if (ctvRefLower && !allRefsForCtv.includes(ctvRefLower)) {
+    allRefsForCtv.unshift(ctvRefLower);
+  }
+  const ctvRefsSet = new Set(allRefsForCtv);
   const assignedConvIdsForCtv = Object.keys(leadCtvMap).filter(
-    (cid) => leadCtvMap[cid] === ctvRefLower && /^\d+$/.test(cid)
+    (cid) => ctvRefsSet.has(leadCtvMap[cid]) && /^\d+$/.test(cid)
   );
 
   const convLeads = [];
@@ -4238,7 +4369,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   const effectiveKey = bridgeState.mode === "demo" ? "" : (bridgeRuntimeKey || ENV_ACCESSTRADE_KEY || (bridgeState && bridgeState.accessKey));
 
   if (bridgeState.mode !== "demo") {
-    // Ưu tiên đọc song song conversions, snapshot cache và lượt click thật mới nhất từ Supabase (hỗ trợ realtime & đồng bộ đầy đủ với Admin)
+    // Ưu tiên đọc song song conversions, snapshot cache và lượt click thật mới nhất từ Supabase (hỗ trợ cả aliasRefs)
     try {
       const assignedFetchPromise = assignedConvIdsForCtv.length > 0 && SUPABASE_URL && (SUPABASE_SERVICE_ROLE_KEY || SUPABASE_KEY)
         ? (SUPABASE_SERVICE_ROLE_KEY ? supabaseServiceFetch : supabaseFetch)(
@@ -4246,11 +4377,15 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
         ).then((r) => (r && r.ok ? r.json().catch(() => []) : [])).catch(() => [])
         : Promise.resolve([]);
 
-      const [convResult, assignedRows, dbCache, dbClickEntry] = await Promise.all([
-        getConversionsFromSupabase({ ctvRef: ctvRefLower, limit: 1000 }).catch(() => null),
+      const clickFetchPromise = Promise.all(
+        allRefsForCtv.map((rKey) => getClickForRefFromSupabase(rKey).then((entry) => ({ ref: rKey, entry })).catch(() => ({ ref: rKey, entry: null })))
+      );
+
+      const [convResult, assignedRows, dbCache, dbClickResults] = await Promise.all([
+        getConversionsFromSupabase({ ctvRef: ctvRefLower, aliasRefs: allRefsForCtv, limit: 1000 }).catch(() => null),
         assignedFetchPromise,
         getLeadsSnapshotFromSupabase().catch(() => null),
-        getClickForRefFromSupabase(ctv.ref).catch(() => null)
+        clickFetchPromise
       ]);
       if (convResult && Array.isArray(convResult.rows) && convResult.rows.length > 0) {
         loadedFromConversionsDb = true;
@@ -4268,10 +4403,14 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
           convLeads.push(leadObj);
         }
       }
-      if (dbClickEntry) {
-        const prevMem = bridgeState.clickStats && bridgeState.clickStats[ctv.ref];
-        if (!prevMem || dbClickEntry.total >= (prevMem.total || 0)) {
-          bridgeState.clickStats[ctv.ref] = dbClickEntry;
+      if (Array.isArray(dbClickResults)) {
+        for (const item of dbClickResults) {
+          if (item && item.entry) {
+            const prevMem = bridgeState.clickStats && bridgeState.clickStats[item.ref];
+            if (!prevMem || item.entry.total >= (prevMem.total || 0)) {
+              bridgeState.clickStats[item.ref] = item.entry;
+            }
+          }
         }
       }
 
@@ -4330,11 +4469,23 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
     } catch (_convErr) { }
   }
 
-  // Hợp nhất dữ liệu: ưu tiên snapshotLeads (AccessTrade mới nhất) để trạng thái mới (vd Đã huỷ / Đã duyệt) lên ngay cho CTV,
-  // sau đó mới bổ sung convLeads (lịch sử >29 ngày & giữ lại ctvRef / tracking đã gán từ DB) và memLeads
+  // Hợp nhất dữ liệu theo conversion_id: bản có update_time mới nhất thắng; is_confirmed = 1 là trạng thái cuối bất biến không bị hạ; giữ nguyên ctv_ref đã gán
   const memLeads = Array.isArray(bridgeState.syncedLeads) ? bridgeState.syncedLeads : [];
   const sourceLeads = [];
   const indexByKey = new Map();
+  const isFinalConfirmedLead = (item) =>
+    Boolean(
+      item &&
+      (Number(item.isConfirmed) === 1 ||
+        item.statusKey === "confirmed" ||
+        item.statusKey === "reconciled")
+    );
+  const getLeadUpdateTimestampMs = (item) => {
+    if (!item || typeof item !== "object") return 0;
+    const rawTs = item.updateTime || item.update_time || item.timeRaw || item.sales_time || "";
+    const parsed = Date.parse(String(rawTs));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
   const pushUniqueLead = (l) => {
     if (!l || typeof l !== "object") return;
     const cid = l.conversionId != null && String(l.conversionId).trim() !== "" ? String(l.conversionId).trim() : "";
@@ -4342,15 +4493,49 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
     if (dedupKey && indexByKey.has(dedupKey)) {
       const idx = indexByKey.get(dedupKey);
       const prev = sourceLeads[idx];
-      const mergedSubs = { ...(l.subs || {}), ...(prev.subs || {}) };
+      const prevTs = getLeadUpdateTimestampMs(prev);
+      const incTs = getLeadUpdateTimestampMs(l);
+      const incomingWins = incTs > prevTs;
+      const winner = incomingWins ? l : prev;
+      const other = incomingWins ? prev : l;
+
+      const mergedSubs = { ...(other.subs || {}), ...(winner.subs || {}) };
       for (const sk of ["sub1", "sub2", "sub3", "sub4", "utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
-        if (!prev.subs?.[sk] && l.subs?.[sk]) mergedSubs[sk] = l.subs[sk];
+        if (!winner.subs?.[sk] && other.subs?.[sk]) mergedSubs[sk] = other.subs[sk];
       }
-      sourceLeads[idx] = {
-        ...prev,
-        ctvRef: prev.ctvRef || l.ctvRef || "",
+
+      const prevManualRef = prev.ctvSource === "manual" && prev.ctvRef ? prev.ctvRef : "";
+      const incManualRef = l.ctvSource === "manual" && l.ctvRef ? l.ctvRef : "";
+      const preservedCtvRef = prevManualRef || incManualRef || prev.ctvRef || l.ctvRef || "";
+
+      const prevConfirmed = isFinalConfirmedLead(prev);
+      const incConfirmed = isFinalConfirmedLead(l);
+      const lockedConfirmed = prevConfirmed || incConfirmed;
+      const confirmedSource = incConfirmed && (!prevConfirmed || incomingWins) ? l : prev;
+
+      const merged = {
+        ...other,
+        ...winner,
+        orderId: winner.orderId || other.orderId || "",
+        orderValue: Number(winner.orderValue) > 0 ? winner.orderValue : (Number(other.orderValue) || 0),
+        categoryId: winner.categoryId || other.categoryId || "",
+        apiRiskLevel: winner.apiRiskLevel || other.apiRiskLevel || "",
+        statusDetail: winner.statusDetail || other.statusDetail || "",
+        statusDetailKey: winner.statusDetailKey || other.statusDetailKey || "",
+        updateTime: getLeadUpdateTimestampMs(winner) >= getLeadUpdateTimestampMs(other) ? (winner.updateTime || other.updateTime || "") : (other.updateTime || winner.updateTime || ""),
+        ctvRef: preservedCtvRef,
+        ctvSource: prev.ctvSource === "manual" ? "manual" : (l.ctvSource === "manual" ? "manual" : (winner.ctvSource || other.ctvSource || "")),
         subs: mergedSubs
       };
+      if (lockedConfirmed) {
+        merged.isConfirmed = 1;
+        merged.statusKey = confirmedSource.statusKey === "reconciled" ? "reconciled" : "confirmed";
+        if (confirmedSource.statusDetailKey === "reconciled" || !merged.statusDetailKey) {
+          merged.statusDetailKey = confirmedSource.statusDetailKey || "reconciled";
+          merged.statusDetail = confirmedSource.statusDetail || "✔✔ Đã đối soát";
+        }
+      }
+      sourceLeads[idx] = merged;
       return;
     }
     if (dedupKey) indexByKey.set(dedupKey, sourceLeads.length);
@@ -4362,7 +4547,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   for (const cl of convLeads) pushUniqueLead(cl);
   for (const ml of memLeads) pushUniqueLead(ml);
 
-  const clickInfo = getClickSummaryForRef(ctv.ref);
+  const clickInfo = getClickSummaryForCtv(ctv);
   const orders = [];
   const totals = {
     clicks: clickInfo.total,
@@ -4377,7 +4562,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
 
   for (const lead of sourceLeads) {
     const leadRefVal = resolveLeadRefWithFallbackServer(lead, ctvField, ctvRefsSet, leadCtvMap);
-    if (leadRefVal !== ctvRefLower) continue;
+    if (!leadRefVal || !ctvRefsSet.has(leadRefVal)) continue;
 
     const status = mapViewOrderStatus(lead.statusKey);
     const leadProjectKey = resolveServerLeadProjectKey(lead.campaignName);
@@ -4413,17 +4598,25 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       ctvComm = computePerOrderCtvComm(ctvRate, atRate);
     }
 
+    const isCommissionApproved = status === "approved" || status === "reconciled";
     totals.total += 1;
     totals[status] += 1;
-    if (status !== "cancelled") {
+    if (isCommissionApproved) {
       totals.commission += ctvComm;
     }
 
     const hasExplicitOrderId = Boolean(lead.orderId && String(lead.orderId).trim() !== "");
-    const rawOrderId = hasExplicitOrderId
-      ? maskOrderId(String(lead.orderId).trim())
-      : String(lead.conversionId || "").trim();
-    const displayOrderId = rawOrderId.includes("****") ? rawOrderId.slice(0, 36) : rawOrderId.slice(0, 6);
+    const rawSourceOrder = hasExplicitOrderId ? String(lead.orderId).trim() : String(lead.conversionId || "").trim();
+    const parsedSourceOrder = parseAccessTradeTransactionString(rawSourceOrder);
+    const cleanSourceToken = parsedSourceOrder.orderIdToken || rawSourceOrder;
+    const maskedOrderCandidate = hasExplicitOrderId
+      ? maskOrderId(cleanSourceToken)
+      : cleanSourceToken;
+    const displayOrderId = maskedOrderCandidate.includes("****")
+      ? maskedOrderCandidate.slice(0, 36)
+      : /^0\d{7,}$/.test(maskedOrderCandidate)
+        ? maskOrderId(maskedOrderCandidate).slice(0, 36)
+        : maskedOrderCandidate.slice(0, 6);
 
     // Ánh xạ Category ID từ dự án VietCredit (hoặc dự án có risk tier) sang Customer Risk Rating cho trang CTV
     const riskCapitalized = effectiveRiskKey
@@ -4435,18 +4628,20 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
         ? ""
         : (riskCapitalized || (rawCatNorm && rawCatNorm !== "None" ? rawCatNorm : ""));
 
-    orders.push({
+    // DTO cho CTV: chỉ dựng từ danh sách trường cho phép (không lộ order_id gốc chưa che hay commission gốc của PUB)
+    const allowlistedOrderDto = {
       id: displayOrderId,
       campaign: String(lead.campaignName || "Sản phẩm tài chính"),
       order_value: Number.isFinite(Number(lead.orderValue)) ? Number(lead.orderValue) : 0,
       time: String(lead.timeRaw || ""),
       category_id: customerRiskRating,
       customer_risk_rating: customerRiskRating,
-      commission: status === "cancelled" ? 0 : ctvComm,
+      commission: isCommissionApproved ? ctvComm : 0,
       status,
       status_detail: String(lead.statusDetail || ""),
       status_detail_key: String(lead.statusDetailKey || "")
-    });
+    };
+    orders.push(allowlistedOrderDto);
   }
 
   const cfg = bridgeState.ctvLinkConfig || {};
@@ -4537,12 +4732,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     const rawRefLower = rawRef.toLowerCase();
-    const existingCtv = bridgeState.ctvList.find(
-      (c) => c && (
-        String(c.ref || "").toLowerCase() === rawRefLower ||
-        String(c.view || "").toLowerCase() === rawRefLower
-      )
-    );
+    const findMatchedInList = (list) =>
+      (Array.isArray(list) ? list : []).find(
+        (c) =>
+          c &&
+          (String(c.ref || "").toLowerCase() === rawRefLower ||
+            getCtvAllRefs(c).includes(rawRefLower) ||
+            (String(c.view || "").toLowerCase() === rawRefLower && !RETIRED_VIEW_CODES.has(rawRefLower)))
+      );
+    const existingCtv = findMatchedInList(bridgeState.ctvList);
     if (existingCtv && existingCtv.active === false) {
       res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       res.end("<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Link tạm ngừng</title><body style='font-family:system-ui,sans-serif;padding:24px;max-width:480px;margin:0 auto'><h1>Link bán hàng chưa sẵn sàng</h1><p>Mã cộng tác viên này đã ngừng hoạt động. Vui lòng liên hệ người quản lý.</p></body></html>");
@@ -4552,13 +4750,14 @@ const server = http.createServer(async (req, res) => {
     let matchedCtv = existingCtv && existingCtv.active !== false ? existingCtv : null;
 
     if (!matchedCtv && bridgeState.mode !== "demo") {
-      const dbCtv = await getCtvByRefFromSupabase(rawRef);
+      const primaryRefForAlias = RETIRED_DUPLICATE_ALIAS_TO_PRIMARY[rawRefLower] || rawRef;
+      const dbCtv = await getCtvByRefFromSupabase(primaryRefForAlias);
       if (dbCtv && dbCtv.active) {
         matchedCtv = dbCtv;
         bridgeState.ctvList.push(dbCtv);
       }
     }
-    if (!matchedCtv && bridgeState.mode !== "demo") {
+    if (!matchedCtv && bridgeState.mode !== "demo" && !RETIRED_VIEW_CODES.has(rawRefLower)) {
       const dbCtvByView = await getCtvByViewCodeFromSupabase(rawRef);
       if (dbCtvByView && dbCtvByView.active) {
         matchedCtv = dbCtvByView;
@@ -4571,7 +4770,11 @@ const server = http.createServer(async (req, res) => {
       if (dbSettingsForCtv && Array.isArray(dbSettingsForCtv.ctvList)) {
         for (const sc of dbSettingsForCtv.ctvList) {
           if (!sc) continue;
-          if (String(sc.ref || "").toLowerCase() === rawRefLower || String(sc.view || "").toLowerCase() === rawRefLower) {
+          if (
+            String(sc.ref || "").toLowerCase() === rawRefLower ||
+            getCtvAllRefs(sc).includes(rawRefLower) ||
+            (String(sc.view || "").toLowerCase() === rawRefLower && !RETIRED_VIEW_CODES.has(rawRefLower))
+          ) {
             if (sc.active !== false) {
               matchedCtv = sc;
             }
@@ -4591,8 +4794,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    const outboundRef = getCtvAllRefs(matchedCtv).includes(rawRefLower) ? rawRefLower : matchedCtv.ref;
     const field = normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField);
-    let destUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig || {}, matchedCtv.ref, field, reqProjectKey);
+    let destUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig || {}, outboundRef, field, reqProjectKey);
     let destObj = null;
     try {
       destObj = destUrl ? new URL(destUrl) : null;
@@ -4606,7 +4810,7 @@ const server = http.createServer(async (req, res) => {
       if (dbSettingsForLink && dbSettingsForLink.ctvLinkConfig) {
         bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, dbSettingsForLink.ctvLinkConfig, false);
         if (dbSettingsForLink.policy) bridgeState.policy = { ...bridgeState.policy, ...dbSettingsForLink.policy };
-        const retryUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig, matchedCtv.ref,
+        const retryUrl = buildFallbackFullSalesLink(bridgeState.ctvLinkConfig, outboundRef,
           normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField), reqProjectKey);
         try {
           const retryObj = retryUrl ? new URL(retryUrl) : null;
@@ -4624,8 +4828,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (isRealHumanClickRequest(req)) {
-      recordRealClick(matchedCtv.ref);
-      await Promise.race([triggerClickPersistToSupabase(matchedCtv.ref), sleepMs(1200)]);
+      recordRealClick(outboundRef);
+      await Promise.race([triggerClickPersistToSupabase(outboundRef), sleepMs(1200)]);
     }
 
     const effectiveProjectKey =
@@ -4634,7 +4838,7 @@ const server = http.createServer(async (req, res) => {
         ? bridgeState.ctvLinkConfig.defaultProject.trim().toLowerCase()
         : "") ||
       "vietcredit";
-    appendParallelUtmToRedirectUrl(destObj, matchedCtv.ref, effectiveProjectKey, field);
+    appendParallelUtmToRedirectUrl(destObj, outboundRef, effectiveProjectKey, field);
 
     res.writeHead(302, {
       Location: destObj.toString(),
@@ -4665,6 +4869,20 @@ const server = http.createServer(async (req, res) => {
         if (fetchedSettings.ctvLinkConfig) bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, fetchedSettings.ctvLinkConfig, false);
         if (fetchedSettings.ctvShortLinks) bridgeState.ctvShortLinks = mergeShortLinksImmutable(fetchedSettings.ctvShortLinks, bridgeState.ctvShortLinks);
         if (fetchedSettings.legacyViews) bridgeState.legacyViews = mergeLegacyViewsMaps(fetchedSettings.legacyViews, bridgeState.legacyViews);
+        if (Array.isArray(fetchedSettings.ctvList) && Array.isArray(ctvList)) {
+          const aliasFromSettings = new Map();
+          for (const sc of fetchedSettings.ctvList) {
+            if (sc && sc.ref && Array.isArray(sc.aliasRefs) && sc.aliasRefs.length > 0) {
+              aliasFromSettings.set(String(sc.ref).trim().toLowerCase(), sc.aliasRefs);
+            }
+          }
+          ctvList = ctvList.map((c) => {
+            if (!c || !c.ref) return c;
+            const rKey = String(c.ref).trim().toLowerCase();
+            const foundAliases = aliasFromSettings.get(rKey);
+            return foundAliases && foundAliases.length > 0 ? { ...c, aliasRefs: foundAliases } : c;
+          });
+        }
         if (fetchedSettings.accessKey) {
           hasAccessKeyOnServer = true;
           if (!bridgeRuntimeKey) {
@@ -4683,12 +4901,21 @@ const server = http.createServer(async (req, res) => {
     } catch (_e) { }
 
     // Tuyệt đối không trả accessKey hay mã xem bí mật (view) qua /api/admin/bootstrap
-    const sanitizedCtvList = (Array.isArray(ctvList) ? ctvList : []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      ref: c.ref,
-      active: c.active !== false
-    }));
+    const sanitizedCtvList = [];
+    for (const c of (Array.isArray(ctvList) ? ctvList : [])) {
+      if (!c || !c.ref) continue;
+      const rLower = String(c.ref).trim().toLowerCase();
+      if (RETIRED_DUPLICATE_ALIAS_TO_PRIMARY[rLower]) continue;
+      const aliases = getCtvAllRefs(c).filter((a) => a !== rLower);
+      const rowOut = {
+        id: c.id,
+        name: c.name,
+        ref: c.ref,
+        active: c.active !== false
+      };
+      if (aliases.length > 0) rowOut.aliasRefs = aliases;
+      sanitizedCtvList.push(rowOut);
+    }
 
     let sanitizedSettings = null;
     if (dbSettings && typeof dbSettings === "object") {
@@ -4938,21 +5165,62 @@ const server = http.createServer(async (req, res) => {
     }
 
     const cleanCtvListRaw = [];
+    const incomingAliasMap = new Map();
     if (Array.isArray(body.ctvList)) {
       for (const c of body.ctvList) {
         if (!c || typeof c !== "object") continue;
         const ref = typeof c.ref === "string" ? c.ref.trim() : "";
+        const refLower = ref.toLowerCase();
         const view = typeof c.view === "string" ? c.view.trim() : "";
         const name = typeof c.name === "string" ? c.name.trim().slice(0, 40) : "";
         if (!name || !/^[a-z0-9]{4,20}$/.test(ref)) continue;
-        cleanCtvListRaw.push({
+        const foldedPrimary = RETIRED_DUPLICATE_ALIAS_TO_PRIMARY[refLower];
+        if (foldedPrimary) {
+          if (!incomingAliasMap.has(foldedPrimary)) incomingAliasMap.set(foldedPrimary, new Set());
+          incomingAliasMap.get(foldedPrimary).add(refLower);
+          continue;
+        }
+        const entry = {
           id: String(c.id || ref),
           name,
           ref,
-          view: c.active !== false && /^[a-z0-9]{10,40}$/.test(view) ? view : "",
+          view: c.active !== false && /^[a-z0-9]{10,40}$/.test(view) && !RETIRED_VIEW_CODES.has(view.toLowerCase()) ? view : "",
           active: c.active !== false
-        });
+        };
+        if (Array.isArray(c.aliasRefs) && c.aliasRefs.length > 0) {
+          entry.aliasRefs = c.aliasRefs.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
+        }
+        cleanCtvListRaw.push(entry);
       }
+      for (const item of cleanCtvListRaw) {
+        const extraAliases = incomingAliasMap.get(String(item.ref || "").toLowerCase());
+        if (extraAliases && extraAliases.size > 0) {
+          item.aliasRefs = Array.from(new Set([...(item.aliasRefs || []), ...extraAliases]));
+        }
+      }
+    }
+
+    // Chặn tạo mới bản ghi trùng tên với CTV đã có sẵn (nhưng vẫn cho phép đồng bộ danh sách cũ đang tồn tại)
+    const existingKnownRefs = new Set(
+      (Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : [])
+        .map((c) => (c && c.ref ? String(c.ref).trim().toLowerCase() : ""))
+        .filter(Boolean)
+    );
+    const seenIncomingNames = new Map();
+    for (const item of cleanCtvListRaw) {
+      const nKey = normalizeCtvNameKey(item.name);
+      const rKey = String(item.ref || "").toLowerCase();
+      if (!nKey) continue;
+      if (seenIncomingNames.has(nKey)) {
+        const prevRef = seenIncomingNames.get(nKey);
+        if (!existingKnownRefs.has(rKey) || !existingKnownRefs.has(prevRef)) {
+          sendJson(res, 409, {
+            error: `Biệt danh/Mã CTV '${item.name}' bị trùng lặp giữa '${prevRef}' và '${item.ref}'.`
+          });
+          return;
+        }
+      }
+      seenIncomingNames.set(nKey, rKey);
     }
 
     const targetModePre = body.mode === "demo" ? "demo" : "real";
@@ -5165,8 +5433,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     const viewCode = decodeURIComponent(pathname.slice("/api/view/".length)).trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,64}$/i.test(viewCode)) {
-      sendJson(res, 404, { error: "Link không hợp lệ." });
+    if (!/^[a-z0-9_]{3,64}$/i.test(viewCode) || RETIRED_VIEW_CODES.has(viewCode)) {
+      sendJson(res, 404, { error: "Link không hợp lệ hoặc đã ngừng sử dụng." });
       return;
     }
 

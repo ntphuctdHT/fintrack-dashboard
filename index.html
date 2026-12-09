@@ -5053,6 +5053,68 @@
         throw new Error("Không thể tạo mã CTV duy nhất, vui lòng thử lại.");
       }
 
+      var BUILTIN_CTV_ALIASES_CLIENT = {
+        r8vjezsk: ["bg84h432"]
+      };
+      var RETIRED_DUPLICATE_ALIAS_TO_PRIMARY_CLIENT = {
+        bg84h432: "r8vjezsk"
+      };
+
+      function normalizeCtvNameClient(name) {
+        return String(name == null ? "" : name).trim().toLowerCase().replace(/\s+/g, " ");
+      }
+
+      function getCtvAliasesClient(ctvOrRef) {
+        var out = [];
+        var seen = {};
+        function addR(r) {
+          var clean = String(r == null ? "" : r).trim().toLowerCase();
+          if (clean && !seen[clean]) {
+            seen[clean] = true;
+            out.push(clean);
+          }
+        }
+        if (ctvOrRef && typeof ctvOrRef === "object") {
+          addR(ctvOrRef.ref);
+          if (Array.isArray(ctvOrRef.aliasRefs)) {
+            for (var ai = 0; ai < ctvOrRef.aliasRefs.length; ai++) addR(ctvOrRef.aliasRefs[ai]);
+          }
+          var pKey = String(ctvOrRef.ref || "").trim().toLowerCase();
+          if (pKey && BUILTIN_CTV_ALIASES_CLIENT[pKey]) {
+            for (var bi = 0; bi < BUILTIN_CTV_ALIASES_CLIENT[pKey].length; bi++) {
+              addR(BUILTIN_CTV_ALIASES_CLIENT[pKey][bi]);
+            }
+          }
+        } else {
+          addR(ctvOrRef);
+        }
+        return out;
+      }
+
+      function getClickSummaryClient(ctv) {
+        var refs = getCtvAliasesClient(ctv);
+        var statsMap = state.ctvClicks && typeof state.ctvClicks === "object" ? state.ctvClicks : {};
+        var total = 0;
+        var today = 0;
+        var lastClickAt = "";
+        var lastMs = 0;
+        for (var i = 0; i < refs.length; i++) {
+          var entry = statsMap[refs[i]];
+          if (!entry || typeof entry !== "object") continue;
+          total += Math.max(0, Math.round(Number(entry.total) || 0));
+          today += Math.max(0, Math.round(Number(entry.today) || 0));
+          if (entry.lastClickAt) {
+            var dt = parseVietnamTime(entry.lastClickAt);
+            var ms = dt ? dt.getTime() : 0;
+            if (ms >= lastMs) {
+              lastMs = ms;
+              lastClickAt = entry.lastClickAt;
+            }
+          }
+        }
+        return { total: total, today: today, lastClickAt: lastClickAt };
+      }
+
       function createCtvRecord(nickname, existingList) {
         var cleanName = String(nickname == null ? "" : nickname).trim();
         if (!cleanName) {
@@ -5060,6 +5122,17 @@
         }
         if (cleanName.length > 40) {
           cleanName = cleanName.slice(0, 40);
+        }
+
+        var nameKey = normalizeCtvNameClient(cleanName);
+        var list = Array.isArray(existingList) ? existingList : [];
+        for (var i = 0; i < list.length; i++) {
+          var ex = list[i];
+          if (ex && normalizeCtvNameClient(ex.name) === nameKey) {
+            throw new Error(
+              "Mã/Biệt danh CTV '" + cleanName + "' đã tồn tại (" + (ex.ref || "") + "). Không thể tạo trùng."
+            );
+          }
         }
 
         var used = collectUsedCtvTokens(existingList);
@@ -5082,23 +5155,33 @@
       function findCtvByRef(refValue, ctvList) {
         var key = String(refValue || "").trim().toLowerCase();
         if (!key) return null;
+        var mappedPrimary = RETIRED_DUPLICATE_ALIAS_TO_PRIMARY_CLIENT[key] || key;
         var list = Array.isArray(ctvList) ? ctvList : state.ctvList;
         for (var i = 0; i < list.length; i++) {
-          if (list[i] && String(list[i].ref || "").toLowerCase() === key) {
+          if (!list[i]) continue;
+          var rLower = String(list[i].ref || "").toLowerCase();
+          if (rLower === key || rLower === mappedPrimary) {
             return list[i];
           }
+          var aliases = getCtvAliasesClient(list[i]);
+          if (aliases.indexOf(key) !== -1) return list[i];
         }
         return null;
       }
 
-      function countLeadsForCtv(refValue, leads) {
-        var key = String(refValue || "").trim().toLowerCase();
-        if (!key) return 0;
+      function countLeadsForCtv(refOrCtv, leads) {
+        var refs = getCtvAliasesClient(refOrCtv);
+        if (refs.length === 0) return 0;
+        var refLookup = {};
+        for (var ri = 0; ri < refs.length; ri++) refLookup[refs[ri]] = true;
         var list = Array.isArray(leads) ? leads : [];
         var count = 0;
         for (var i = 0; i < list.length; i++) {
           var sub2 = list[i] && list[i].subs ? String(list[i].subs.sub2 || "").trim().toLowerCase() : "";
-          if (sub2 && sub2 === key) {
+          var utmCamp = list[i] && list[i].subs ? String(list[i].subs.utm_campaign || "").trim().toLowerCase() : "";
+          var explicitRef = list[i] && list[i].ctvRef ? String(list[i].ctvRef).trim().toLowerCase() : "";
+          var matchCode = sub2 || utmCamp || explicitRef;
+          if (matchCode && refLookup[matchCode]) {
             count += 1;
           }
         }
@@ -5963,6 +6046,7 @@
         var seenIds = {};
         var seenRefs = {};
         var seenViews = {};
+        var seenNames = {};
         var sanitized = [];
 
         for (var i = 0; i < rawList.length; i++) {
@@ -5984,6 +6068,11 @@
           if (!name || name.length > 40) {
             return { ok: false, error: "Biệt danh ở mục " + (i + 1) + " phải từ 1 đến 40 ký tự." };
           }
+          var nameNormKey = normalizeCtvNameClient(name);
+          if (seenNames[nameNormKey]) {
+            return { ok: false, error: "Biệt danh/Mã CTV '" + name + "' ở mục " + (i + 1) + " bị trùng lặp." };
+          }
+          seenNames[nameNormKey] = true;
           if (!/^[a-z0-9]+$/.test(ref)) {
             return {
               ok: false,
@@ -6958,14 +7047,30 @@
               );
               var hasUpdates = false;
               if (Array.isArray(data.ctvList) && data.ctvList.length > 0) {
+                var retiredAliasLookup = {};
+                Object.keys(RETIRED_DUPLICATE_ALIAS_TO_PRIMARY_CLIENT).forEach(function (rk) {
+                  retiredAliasLookup[rk] = true;
+                });
+                for (var ci = 0; ci < data.ctvList.length; ci++) {
+                  var cAliases = data.ctvList[ci] && Array.isArray(data.ctvList[ci].aliasRefs) ? data.ctvList[ci].aliasRefs : [];
+                  for (var ai2 = 0; ai2 < cAliases.length; ai2++) {
+                    var ak = String(cAliases[ai2] || "").trim().toLowerCase();
+                    if (ak) retiredAliasLookup[ak] = true;
+                  }
+                }
                 var map = new Map();
                 for (var i = 0; i < state.ctvList.length; i++) {
                   var localItem = state.ctvList[i];
-                  if (localItem && localItem.ref) map.set(localItem.ref, localItem);
+                  if (localItem && localItem.ref) {
+                    var lr = String(localItem.ref).trim().toLowerCase();
+                    if (!retiredAliasLookup[lr]) map.set(localItem.ref, localItem);
+                  }
                 }
                 for (var j = 0; j < data.ctvList.length; j++) {
                   var cloudItem = data.ctvList[j];
                   if (cloudItem && cloudItem.ref) {
+                    var cr = String(cloudItem.ref).trim().toLowerCase();
+                    if (retiredAliasLookup[cr]) continue;
                     var existing = map.get(cloudItem.ref);
                     map.set(cloudItem.ref, existing ? Object.assign({}, existing, cloudItem) : cloudItem);
                   }
@@ -9070,22 +9175,33 @@
           state.ctvLinkConfig.trackClicks === true &&
           normalizeSalesLinkMode(state.ctvLinkConfig.salesLinkMode) !== "short_accesstrade";
 
+        var dupNameCounts = {};
+        for (var dnIdx = 0; dnIdx < state.ctvList.length; dnIdx++) {
+          var dnItem = state.ctvList[dnIdx];
+          if (dnItem && dnItem.name) {
+            var dnKey = normalizeCtvNameClient(dnItem.name);
+            dupNameCounts[dnKey] = (dupNameCounts[dnKey] || 0) + 1;
+          }
+        }
+
         var html = '<ul class="lead-list">';
         for (var i = 0; i < filtered.length; i++) {
           var ctv = filtered[i];
           var isExpanded = state.expandedCtvId === ctv.id;
-          var leadCount = countLeadsForCtv(ctv.ref, state.leads);
-          var clickInfo =
-            state.ctvClicks && state.ctvClicks[ctv.ref] && typeof state.ctvClicks[ctv.ref] === "object"
-              ? state.ctvClicks[ctv.ref]
-              : { total: 0, today: 0, lastClickAt: "" };
-          var clickTotal = Math.max(0, Math.round(Number(clickInfo.total) || 0));
-          var clickToday = Math.max(0, Math.round(Number(clickInfo.today) || 0));
+          var leadCount = countLeadsForCtv(ctv, state.leads);
+          var clickInfo = getClickSummaryClient(ctv);
+          var clickTotal = clickInfo.total;
+          var clickToday = clickInfo.today;
           var lastClickText = clickInfo.lastClickAt
             ? formatVietnamDateTime(parseVietnamTime(clickInfo.lastClickAt))
             : "Chưa có";
-          var badgeClass = ctv.active ? "status-label status-confirmed" : "status-label status-cancelled";
-          var badgeText = ctv.active ? "✔ Đang hoạt động" : "✖ Đã nghỉ";
+          var isDuplicateName = Boolean(ctv.name && dupNameCounts[normalizeCtvNameClient(ctv.name)] > 1);
+          var badgeClass = isDuplicateName
+            ? "status-label status-cancelled"
+            : (ctv.active ? "status-label status-confirmed" : "status-label status-cancelled");
+          var badgeText = isDuplicateName
+            ? "⚠ Trùng tên (" + ctv.ref + ")"
+            : (ctv.active ? "✔ Đang hoạt động" : "✖ Đã nghỉ");
 
           html +=
             '<li class="lead-row' + (isExpanded ? " is-expanded" : "") + '">' +

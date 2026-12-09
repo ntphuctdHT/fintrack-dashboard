@@ -1363,3 +1363,246 @@ test("Admin loadData merges live AT orders with Supabase conversions, /api/ctv-b
     mockSupabase.close();
   }
 });
+
+test("Duplicate CTV name is blocked, AA037 retired view ePUCDgql stays 404 while /l/bg84h432 merges into N38BpSjw, and buildCtvViewPayload locks is_confirmed=1 & newest update_time", async () => {
+  // 1. Client unit check: createCtvRecord & validateImportedCtvList block duplicate CTV names
+  const scriptMatch = INDEX_HTML.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch);
+  const idxCtx = vm.createContext({
+    window: {
+      location: { protocol: "https:", origin: "https://fintrack.example.com" },
+      crypto: globalThis.crypto,
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      addEventListener() {},
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 0
+    },
+    crypto: globalThis.crypto,
+    document: {
+      visibilityState: "visible",
+      documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute: () => "" },
+      getElementById: () => ({ addEventListener() {}, value: "", style: {}, classList: { toggle() {} }, querySelector: () => null, querySelectorAll: () => [] }),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener() {}
+    },
+    navigator: {},
+    localStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    Intl, Date, Number, String, Array, Object, Math, URL, URLSearchParams, JSON, encodeURIComponent, decodeURIComponent, Set, Map, RegExp
+  });
+  const hook = scriptMatch[1].replace(
+    "applyBranding();",
+    "globalThis.__CTV_GUARD_API__ = { createCtvRecord, parseAndValidateCtvBackup, getClickSummaryClient }; return;"
+  );
+  vm.runInContext(hook, idxCtx);
+  const { createCtvRecord, parseAndValidateCtvBackup } = idxCtx.__CTV_GUARD_API__;
+
+  const existingCtvs = [
+    createCtvRecord("AA037", [])
+  ];
+  assert.throws(
+    () => createCtvRecord("aa037  ", existingCtvs),
+    /đã tồn tại/,
+    "Duplicate normalized CTV nickname must be rejected"
+  );
+  const dupImportCheck = parseAndValidateCtvBackup(JSON.stringify([
+    { id: "ctv_1", name: "AA037", ref: "r8vjezsk", active: true, view: "5r7u7bcgrrnuu5h7qe6b4hfb", created: "2026-12-06T11:27:08Z" },
+    { id: "ctv_2", name: "aa037", ref: "bg84h432", active: true, view: "6as7acnjq8cqs42ygg3y9bqm", created: "2026-12-07T10:27:18Z" }
+  ]));
+  assert.equal(dupImportCheck.ok, false, "Import list with duplicate CTV names must be rejected");
+
+  // 2. Server test: retired view blocked, alias ref keeps working & merges, is_confirmed=1 + update_time win, pending not counted in total commission
+  const secret = "test-aa037-merge-secret";
+  const ctvPrimaryRef = "r8vjezsk";
+  const ctvAliasRef = "bg84h432";
+  const ctvKeepView = "5r7u7bcgrrnuu5h7qe6b4hfb";
+  const ctvRetiredView = "6as7acnjq8cqs42ygg3y9bqm";
+
+  const mockConversions = [
+    {
+      conversion_id: 880001,
+      order_id: "14156695GMQ",
+      order_value: 20000000,
+      advertiser: "vcredit2026",
+      sales_time: "2026-12-09T09:59:05+07:00",
+      update_time: "2026-12-09T11:30:00+07:00",
+      commission: 490000,
+      status: 1,
+      is_confirmed: 1,
+      sub2: ctvAliasRef,
+      ctv_ref: ctvAliasRef,
+      ctv_source: "manual",
+      tracking: { sub2: ctvAliasRef, category_id: "Low", api_risk_level: "low" }
+    },
+    {
+      conversion_id: 880002,
+      order_id: "14999999PND",
+      order_value: 30000000,
+      advertiser: "vcredit2026",
+      sales_time: "2026-12-09T10:15:00+07:00",
+      update_time: "2026-12-09T10:20:00+07:00",
+      commission: 735000,
+      status: 0,
+      is_confirmed: 0,
+      sub2: ctvPrimaryRef,
+      ctv_ref: ctvPrimaryRef,
+      ctv_source: "sub2",
+      tracking: { sub2: ctvPrimaryRef, category_id: "High", api_risk_level: "high" }
+    }
+  ];
+
+  const storedSettings = {
+    ctv_config: {
+      mode: "real",
+      ctvList: [
+        { id: "ctv_tx4a57n34y9d", name: "AA037", ref: ctvPrimaryRef, view: ctvKeepView, active: true, aliasRefs: [ctvAliasRef] }
+      ],
+      ctvLinkConfig: {
+        trackClicks: true,
+        salesLinkMode: "short_auto",
+        defaultProject: "vietcredit",
+        projects: {
+          vietcredit: {
+            enabled: true,
+            baseSalesLink: "https://go.isclix.com/deep_link/v6/4876420781540702864/6997817930567730686?sub4=oneatweb&url_enc=aHR0cHM6Ly90aW52YXkudmlldGNyZWRpdC5jb20udm4v"
+          }
+        }
+      },
+      policy: {
+        ownerName: "Dasboard PUB",
+        ctvField: "sub2",
+        defaultRisk: "high",
+        atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+        ctvRates: { low: 1.8, medium: 1.28, high: 1.0 }
+      }
+    },
+    // Deliberately stale snapshot: tries to downgrade 880001 from confirmed->pending with OLDER updateTime and missing ctvRef
+    at_leads_cache: {
+      cached_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 600000).toISOString(),
+      total_leads: 1,
+      leads: [
+        {
+          conversionId: "880001",
+          orderId: "14156695GMQ",
+          orderValue: 20000000,
+          campaignName: "vcredit2026",
+          timeRaw: "2026-12-09T09:59:05+07:00",
+          updateTime: "2026-12-09T10:00:00+07:00",
+          isConfirmed: 0,
+          statusKey: "pending",
+          commission: 490000,
+          ctvRef: "",
+          subs: { sub2: "", utm_campaign: "" },
+          categoryId: "Low",
+          apiRiskLevel: "low"
+        }
+      ]
+    }
+  };
+
+  const mockClicks = [
+    { ref: ctvPrimaryRef, total: 6, by_day: { "2026-12-09": 4 }, last_click_at: "2026-12-09T03:38:39.082+00:00" },
+    { ref: ctvAliasRef, total: 13, by_day: { "2026-12-08": 11 }, last_click_at: "2026-12-08T04:31:21.642+00:00" }
+  ];
+
+  const mockSupabase = http.createServer(async (req, res) => {
+    const u = new URL(req.url, "http://127.0.0.1");
+    if (u.pathname === "/rest/v1/ctvs") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify([{ id: "ctv_tx4a57n34y9d", name: "AA037", ref: ctvPrimaryRef, view_code: ctvKeepView, active: true }]));
+      return;
+    }
+    if (u.pathname === "/rest/v1/ctv_clicks") {
+      const refEq = u.searchParams.get("ref") || "";
+      const m = refEq.match(/^eq\.(.+)$/);
+      const filtered = m ? mockClicks.filter((c) => c.ref === m[1]) : mockClicks;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(filtered));
+      return;
+    }
+    if (u.pathname === "/rest/v1/app_settings") {
+      const k = (u.searchParams.get("key") || "").replace(/^eq\./, "");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(storedSettings[k] ? [{ key: k, value: storedSettings[k] }] : []));
+      return;
+    }
+    if (u.pathname === "/rest/v1/conversions") {
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Range": "0-1/2" });
+      res.end(JSON.stringify(mockConversions));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end("[]");
+  });
+
+  await new Promise((r) => mockSupabase.listen(0, "127.0.0.1", r));
+  const sbPort = mockSupabase.address().port;
+  let child = null;
+
+  try {
+    child = spawn(process.execPath, ["server.js"], {
+      env: {
+        ...process.env,
+        PORT: "0",
+        ADMIN_SECRET: secret,
+        SUPABASE_URL: `http://127.0.0.1:${sbPort}`,
+        SUPABASE_KEY: "anon-key",
+        SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+        ACCESSTRADE_KEY: ""
+      },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+
+    let serverPort = null;
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("server.js timed out")), 10000);
+      child.stdout.on("data", (d) => {
+        const m = d.toString().match(/http:\/\/localhost:(\d+)/i);
+        if (m && !serverPort) {
+          serverPort = Number(m[1]);
+          clearTimeout(t);
+          resolve();
+        }
+      });
+      child.stderr.on("data", () => {});
+      child.on("error", (err) => {
+        clearTimeout(t);
+        reject(err);
+      });
+    });
+
+    // A. Retired AA037 view ePUCDgql must return 404
+    const retiredViewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/${ctvRetiredView}`);
+    assert.equal(retiredViewRes.status, 404, "Retired AA037 view 6as7acnjq8cqs42ygg3y9bqm must return 404");
+
+    // B. Old alias sales link /l/bg84h432 still redirects 302 cleanly without breaking is.gd links
+    const aliasClickRes = await fetch(`http://127.0.0.1:${serverPort}/l/${ctvAliasRef}`, {
+      redirect: "manual",
+      headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" }
+    });
+    assert.equal(aliasClickRes.status, 302, "Alias sales link /l/bg84h432 must keep redirecting 302");
+    assert.match(aliasClickRes.headers.get("location") || "", /sub2=bg84h432/);
+
+    // C. Active AA037 view N38BpSjw aggregates clicks (6 + 13 = 19), merges both refs, locks is_confirmed=1 -> reconciled, and excludes pending from totals.commission
+    const activeViewRes = await fetch(`http://127.0.0.1:${serverPort}/api/view/${ctvKeepView}`);
+    assert.equal(activeViewRes.status, 200);
+    const activeJson = await activeViewRes.json();
+    assert.equal(activeJson.name, "AA037");
+    assert.equal(activeJson.totals.clicks, 19, "Primary ref (6) + alias ref (13) clicks must sum to 19");
+    assert.equal(activeJson.totals.total, 2, "Must see both alias ref order 880001 and primary ref order 880002");
+    assert.equal(activeJson.totals.reconciled, 1, "Confirmed conversion 880001 must stay reconciled despite stale pending snapshot");
+    assert.equal(activeJson.totals.pending, 1);
+    assert.equal(
+      activeJson.totals.commission,
+      360000,
+      "Only approved/reconciled order (20M * 1.8% = 360k) counts toward totals.commission; pending 30M must NOT be added"
+    );
+  } finally {
+    child.kill();
+    mockSupabase.close();
+  }
+});

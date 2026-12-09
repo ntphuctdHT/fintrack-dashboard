@@ -22,7 +22,7 @@ test("Conversions sync engine handles secrets, rate limits, retries, upsert mapp
   assert.match(INDEX_HTML, /ensureAutoSyncAndPolling/);
   assert.match(INDEX_HTML, /startConversionsPolling/);
   assert.match(INDEX_HTML, /visibilitychange/);
-  assert.match(CTV_VIEW_HTML, /Hoa hồng dự kiến/);
+  assert.match(CTV_VIEW_HTML, /Hoa hồng ước tính \(chỉ tham khảo\)/);
   assert.doesNotMatch(CTV_VIEW_HTML, /Hoa hồng CTV nhận/);
 
   const conversionsDb = new Map();
