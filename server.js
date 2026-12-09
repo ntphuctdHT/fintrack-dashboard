@@ -4598,10 +4598,10 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       ctvComm = computePerOrderCtvComm(ctvRate, atRate);
     }
 
-    const isCommissionApproved = status === "approved" || status === "reconciled";
+    const isCommissionAllowed = status !== "cancelled";
     totals.total += 1;
     totals[status] += 1;
-    if (isCommissionApproved) {
+    if (isCommissionAllowed) {
       totals.commission += ctvComm;
     }
 
@@ -4636,7 +4636,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       time: String(lead.timeRaw || ""),
       category_id: customerRiskRating,
       customer_risk_rating: customerRiskRating,
-      commission: isCommissionApproved ? ctvComm : 0,
+      commission: isCommissionAllowed ? ctvComm : 0,
       status,
       status_detail: String(lead.statusDetail || ""),
       status_detail_key: String(lead.statusDetailKey || "")

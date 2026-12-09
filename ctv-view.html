@@ -1361,9 +1361,8 @@
 
       <div class="footer-disclaimer-box">
         <p class="disclaimer-text">
-          ℹ <strong>Lưu ý:</strong> Hoa hồng thực nhận chỉ tính trên đơn đã đối soát và được nhà cung cấp xác nhận thanh
-          toán. Bảng theo dõi nội bộ dành riêng cho CTV và Publisher đối soát số liệu đơn tiếp thị liên kết; hệ thống
-          không thu thập thông tin cá nhân khách hàng.
+          ℹ <strong>Lưu ý:</strong> Bảng theo dõi nội bộ dành riêng cho CTV và Publisher đối soát số liệu đơn tiếp thị
+          liên kết. Hệ thống không thu thập thông tin cá nhân khách hàng, không phải tổ chức tín dụng hay bên cho vay.
         </p>
       </div>
 
@@ -1586,14 +1585,13 @@
           var rawOrderVal = Number(item.order_value);
           var orderValue = Number.isFinite(rawOrderVal) && rawOrderVal >= 0 ? Math.round(rawOrderVal) : 0;
           var rawComm = Number(item.commission);
-          var isCommissionApproved = statusMeta.key === "approved" || statusMeta.key === "reconciled";
-          var comm = !isCommissionApproved || !Number.isFinite(rawComm) || rawComm < 0
+          var comm = statusMeta.key === "cancelled" || !Number.isFinite(rawComm) || rawComm < 0
             ? 0
             : Math.round(rawComm);
 
           computed.total += 1;
           computed[statusMeta.key] += 1;
-          if (isCommissionApproved) {
+          if (statusMeta.key !== "cancelled") {
             computed.commission += comm;
           }
 
@@ -1727,7 +1725,7 @@
             approved: 3,
             reconciled: 2,
             cancelled: 1,
-            commission: 800000
+            commission: 1250000
           },
           orders: [
             { id: "494045812", campaign: "Tin Vay VietCredit", order_value: 20000000, time: isoDaysAgo(0, 11, 20), customer_risk_rating: "High", status: "pending", commission: 250000 },
@@ -1977,7 +1975,7 @@
             { key: "approved", label: "Đã duyệt", value: displayTotals.approved.toLocaleString("vi-VN"), valCls: "kpi-val-approved", cardCls: "" },
             { key: "reconciled", label: "Đã đối soát", value: displayTotals.reconciled.toLocaleString("vi-VN"), valCls: "kpi-val-reconciled", cardCls: "" },
             { key: "cancelled", label: "Đã huỷ", value: displayTotals.cancelled.toLocaleString("vi-VN"), valCls: "kpi-val-cancelled", cardCls: "" },
-            { key: "commission", label: "Hoa hồng ước tính (chỉ tham khảo)", value: formatVnd(displayTotals.commission), valCls: "kpi-val-commission", cardCls: "kpi-card-highlight" }
+            { key: "commission", label: "Hoa hồng dự kiến", value: formatVnd(displayTotals.commission), valCls: "kpi-val-commission", cardCls: "kpi-card-highlight" }
           ];
 
           var cards = allCards.filter(function (c) {

@@ -1598,8 +1598,8 @@ test("Duplicate CTV name is blocked, AA037 retired view ePUCDgql stays 404 while
     assert.equal(activeJson.totals.pending, 1);
     assert.equal(
       activeJson.totals.commission,
-      360000,
-      "Only approved/reconciled order (20M * 1.8% = 360k) counts toward totals.commission; pending 30M must NOT be added"
+      660000,
+      "Hoa hồng dự kiến sums reconciled (20M * 1.8% = 360k) + pending (30M * 1.0% = 300k), excluding cancelled"
     );
   } finally {
     child.kill();

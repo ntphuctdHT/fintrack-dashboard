@@ -190,13 +190,13 @@ test("ctv-view.html pure logic handles view codes, GMT+7, VND, status, XSS safet
     project: { name: "Tin Vay" }
   });
   assert.equal(normalized.orders.map((o) => o.id).join(","), "103,102,101");
-  assert.equal(normalized.orders[0].commission, 0);
+  assert.equal(normalized.orders[0].commission, 150000);
   assert.equal(normalized.orders[1].commission, 0);
   assert.equal(normalized.totals.clicks, 0);
   assert.equal(normalized.totals.clicksToday, 0);
   assert.equal(normalized.totals.total, 3);
-  assert.equal(normalized.totals.commission, 200000);
-  assert.match(CTV_VIEW_HTML, /Hoa hồng thực nhận chỉ tính trên đơn đã đối soát và được nhà cung cấp xác nhận thanh\s+toán\./);
+  assert.equal(normalized.totals.commission, 350000);
+  assert.match(CTV_VIEW_HTML, /Hoa hồng dự kiến/);
   assert.equal(normalized.shortLink, "");
   assert.match(normalized.project.note, /18 và 25 hằng tháng/);
   assert.equal(
@@ -230,7 +230,7 @@ test("ctv-view.html pure logic handles view codes, GMT+7, VND, status, XSS safet
   assert.equal(demo.totals.approved, 3);
   assert.equal(demo.totals.reconciled, 2);
   assert.equal(demo.totals.cancelled, 1);
-  assert.equal(demo.totals.commission, 800000);
+  assert.equal(demo.totals.commission, 1250000);
   assert.equal(api.isHttpsUrl(demo.shortLink), true);
 });
 
