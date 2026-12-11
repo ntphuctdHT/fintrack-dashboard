@@ -119,6 +119,18 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
     assert.ok(htmlText.includes("không thu thập dữ liệu cá nhân khách hàng và không phải tổ chức tín dụng hay bên cho vay"));
     assert.ok(htmlText.includes("Tạo VPBank"));
 
+    // 3b. Shorten allowlist accepts /tl/:code (must NOT return 400 allowlist rejection)
+    const shortenTlRes = await fetch(`${base}/api/shorten-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        full_url: `${base}/tl/${tl1.viewCode}`,
+        provider: "auto",
+        project_key: "teamlead"
+      })
+    });
+    assert.notEqual(shortenTlRes.status, 400, "/tl/:code must pass createShortTrackingLink allowlist");
+
     // 4. Password gate: wrong password -> 401, right password -> 200
     const badLogin = await fetch(`${base}/api/tl/${tl1.viewCode}/login`, {
       method: "POST",

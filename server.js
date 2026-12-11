@@ -3797,10 +3797,13 @@ async function createShortTrackingLink({
   const isTrackedBridgeUrl = Boolean(trackedRefInPath);
   const dashboardViewCode = extractViewCodeFromDashboardUrlObj(fullUrlObj);
   const isDashboardViewUrl = Boolean(dashboardViewCode);
+  const tlMatch = String(fullUrlObj.pathname || "").match(/^\/tl\/([a-z0-9]{12,40})\/?$/i);
+  const teamLeadViewCode = tlMatch && tlMatch[1] ? tlMatch[1].toLowerCase() : "";
+  const isTeamLeadViewUrl = Boolean(teamLeadViewCode);
 
-  if (!isAtTracking && !isTrackedBridgeUrl && !isDashboardViewUrl) {
+  if (!isAtTracking && !isTrackedBridgeUrl && !isDashboardViewUrl && !isTeamLeadViewUrl) {
     const hostErr = new Error(
-      "Chỉ hỗ trợ rút gọn link tracking AccessTrade (go.isclix.com / click.accesstrade.vn), link đếm nhấp (/l/<mã>) hoặc link dashboard CTV (/xem/<mã>)."
+      "Chỉ hỗ trợ rút gọn link tracking AccessTrade (go.isclix.com / click.accesstrade.vn), link đếm nhấp (/l/<mã>), link dashboard CTV (/xem/<mã>) hoặc cổng Team Lead (/tl/<mã>)."
     );
     hostErr.statusCode = 400;
     throw hostErr;
@@ -3831,11 +3834,15 @@ async function createShortTrackingLink({
     }
   }
 
-  if (isDashboardViewUrl) {
+  if (isDashboardViewUrl || isTeamLeadViewUrl) {
     const viewHostLower = fullUrlObj.hostname.toLowerCase();
     const isViewLoopback = viewHostLower === "localhost" || viewHostLower === "127.0.0.1";
     if (fullUrlObj.protocol !== "https:" && !isViewLoopback && !SHORTENER_TEST_BASE) {
-      const viewProtoErr = new Error("Link dashboard CTV phải dùng giao thức https:// để rút gọn.");
+      const viewProtoErr = new Error(
+        isTeamLeadViewUrl
+          ? "Link cổng Team Lead phải dùng giao thức https:// để rút gọn."
+          : "Link dashboard CTV phải dùng giao thức https:// để rút gọn."
+      );
       viewProtoErr.statusCode = 400;
       throw viewProtoErr;
     }
@@ -3846,7 +3853,7 @@ async function createShortTrackingLink({
       ? provider
       : "auto";
   const effectiveProjectKey =
-    (isDashboardViewUrl ? "dashboard" : String(projectKey || "").trim().toLowerCase()) ||
+    (isDashboardViewUrl ? "dashboard" : (isTeamLeadViewUrl ? "teamlead" : String(projectKey || "").trim().toLowerCase())) ||
     extractProjectFromTrackedUrlObj(fullUrlObj);
 
   // Nạp ctvShortLinks mới nhất từ Supabase trước khi tạo link mới để bảo đảm link đã tạo không bao giờ bị sinh link thứ hai
@@ -3877,7 +3884,7 @@ async function createShortTrackingLink({
 
   const saveAndReturnCreated = async (resPayload, modePrefix) => {
     const canonicalFull = resPayload.full_url || fullUrlObj.toString();
-    const storeMode = isDashboardViewUrl ? "short_auto" : modePrefix;
+    const storeMode = (isDashboardViewUrl || isTeamLeadViewUrl) ? "short_auto" : modePrefix;
     const storeKey = `${storeMode}|${canonicalFull}`;
     const deleteKeys = [];
     if (forceRefresh) {
@@ -3906,7 +3913,7 @@ async function createShortTrackingLink({
   };
 
   if (normalizedProvider === "accesstrade") {
-    if (isTrackedBridgeUrl || isDashboardViewUrl) {
+    if (isTrackedBridgeUrl || isDashboardViewUrl || isTeamLeadViewUrl) {
       const atBridgeErr = new Error(
         "Chế độ rút gọn chính chủ AccessTrade (shorten.asia) đi thẳng qua AccessTrade nên không qua link /l/<mã>. Hãy chọn 'Tự động' hoặc 'is.gd'."
       );
