@@ -116,10 +116,12 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
     assert.equal(htmlRes.status, 200);
     const htmlText = await htmlRes.text();
     assert.ok(htmlText.includes("tl-login-gate"));
+    assert.ok(htmlText.includes("app-sidebar"), "PC sidebar must exist in tl-view.html");
+    assert.ok(htmlText.includes("--c-sidebar: #475569"), "System 9-color palette must be used in tl-view.html");
     assert.ok(htmlText.includes("không thu thập dữ liệu cá nhân khách hàng và không phải tổ chức tín dụng hay bên cho vay"));
     assert.ok(htmlText.includes("Tạo VPBank"));
 
-    // 3b. Shorten allowlist accepts /tl/:code (must NOT return 400 allowlist rejection)
+    // 3b. Shorten allowlist accepts real /tl/:code and rejects nonexistent /tl/:code with 404
     const shortenTlRes = await fetch(`${base}/api/shorten-link`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -130,6 +132,18 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
       })
     });
     assert.notEqual(shortenTlRes.status, 400, "/tl/:code must pass createShortTrackingLink allowlist");
+    assert.notEqual(shortenTlRes.status, 404, "Existing Team Lead /tl/:code must be found");
+
+    const shortenFakeTlRes = await fetch(`${base}/api/shorten-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        full_url: `${base}/tl/nonexistentcode9999`,
+        provider: "auto",
+        project_key: "teamlead"
+      })
+    });
+    assert.equal(shortenFakeTlRes.status, 404, "Nonexistent /tl/:code must be rejected with 404");
 
     // 4. Password gate: wrong password -> 401, right password -> 200
     const badLogin = await fetch(`${base}/api/tl/${tl1.viewCode}/login`, {

@@ -3859,6 +3859,15 @@ async function createShortTrackingLink({
   // Nạp ctvShortLinks mới nhất từ Supabase trước khi tạo link mới để bảo đảm link đã tạo không bao giờ bị sinh link thứ hai
   await hydrateBridgeSettingsFromSupabase(false);
 
+  if (isTeamLeadViewUrl) {
+    const matchedTl = await findTeamLeadByViewCode(teamLeadViewCode);
+    if (!matchedTl) {
+      const tlNotFoundErr = new Error("Không tìm thấy cổng Team Lead tương ứng để rút gọn.");
+      tlNotFoundErr.statusCode = 404;
+      throw tlNotFoundErr;
+    }
+  }
+
   if (!forceRefresh) {
     const existingCached = findExistingShortLinkEntry({
       shortLinksMap: bridgeState.ctvShortLinks,

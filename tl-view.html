@@ -2,83 +2,124 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Cổng Team Lead · Theo dõi Đội CTV & Hồ sơ</title>
+  <meta name="referrer" content="no-referrer" />
+  <title>Cổng Team Lead · Dasboard PUB</title>
   <style>
     :root {
-      --bg: #eef4f9;
-      --surface: #ffffff;
-      --surface-soft: #f7fafc;
-      --border: #d8e3ee;
-      --text: #162435;
-      --muted: #5a6d82;
-      --primary: #1b6ca8;
-      --primary-dark: #134e7a;
-      --accent: #0f766e;
-      --accent-soft: #e6f6f4;
-      --warn: #b45309;
-      --warn-soft: #fef3c7;
-      --danger: #b91c1c;
-      --danger-soft: #fee2e2;
-      --ok: #15803d;
-      --ok-soft: #dcfce7;
-      --radius: 14px;
-      --shadow: 0 8px 24px rgba(22, 36, 53, 0.06);
+      color-scheme: light;
+
+      /* === BỘ MÀU 9 BIẾN ĐỒNG BỘ HỆ THỐNG === */
+      --c-bg: #E8F3FA;
+      --c-ink: #334155;
+      --c-accent: #8CCBE8;
+      --c-card: #F4F6F8;
+      --c-sidebar: #475569;
+      --c-border: color-mix(in srgb, var(--c-ink) 14%, var(--c-bg));
+      --c-sub: color-mix(in srgb, var(--c-ink) 78%, var(--c-bg));
+      --c-soft: color-mix(in srgb, var(--c-ink) 30%, var(--c-bg));
+      --c-hover: color-mix(in srgb, var(--c-ink) 8%, var(--c-card));
+      --c-band: color-mix(in srgb, var(--c-accent) 38%, var(--c-bg));
+      --c-check: color-mix(in srgb, var(--c-bg) 9%, transparent);
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --sidebar-w: 244px;
     }
+
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--c-bg);
+      color: var(--c-ink);
       line-height: 1.45;
-      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 14px 48px;
+
+    /* ===== CỔNG ĐĂNG NHẬP TEAM LEAD ===== */
+    .login-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      background: var(--c-bg);
     }
     .login-gate {
+      width: 100%;
       max-width: 420px;
-      margin: 64px auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 28px 24px;
-      box-shadow: var(--shadow);
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .login-gate-head {
+      background: var(--c-band);
+      padding: 22px 22px 28px;
+      position: relative;
+      border-bottom: 1px solid var(--c-border);
+    }
+    .login-gate-body {
+      padding: 22px;
+    }
+    .login-kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--c-sub);
     }
     .login-gate h1 {
-      margin: 0 0 6px;
+      margin: 4px 0 6px;
       font-size: 20px;
-      color: var(--text);
+      font-weight: 800;
+      color: var(--c-ink);
     }
     .login-gate p {
-      margin: 0 0 18px;
+      margin: 0;
       font-size: 13.5px;
-      color: var(--muted);
+      color: var(--c-sub);
     }
+    .band-wave {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      width: 100%;
+      height: 22px;
+      pointer-events: none;
+      display: block;
+    }
+    .wave-a { fill: var(--c-accent); fill-opacity: 0.45; }
+    .wave-b { fill: var(--c-card); }
+    .wave-b-bg { fill: var(--c-bg); }
+
+    /* ===== FORM CONTROLS & BUTTONS ===== */
     .field-label {
       display: block;
       font-size: 12.5px;
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 6px;
-      color: var(--text);
+      color: var(--c-ink);
     }
-    .input {
+    .input, .select {
       width: 100%;
       padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-sm);
       font-size: 14px;
-      background: #fff;
-      color: var(--text);
+      background: #ffffff;
+      color: var(--c-ink);
       outline: none;
+      transition: border-color 0.15s;
     }
-    .input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(27, 108, 168, 0.14);
+    .input:focus, .select:focus {
+      border-color: var(--c-ink);
     }
     .btn {
       display: inline-flex;
@@ -86,200 +127,462 @@
       justify-content: center;
       gap: 6px;
       padding: 9px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--c-border);
+      background: var(--c-card);
+      color: var(--c-ink);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       transition: background 0.15s, border-color 0.15s, transform 0.08s;
     }
-    .btn:hover { background: var(--surface-soft); }
+    .btn:hover { background: var(--c-hover); }
     .btn:active { transform: translateY(1px); }
     .btn-primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
+      background: var(--c-ink);
+      border-color: var(--c-ink);
+      color: var(--c-bg);
     }
-    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:hover {
+      background: var(--c-sidebar);
+      border-color: var(--c-sidebar);
+    }
     .btn-accent {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
+      background: var(--c-band);
+      border-color: var(--c-border);
+      color: var(--c-ink);
     }
-    .btn-accent:hover { background: #0d5f59; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-accent:hover {
+      background: var(--c-accent);
+    }
+    .btn-sm { padding: 7px 11px; font-size: 12.5px; border-radius: 9px; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
     .alert-err {
       margin-top: 12px;
       padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--danger-soft);
-      color: var(--danger);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--c-ink) 10%, var(--c-card));
+      border: 1px solid var(--c-ink);
+      color: var(--c-ink);
       font-size: 13px;
+      font-weight: 600;
       display: none;
     }
-    .hero {
-      background: linear-gradient(135deg, #d7eefc 0%, #c6e4fa 100%);
-      border: 1px solid #b5daf5;
-      border-radius: 18px;
-      padding: 18px 20px;
+
+    /* ===== APP SHELL (PC SIDEBAR + MOBILE TOP/BOTTOM) ===== */
+    .app-shell {
+      display: flex;
+      min-height: 100dvh;
+      background: var(--c-bg);
+    }
+
+    /* Sidebar PC */
+    .app-sidebar {
+      display: none;
+    }
+    @media (min-width: 960px) {
+      .app-sidebar {
+        display: flex;
+        flex-direction: column;
+        width: var(--sidebar-w);
+        flex-shrink: 0;
+        background: var(--c-sidebar);
+        color: var(--c-bg);
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        padding: 20px 14px 16px;
+        border-right: 1px solid var(--c-border);
+      }
+    }
+    .sb-brand {
+      padding: 4px 8px 16px;
+      border-bottom: 1px solid color-mix(in srgb, var(--c-bg) 16%, transparent);
+      margin-bottom: 14px;
+    }
+    .sb-brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+    .sb-tl-badge {
+      margin-top: 8px;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--c-check);
+      border: 1px solid color-mix(in srgb, var(--c-bg) 18%, transparent);
+    }
+    .sb-tl-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sb-tl-quota {
+      font-size: 11.5px;
+      color: color-mix(in srgb, var(--c-bg) 82%, transparent);
+      margin-top: 2px;
+    }
+    .sb-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .sb-nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: color-mix(in srgb, var(--c-bg) 86%, transparent);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+    }
+    .sb-nav-item:hover {
+      background: color-mix(in srgb, var(--c-bg) 12%, transparent);
+      color: #ffffff;
+    }
+    .sb-nav-item.active {
+      background: color-mix(in srgb, var(--c-accent) 26%, var(--c-sidebar));
+      border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+      color: #ffffff;
+    }
+    .sb-nav-count {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--c-bg) 16%, transparent);
+      color: #ffffff;
+    }
+    .sb-footer {
+      border-top: 1px solid color-mix(in srgb, var(--c-bg) 16%, transparent);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sb-foot-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--c-bg) 18%, transparent);
+      background: transparent;
+      color: var(--c-bg);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sb-foot-btn:hover {
+      background: color-mix(in srgb, var(--c-bg) 12%, transparent);
+    }
+
+    /* Main Column */
+    .app-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 76px;
+    }
+    @media (min-width: 960px) {
+      .app-content {
+        padding-bottom: 28px;
+      }
+    }
+
+    /* Mobile Header (ẩn trên PC vì đã có sidebar + topbar nhẹ) */
+    .mobile-header {
+      background: var(--c-band);
+      border-bottom: 1px solid var(--c-border);
+      padding: 14px 16px 26px;
+      position: relative;
+    }
+    @media (min-width: 960px) {
+      .mobile-header { display: none; }
+    }
+    .mh-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .mh-brand {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--c-sub);
+    }
+    .mh-title {
+      margin: 2px 0 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--c-ink);
+    }
+    .mh-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Main inner container */
+    .main-inner {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    @media (min-width: 960px) {
+      .main-inner {
+        padding: 24px 26px 28px;
+        gap: 18px;
+      }
+    }
+
+    .page-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
+      gap: 10px;
     }
-    .hero-brand {
-      font-size: 12px;
-      font-weight: 700;
-      color: #1d4e78;
-      letter-spacing: 0.02em;
-    }
-    .hero-title {
-      margin: 2px 0 0;
+    .page-title {
+      margin: 0;
       font-size: 20px;
       font-weight: 800;
-      color: #0f253a;
+      color: var(--c-ink);
     }
-    .hero-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+    .page-sub {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--c-sub);
     }
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 5px 10px;
+      gap: 6px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      background: rgba(255,255,255,0.85);
-      border: 1px solid #b8d8f0;
-      color: #134e7a;
+      background: var(--c-band);
+      border: 1px solid var(--c-border);
+      color: var(--c-ink);
     }
+
+    /* KPI Grid */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
-      margin-bottom: 16px;
     }
     @media (min-width: 720px) {
-      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
     }
     .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 13px 14px;
-      box-shadow: 0 2px 8px rgba(22, 36, 53, 0.03);
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-md);
+      padding: 14px 15px;
     }
-    .kpi-card.highlight {
-      border-color: #9ad8d2;
-      background: linear-gradient(180deg, #ffffff 0%, #f0fbf9 100%);
+    .kpi-card.is-accent {
+      background: var(--c-band);
+      border-color: var(--c-accent);
     }
-    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 4px; color: var(--text); }
-    .kpi-val.blue { color: var(--primary); }
-    .kpi-val.teal { color: var(--accent); }
-    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c-sub);
     }
-    .tab-btn {
-      padding: 9px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      font-weight: 700;
-      font-size: 13.5px;
-      cursor: pointer;
+    .kpi-val {
+      font-size: 21px;
+      font-weight: 800;
+      margin-top: 5px;
+      color: var(--c-ink);
+      font-variant-numeric: tabular-nums;
     }
-    .tab-btn.active {
-      background: #162435;
-      color: #fff;
-      border-color: #162435;
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--c-sub);
+      margin-top: 3px;
     }
+
+    /* Cards */
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-md);
       padding: 16px;
-      box-shadow: var(--shadow);
-      margin-bottom: 16px;
     }
     .card-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .card-head h2 { margin: 0; font-size: 16px; }
-    .filters-row {
-      display: flex;
-      flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 12px;
-      align-items: center;
     }
-    .filters-row select, .filters-row input {
+    .card-head h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--c-ink);
+    }
+
+    /* Overview 2-col breakdown */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 860px) {
+      .overview-grid {
+        grid-template-columns: 1.1fr 1fr;
+      }
+    }
+
+    /* Filters */
+    .filters-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    @media (min-width: 720px) {
+      .filters-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    .filters-row .select, .filters-row .input {
       padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
       font-size: 13px;
-      background: #fff;
-      color: var(--text);
     }
+
+    /* Desktop Table + Mobile Cards for Orders */
     .table-wrap { overflow-x: auto; }
-    table {
+    .orders-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
+      display: none;
     }
-    th, td {
+    @media (min-width: 760px) {
+      .orders-table { display: table; }
+    }
+    .orders-table th, .orders-table td {
       text-align: left;
-      padding: 10px 8px;
-      border-bottom: 1px solid #e7eff6;
+      padding: 11px 9px;
+      border-bottom: 1px solid var(--c-border);
       vertical-align: middle;
     }
-    th {
-      font-size: 11.5px;
+    .orders-table th {
+      font-size: 11px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: var(--muted);
-      background: var(--surface-soft);
+      letter-spacing: 0.04em;
+      color: var(--c-sub);
+      background: var(--c-bg);
       white-space: nowrap;
     }
+    .orders-table tbody tr:hover {
+      background: var(--c-hover);
+    }
+
+    .orders-mobile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (min-width: 760px) {
+      .orders-mobile-list { display: none; }
+    }
+    .order-m-card {
+      background: #ffffff;
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .order-m-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .order-m-fin {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--c-border);
+    }
+    .order-m-fin-box {
+      background: var(--c-card);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    /* Status & Project Badges (chỉ dùng sắc độ hệ màu 9 biến) */
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
+      border: 1px solid var(--c-border);
+      background: var(--c-bg);
+      color: var(--c-ink);
     }
-    .badge-pending { background: var(--warn-soft); color: var(--warn); }
-    .badge-approved { background: #e0f2fe; color: #0369a1; }
-    .badge-reconciled { background: var(--ok-soft); color: var(--ok); }
-    .badge-cancelled { background: var(--danger-soft); color: var(--danger); }
-    .badge-proj { background: #eef2ff; color: #3730a3; }
+    .badge-approved, .badge-reconciled {
+      background: var(--c-band);
+      border-color: var(--c-accent);
+      color: var(--c-ink);
+    }
+    .badge-cancelled {
+      background: color-mix(in srgb, var(--c-ink) 10%, var(--c-card));
+      border-color: color-mix(in srgb, var(--c-ink) 26%, var(--c-bg));
+      color: var(--c-sub);
+      text-decoration: line-through;
+    }
+    .badge-ctv {
+      background: var(--c-card);
+      border-color: var(--c-border);
+      color: var(--c-ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Create CTV Box */
     .create-box {
-      background: #f4f9fd;
-      border: 1px dashed #9cc5e8;
-      border-radius: 12px;
-      padding: 14px;
+      background: var(--c-band);
+      border: 1px dashed var(--c-sidebar);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
       margin-bottom: 14px;
     }
     .create-row {
@@ -287,199 +590,427 @@
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
-      margin-top: 8px;
+      margin-top: 10px;
     }
-    .create-row .input { max-width: 220px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
+    .create-row .input {
+      max-width: 210px;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+
+    /* CTV Cards Grid: 1 col Mobile, 2 col Tablet, 3 col PC */
     .ctv-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 10px;
     }
-    @media (min-width: 780px) {
+    @media (min-width: 720px) {
       .ctv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+    @media (min-width: 1180px) {
+      .ctv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
     .ctv-card {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      background: var(--surface-soft);
+      background: #ffffff;
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-sm);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
     }
     .ctv-card-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 8px;
     }
-    .ctv-name { font-size: 15px; font-weight: 800; color: var(--text); }
+    .ctv-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--c-ink);
+    }
     .ctv-metrics {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
       font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 10px;
+      color: var(--c-sub);
+      background: var(--c-card);
+      border-radius: 8px;
+      padding: 8px 10px;
     }
     .ctv-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      margin-top: auto;
     }
+
+    /* Simple summary table inside overview */
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .mini-table th, .mini-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--c-border);
+      text-align: left;
+    }
+    .mini-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--c-sub);
+    }
+
+    /* Footer Note */
     .note-box {
       padding: 12px 14px;
-      border-radius: 10px;
-      background: #e2e8f0;
-      color: #334155;
+      border-radius: var(--radius-sm);
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      color: var(--c-sub);
       font-size: 12.5px;
-      margin-top: 12px;
     }
+
+    /* Mobile Bottom Tabbar */
+    .mobile-tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      background: var(--c-card);
+      border-top: 1px solid var(--c-border);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      gap: 4px;
+    }
+    @media (min-width: 960px) {
+      .mobile-tabbar { display: none; }
+    }
+    .mtab-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--c-sub);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mtab-btn.active {
+      background: var(--c-band);
+      border-color: var(--c-accent);
+      color: var(--c-ink);
+    }
+
     .toast {
       position: fixed;
       right: 16px;
-      bottom: 16px;
-      background: #162435;
-      color: #fff;
+      bottom: 78px;
+      background: var(--c-ink);
+      color: var(--c-bg);
       padding: 10px 14px;
-      border-radius: 10px;
+      border-radius: var(--radius-sm);
       font-size: 13px;
       font-weight: 600;
-      box-shadow: 0 10px 26px rgba(0,0,0,0.2);
       z-index: 9999;
       display: none;
     }
+    @media (min-width: 960px) {
+      .toast { bottom: 20px; }
+    }
     .hidden { display: none !important; }
     .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .muted { color: var(--muted); font-size: 12px; }
+    .muted { color: var(--c-sub); font-size: 12px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <!-- Cổng đăng nhập Team Lead -->
+  <!-- Cổng đăng nhập Team Lead -->
+  <div id="tl-login-wrap" class="login-wrap">
     <section id="tl-login-gate" class="login-gate">
-      <div class="hero-brand" style="margin-bottom:4px;">CỔNG QUẢN LÝ TEAM LEAD</div>
-      <h1>Đăng nhập Team Lead</h1>
-      <p>Nhập mật khẩu riêng do Admin cấp để theo dõi hồ sơ và đội ngũ CTV thuộc team của bạn.</p>
-      <form id="tl-login-form">
-        <label class="field-label" for="tl-password-input">Mật khẩu Team Lead</label>
-        <input id="tl-password-input" class="input" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
-        <button id="tl-login-submit" class="btn btn-primary" type="submit" style="width:100%;margin-top:12px;">Mở trang quản lý Team</button>
-      </form>
-      <div id="tl-login-error" class="alert-err"></div>
+      <div class="login-gate-head">
+        <div class="login-kicker">Cổng quản lý Team Lead</div>
+        <h1>Đăng nhập Team Lead</h1>
+        <p>Nhập mật khẩu riêng do Admin cấp để theo dõi hồ sơ và đội ngũ CTV thuộc team của bạn.</p>
+        <svg class="band-wave" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">
+          <path class="wave-a" d="M0,18 C360,46 1080,-6 1440,24 L1440,48 L0,48 Z"></path>
+          <path class="wave-b" d="M0,30 C420,8 980,46 1440,22 L1440,48 L0,48 Z"></path>
+        </svg>
+      </div>
+      <div class="login-gate-body">
+        <form id="tl-login-form">
+          <label class="field-label" for="tl-password-input">Mật khẩu Team Lead</label>
+          <input id="tl-password-input" class="input" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
+          <button id="tl-login-submit" class="btn btn-primary" type="submit" style="width:100%;margin-top:14px;">Mở trang quản lý Team</button>
+        </form>
+        <div id="tl-login-error" class="alert-err"></div>
+      </div>
     </section>
+  </div>
 
-    <!-- Nội dung chính sau khi đăng nhập -->
-    <main id="tl-app" class="hidden">
-      <header class="hero">
-        <div>
-          <div id="tl-owner-name" class="hero-brand">Dasboard PUB</div>
-          <h1 id="tl-hero-title" class="hero-title">Cổng Team Lead</h1>
+  <!-- App Shell chính sau khi đăng nhập -->
+  <div id="tl-app" class="app-shell hidden">
+    <!-- Sidebar PC cố định bên trái -->
+    <aside class="app-sidebar" aria-label="Điều hướng Team Lead">
+      <div class="sb-brand">
+        <div id="sb-owner-name" class="sb-brand-name">Dasboard PUB</div>
+        <div class="sb-tl-badge">
+          <div id="sb-tl-name" class="sb-tl-title">Team Lead</div>
+          <div id="sb-tl-quota" class="sb-tl-quota">CTV hoạt động: 0 / 15</div>
         </div>
-        <div class="hero-meta">
-          <span id="tl-quota-pill" class="pill">CTV: 0 / 15</span>
-          <button id="tl-refresh-btn" class="btn btn-sm" type="button">↻ Tải lại</button>
-          <button id="tl-logout-btn" class="btn btn-sm" type="button">Đăng xuất</button>
-        </div>
-      </header>
+      </div>
 
-      <section class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">CTV đang hoạt động</div>
-          <div id="kpi-ctvs" class="kpi-val blue">0 / 15</div>
-          <div class="kpi-sub">Giới hạn tuyển dụng</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Tổng lượt nhấp link</div>
-          <div id="kpi-clicks" class="kpi-val">0</div>
-          <div id="kpi-clicks-today" class="kpi-sub">Hôm nay: 0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Tổng hồ sơ team</div>
-          <div id="kpi-orders" class="kpi-val">0</div>
-          <div id="kpi-orders-breakdown" class="kpi-sub">Chờ: 0 · Duyệt: 0 · Huỷ: 0</div>
-        </div>
-        <div class="kpi-card highlight">
-          <div class="kpi-label">Hoa hồng TL dự kiến</div>
-          <div id="kpi-tl-comm" class="kpi-val teal">0đ</div>
-          <div id="kpi-ctv-comm" class="kpi-sub">Hoa hồng CTV: 0đ</div>
-        </div>
-      </section>
-
-      <nav class="tabs" role="tablist">
-        <button id="tab-btn-orders" class="tab-btn active" type="button" data-tab="orders">📋 Hồ sơ của Team</button>
-        <button id="tab-btn-ctvs" class="tab-btn" type="button" data-tab="ctvs">👥 Đội CTV của tôi</button>
+      <nav class="sb-nav">
+        <button type="button" class="sb-nav-item active" data-tab="overview">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          <span>Tổng quan Team</span>
+        </button>
+        <button type="button" class="sb-nav-item" data-tab="orders">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+          <span>Hồ sơ của Team</span>
+          <span id="sb-orders-badge" class="sb-nav-count">0</span>
+        </button>
+        <button type="button" class="sb-nav-item" data-tab="ctvs">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>Đội CTV của tôi</span>
+          <span id="sb-ctvs-badge" class="sb-nav-count">0/15</span>
+        </button>
       </nav>
 
-      <!-- Tab 1: Hồ sơ của Team -->
-      <section id="tab-panel-orders" class="card">
-        <div class="card-head">
-          <h2>Lịch sử hồ sơ toàn Team</h2>
-          <span id="tl-orders-count" class="muted">0 hồ sơ</span>
-        </div>
-        <div class="filters-row">
-          <select id="filter-project">
-            <option value="all">Tất cả dự án</option>
-            <option value="vietcredit">VietCredit</option>
-            <option value="tnex">TNEX</option>
-            <option value="vpbank">VPBank</option>
-          </select>
-          <select id="filter-status">
-            <option value="all">Tất cả trạng thái</option>
-            <option value="pending">Chờ duyệt</option>
-            <option value="approved">Đã duyệt</option>
-            <option value="reconciled">Đã đối soát</option>
-            <option value="cancelled">Đã huỷ</option>
-          </select>
-          <select id="filter-ctv">
-            <option value="all">Tất cả CTV trong team</option>
-          </select>
-          <input id="filter-search" type="search" placeholder="Tìm mã đơn, mã CTV..." />
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Thời gian / Trạng thái</th>
-                <th>Đơn hàng / Dự án</th>
-                <th>CTV</th>
-                <th class="num">Giá trị đơn</th>
-                <th>Phân loại (Risk)</th>
-                <th class="num">Hoa hồng CTV</th>
-                <th class="num">Hoa hồng TL</th>
-              </tr>
-            </thead>
-            <tbody id="tl-orders-tbody">
-              <tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">Chưa có hồ sơ nào phát sinh.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Tab 2: Đội CTV của tôi -->
-      <section id="tab-panel-ctvs" class="card hidden">
-        <div class="card-head">
-          <h2>Đội ngũ CTV thuộc Team</h2>
-          <span id="tl-ctv-quota-label" class="muted">0 / 15 CTV đang hoạt động</span>
-        </div>
-
-        <div id="tl-create-ctv-box" class="create-box">
-          <div style="font-weight:700;font-size:14px;">➕ Tạo mã CTV mới cho Team (định dạng 5 ký tự AAxxx)</div>
-          <div id="tl-create-ctv-hint" class="muted" style="margin-top:3px;">
-            Mã CTV bắt buộc bắt đầu bằng <b>AA</b> + 3 chữ số (VD: <b>AA038</b>). Hệ thống tự kiểm tra không trùng toàn hệ thống.
-          </div>
-          <form id="tl-create-ctv-form" class="create-row">
-            <input id="tl-new-ctv-name" class="input" type="text" maxlength="5" placeholder="VD: AA038" required />
-            <button id="tl-create-ctv-submit" class="btn btn-accent" type="submit">Tạo mã CTV</button>
-          </form>
-          <div id="tl-create-ctv-msg" class="muted" style="margin-top:8px;"></div>
-        </div>
-
-        <div id="tl-ctvs-grid" class="ctv-grid"></div>
-      </section>
-
-      <div class="note-box">
-        <b>Lưu ý:</b> Bảng theo dõi nội bộ dành riêng cho Team Lead đối soát số liệu hồ sơ và quản lý đội ngũ CTV tiếp thị liên kết. Trang chỉ phục vụ vận hành nội bộ, không thu thập dữ liệu cá nhân khách hàng và không phải tổ chức tín dụng hay bên cho vay.
+      <div class="sb-footer">
+        <button id="sb-refresh-btn" class="sb-foot-btn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span>Tải lại dữ liệu</span>
+        </button>
+        <button id="sb-logout-btn" class="sb-foot-btn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span>Đăng xuất</span>
+        </button>
       </div>
-    </main>
+    </aside>
+
+    <!-- Cột nội dung chính -->
+    <div class="app-content">
+      <!-- Mobile Header -->
+      <header class="mobile-header">
+        <div class="mh-row">
+          <div style="min-width:0;">
+            <div id="tl-owner-name" class="mh-brand">Dasboard PUB</div>
+            <h1 id="tl-hero-title" class="mh-title">Cổng Team Lead</h1>
+          </div>
+          <div class="mh-actions">
+            <span id="tl-quota-pill" class="pill">0 / 15</span>
+            <button id="tl-refresh-btn" class="btn btn-sm" type="button" title="Tải lại">↻</button>
+            <button id="tl-logout-btn" class="btn btn-sm" type="button">Thoát</button>
+          </div>
+        </div>
+        <svg class="band-wave" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">
+          <path class="wave-a" d="M0,18 C360,46 1080,-6 1440,24 L1440,48 L0,48 Z"></path>
+          <path class="wave-b-bg" d="M0,30 C420,8 980,46 1440,22 L1440,48 L0,48 Z"></path>
+        </svg>
+      </header>
+
+      <main class="main-inner">
+        <!-- Màn 1: TỔNG QUAN TEAM -->
+        <section id="tab-panel-overview">
+          <div class="page-head" style="margin-bottom:14px;">
+            <div>
+              <h2 id="ov-heading" class="page-title">Tổng quan Team</h2>
+              <p class="page-sub">Theo dõi nhanh hiệu suất đội CTV, tiến độ hồ sơ và hoa hồng dự kiến</p>
+            </div>
+            <span id="ov-updated-pill" class="pill">Đang đồng bộ</span>
+          </div>
+
+          <section class="kpi-grid" style="margin-bottom:16px;">
+            <div class="kpi-card">
+              <div class="kpi-label">CTV đang hoạt động</div>
+              <div id="kpi-ctvs" class="kpi-val">0 / 15</div>
+              <div class="kpi-sub">Giới hạn tuyển dụng</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Tổng lượt nhấp link</div>
+              <div id="kpi-clicks" class="kpi-val">0</div>
+              <div id="kpi-clicks-today" class="kpi-sub">Hôm nay: 0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Tổng hồ sơ team</div>
+              <div id="kpi-orders" class="kpi-val">0</div>
+              <div id="kpi-orders-breakdown" class="kpi-sub">Chờ: 0 · Duyệt: 0 · Huỷ: 0</div>
+            </div>
+            <div class="kpi-card is-accent">
+              <div class="kpi-label">Hoa hồng TL dự kiến</div>
+              <div id="kpi-tl-comm" class="kpi-val">0đ</div>
+              <div id="kpi-ctv-comm" class="kpi-sub">Hoa hồng CTV team: 0đ</div>
+            </div>
+          </section>
+
+          <div class="overview-grid">
+            <section class="card">
+              <div class="card-head">
+                <h2>Hiệu suất theo Dự án</h2>
+              </div>
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    <th>Dự án</th>
+                    <th class="num">Hồ sơ</th>
+                    <th class="num">HH CTV</th>
+                    <th class="num">HH TL</th>
+                  </tr>
+                </thead>
+                <tbody id="ov-projects-tbody">
+                  <tr><td colspan="4" class="muted" style="text-align:center;padding:16px;">Chưa có dữ liệu.</td></tr>
+                </tbody>
+              </table>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2>Hiệu suất CTV nổi bật</h2>
+              </div>
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    <th>CTV</th>
+                    <th class="num">Click</th>
+                    <th class="num">Đơn</th>
+                    <th class="num">HH TL</th>
+                  </tr>
+                </thead>
+                <tbody id="ov-top-ctvs-tbody">
+                  <tr><td colspan="4" class="muted" style="text-align:center;padding:16px;">Chưa có CTV.</td></tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </section>
+
+        <!-- Màn 2: HỒ SƠ CỦA TEAM -->
+        <section id="tab-panel-orders" class="hidden">
+          <div class="page-head" style="margin-bottom:14px;">
+            <div>
+              <h2 class="page-title">Hồ sơ của Team</h2>
+              <p class="page-sub">Chi tiết đơn phát sinh của các CTV thuộc team (hiển thị cả Hoa hồng CTV &amp; Hoa hồng TL)</p>
+            </div>
+            <span id="tl-orders-count" class="pill">0 hồ sơ</span>
+          </div>
+
+          <div class="card">
+            <div class="filters-row">
+              <select id="filter-project" class="select">
+                <option value="all">Tất cả dự án</option>
+                <option value="vietcredit">VietCredit</option>
+                <option value="tnex">TNEX</option>
+                <option value="vpbank">VPBank</option>
+              </select>
+              <select id="filter-status" class="select">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="pending">Chờ duyệt</option>
+                <option value="approved">Đã duyệt</option>
+                <option value="reconciled">Đã đối soát</option>
+                <option value="cancelled">Đã huỷ</option>
+              </select>
+              <select id="filter-ctv" class="select">
+                <option value="all">Tất cả CTV trong team</option>
+              </select>
+              <input id="filter-search" class="input" type="search" placeholder="Tìm mã đơn, mã CTV..." />
+            </div>
+
+            <div class="table-wrap">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th>Thời gian / Trạng thái</th>
+                    <th>Đơn hàng / Dự án</th>
+                    <th>CTV</th>
+                    <th class="num">Giá trị đơn</th>
+                    <th>Phân loại (Risk)</th>
+                    <th class="num">Hoa hồng CTV</th>
+                    <th class="num">Hoa hồng TL</th>
+                  </tr>
+                </thead>
+                <tbody id="tl-orders-tbody">
+                  <tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">Chưa có hồ sơ nào phát sinh.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="tl-orders-mobile" class="orders-mobile-list"></div>
+          </div>
+        </section>
+
+        <!-- Màn 3: ĐỘI CTV CỦA TÔI -->
+        <section id="tab-panel-ctvs" class="hidden">
+          <div class="page-head" style="margin-bottom:14px;">
+            <div>
+              <h2 class="page-title">Đội CTV của tôi</h2>
+              <p class="page-sub">Quản lý CTV thuộc team, sao chép link rút gọn Dashboard &amp; link bán hàng các dự án</p>
+            </div>
+            <span id="tl-ctv-quota-label" class="pill">0 / 15 CTV</span>
+          </div>
+
+          <div id="tl-create-ctv-box" class="create-box">
+            <div style="font-weight:800;font-size:14px;">➕ Tạo mã CTV mới cho Team (định dạng 5 ký tự AAxxx)</div>
+            <div id="tl-create-ctv-hint" class="muted" style="margin-top:3px;">
+              Mã CTV bắt buộc bắt đầu bằng <b>AA</b> + 3 chữ số (VD: <b>AA038</b>). Hệ thống tự kiểm tra không trùng toàn hệ thống.
+            </div>
+            <form id="tl-create-ctv-form" class="create-row">
+              <input id="tl-new-ctv-name" class="input" type="text" maxlength="5" placeholder="VD: AA038" required />
+              <button id="tl-create-ctv-submit" class="btn btn-primary" type="submit">Tạo mã CTV</button>
+            </form>
+            <div id="tl-create-ctv-msg" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div id="tl-ctvs-grid" class="ctv-grid"></div>
+        </section>
+
+        <!-- Lưu ý chuẩn pháp lý (Phương án 1) -->
+        <div class="note-box">
+          <b>Lưu ý:</b> Bảng theo dõi nội bộ dành riêng cho Team Lead đối soát số liệu hồ sơ và quản lý đội ngũ CTV tiếp thị liên kết. Trang chỉ phục vụ vận hành nội bộ, không thu thập dữ liệu cá nhân khách hàng và không phải tổ chức tín dụng hay bên cho vay.
+        </div>
+      </main>
+    </div>
+
+    <!-- Bottom Tabbar Mobile -->
+    <nav class="mobile-tabbar" aria-label="Điều hướng di động">
+      <button type="button" class="mtab-btn active" data-tab="overview">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+        </svg>
+        <span>Tổng quan</span>
+      </button>
+      <button type="button" class="mtab-btn" data-tab="orders">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        <span>Hồ sơ</span>
+      </button>
+      <button type="button" class="mtab-btn" data-tab="ctvs">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Đội CTV</span>
+      </button>
+    </nav>
   </div>
 
   <div id="tl-toast" class="toast"></div>
@@ -501,7 +1032,7 @@
       var state = {
         password: "",
         payload: null,
-        activeTab: "orders"
+        activeTab: "overview"
       };
 
       var $ = function (id) { return document.getElementById(id); };
@@ -583,6 +1114,16 @@
         el.style.display = msg ? "block" : "none";
       }
 
+      function showApp() {
+        $("tl-login-wrap").classList.add("hidden");
+        $("tl-app").classList.remove("hidden");
+      }
+
+      function showLoginGate() {
+        $("tl-app").classList.add("hidden");
+        $("tl-login-wrap").classList.remove("hidden");
+      }
+
       async function fetchTlData() {
         if (!tlCode) {
           showLoginError("Đường dẫn cổng Team Lead không hợp lệ.");
@@ -596,15 +1137,13 @@
           if (res.status === 401 || res.status === 403) {
             try { sessionStorage.removeItem(sessionKey); } catch (_e) {}
             state.password = "";
-            $("tl-app").classList.add("hidden");
-            $("tl-login-gate").classList.remove("hidden");
+            showLoginGate();
           }
           showLoginError(data.error || "Không thể tải dữ liệu Team Lead.");
           return false;
         }
         state.payload = data;
-        $("tl-login-gate").classList.add("hidden");
-        $("tl-app").classList.remove("hidden");
+        showApp();
         renderAll();
         return true;
       }
@@ -614,13 +1153,24 @@
         if (!p) return;
         var tl = p.team_lead || {};
         var totals = p.totals || {};
-
-        $("tl-owner-name").textContent = p.owner_name || "Dasboard PUB";
-        $("tl-hero-title").textContent = "Chào " + (tl.name || tl.code || "Team Lead") + " (" + (tl.code || "TL") + ") · Quản lý Team";
+        var ownerName = p.owner_name || "Dasboard PUB";
+        var tlLabel = (tl.code ? tl.code + " · " : "") + (tl.name || "Team Lead");
         var quotaStr = (tl.active_ctv_count || 0) + " / " + (tl.max_ctv || 15);
-        $("tl-quota-pill").textContent = "CTV hoạt động: " + quotaStr;
+
+        $("tl-owner-name").textContent = ownerName;
+        $("sb-owner-name").textContent = ownerName;
+        $("sb-tl-name").textContent = tlLabel;
+        $("sb-tl-quota").textContent = "CTV hoạt động: " + quotaStr;
+        $("sb-orders-badge").textContent = String(totals.total || 0);
+        $("sb-ctvs-badge").textContent = (tl.active_ctv_count || 0) + "/" + (tl.max_ctv || 15);
+
+        $("tl-hero-title").textContent = tlLabel;
+        $("ov-heading").textContent = "Tổng quan · " + tlLabel;
+        $("tl-quota-pill").textContent = quotaStr;
         $("kpi-ctvs").textContent = quotaStr;
         $("tl-ctv-quota-label").textContent = quotaStr + " CTV đang hoạt động";
+        $("ov-updated-pill").textContent = "Cập nhật: " + formatTimeGmt7(p.updated_at);
+
         $("kpi-clicks").textContent = String(totals.clicks || 0);
         $("kpi-clicks-today").textContent = "Hôm nay: " + String(totals.clicks_today || 0);
         $("kpi-orders").textContent = String(totals.total || 0);
@@ -631,7 +1181,7 @@
         $("kpi-tl-comm").textContent = formatVnd(totals.tl_commission || 0);
         $("kpi-ctv-comm").textContent = "Hoa hồng CTV team: " + formatVnd(totals.ctv_commission || 0);
 
-        // Cập nhật dropdown lọc CTV
+        // Dropdown lọc CTV
         var filterCtvEl = $("filter-ctv");
         var prevCtvVal = filterCtvEl.value || "all";
         var optsHtml = '<option value="all">Tất cả CTV trong team</option>';
@@ -664,8 +1214,57 @@
             : "";
         }
 
+        renderOverviewTables();
         renderOrdersTable();
         renderCtvsGrid();
+      }
+
+      function renderOverviewTables() {
+        var p = state.payload;
+        if (!p) return;
+        var orders = p.orders || [];
+        var projAgg = {
+          vietcredit: { label: "VietCredit", count: 0, ctv: 0, tl: 0 },
+          tnex: { label: "TNEX", count: 0, ctv: 0, tl: 0 },
+          vpbank: { label: "VPBank", count: 0, ctv: 0, tl: 0 }
+        };
+        orders.forEach(function (o) {
+          var k = o.project_key === "tnex" ? "tnex" : (o.project_key === "vpbank" ? "vpbank" : "vietcredit");
+          projAgg[k].count += 1;
+          if (o.status !== "cancelled") {
+            projAgg[k].ctv += Number(o.ctv_commission) || 0;
+            projAgg[k].tl += Number(o.tl_commission) || 0;
+          }
+        });
+        $("ov-projects-tbody").innerHTML = Object.keys(projAgg).map(function (k) {
+          var row = projAgg[k];
+          return (
+            "<tr>" +
+              "<td style='font-weight:700;'>" + esc(row.label) + "</td>" +
+              "<td class='num'>" + row.count + "</td>" +
+              "<td class='num'>" + formatVnd(row.ctv) + "</td>" +
+              "<td class='num' style='font-weight:800;'>" + formatVnd(row.tl) + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        var ctvsSorted = (p.ctvs || []).slice().sort(function (a, b) {
+          return (b.tl_commission - a.tl_commission) || (b.total_orders - a.total_orders) || (b.clicks - a.clicks);
+        }).slice(0, 6);
+        if (ctvsSorted.length === 0) {
+          $("ov-top-ctvs-tbody").innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center;padding:16px;">Chưa có CTV trong team.</td></tr>';
+        } else {
+          $("ov-top-ctvs-tbody").innerHTML = ctvsSorted.map(function (c) {
+            return (
+              "<tr>" +
+                "<td style='font-weight:700;'>" + esc(c.name) + "</td>" +
+                "<td class='num'>" + (c.clicks || 0) + "</td>" +
+                "<td class='num'>" + (c.total_orders || 0) + "</td>" +
+                "<td class='num' style='font-weight:800;'>" + formatVnd(c.tl_commission || 0) + "</td>" +
+              "</tr>"
+            );
+          }).join("");
+        }
       }
 
       function renderOrdersTable() {
@@ -689,22 +1288,44 @@
 
         $("tl-orders-count").textContent = filtered.length + " hồ sơ";
         var tbody = $("tl-orders-tbody");
+        var mobileWrap = $("tl-orders-mobile");
         if (filtered.length === 0) {
           tbody.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">Không có hồ sơ phù hợp bộ lọc.</td></tr>';
+          mobileWrap.innerHTML = '<div class="muted" style="text-align:center;padding:20px;">Không có hồ sơ phù hợp bộ lọc.</div>';
           return;
         }
+
         tbody.innerHTML = filtered.map(function (o) {
           var riskLabel = o.customer_risk_rating ? esc(o.customer_risk_rating) : "—";
           return (
             "<tr>" +
               "<td><div style='font-weight:700;'>" + esc(formatTimeGmt7(o.time)) + "</div><div style='margin-top:4px;'>" + statusBadgeHtml(o.status) + "</div></td>" +
               "<td><div style='font-weight:700;'>" + esc(o.id || "—") + "</div><div class='muted'>" + esc(o.campaign || "") + "</div></td>" +
-              "<td><span class='badge badge-proj'>" + esc(o.ctv_name || o.ctv_ref) + "</span></td>" +
+              "<td><span class='badge badge-ctv'>" + esc(o.ctv_name || o.ctv_ref) + "</span></td>" +
               "<td class='num' style='font-weight:700;'>" + (o.order_value > 0 ? formatVnd(o.order_value) : "—") + "</td>" +
               "<td>" + riskLabel + "</td>" +
-              "<td class='num' style='font-weight:700;color:#1b6ca8;'>" + formatVnd(o.ctv_commission || 0) + "</td>" +
-              "<td class='num' style='font-weight:800;color:#0f766e;'>" + formatVnd(o.tl_commission || 0) + "</td>" +
+              "<td class='num' style='font-weight:700;'>" + formatVnd(o.ctv_commission || 0) + "</td>" +
+              "<td class='num' style='font-weight:800;'>" + formatVnd(o.tl_commission || 0) + "</td>" +
             "</tr>"
+          );
+        }).join("");
+
+        mobileWrap.innerHTML = filtered.map(function (o) {
+          var riskLabel = o.customer_risk_rating ? (" · Risk: " + esc(o.customer_risk_rating)) : "";
+          return (
+            '<div class="order-m-card">' +
+              '<div class="order-m-top">' +
+                '<div>' +
+                  '<div style="font-weight:800;font-size:13.5px;">' + esc(o.id || "—") + ' <span class="badge badge-ctv">' + esc(o.ctv_name || o.ctv_ref) + "</span></div>" +
+                  '<div class="muted" style="margin-top:2px;">' + esc(formatTimeGmt7(o.time)) + " · " + esc(o.campaign || "") + riskLabel + "</div>" +
+                "</div>" +
+                statusBadgeHtml(o.status) +
+              "</div>" +
+              '<div class="order-m-fin">' +
+                '<div class="order-m-fin-box"><div class="muted">Hoa hồng CTV</div><div style="font-weight:700;font-size:13.5px;">' + formatVnd(o.ctv_commission || 0) + "</div></div>" +
+                '<div class="order-m-fin-box" style="background:var(--c-band);"><div class="muted">Hoa hồng TL</div><div style="font-weight:800;font-size:13.5px;">' + formatVnd(o.tl_commission || 0) + "</div></div>" +
+              "</div>" +
+            "</div>"
           );
         }).join("");
       }
@@ -720,25 +1341,25 @@
           return;
         }
         var vpCreateIconSvg =
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M12 13v5"/><path d="M9.5 15.5h5"/>' +
           "</svg>";
         var vpCopyIconSvg =
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' +
           "</svg>";
         var dashShortIconSvg =
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>' +
           "</svg>";
 
         grid.innerHTML = ctvs.map(function (c) {
           var links = c.project_links || {};
           var statusPill = c.active
-            ? '<span class="badge badge-reconciled">Đang hoạt động</span>'
+            ? '<span class="badge badge-reconciled">Hoạt động</span>'
             : '<span class="badge badge-cancelled">Đã nghỉ</span>';
           var vpBtn = projEnabled.vpbank
-            ? '<button class="btn btn-sm" type="button" data-tl-shorten="vpbank" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vpbank || "") + '" style="border-color:#9ad8d2;color:#0f5c55;">' +
+            ? '<button class="btn btn-sm btn-accent" type="button" data-tl-shorten="vpbank" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vpbank || "") + '">' +
                 (c.vpbank_short_cached ? (vpCopyIconSvg + "<span>Copy VPBank</span>") : (vpCreateIconSvg + "<span>Tạo VPBank</span>")) +
               "</button>"
             : "";
@@ -755,15 +1376,15 @@
                 statusPill +
               "</div>" +
               '<div class="ctv-metrics">' +
-                "<span>👆 Click: <b>" + (c.clicks || 0) + "</b></span>" +
-                "<span>📄 Đơn: <b>" + (c.total_orders || 0) + "</b> (Duyệt: " + ((c.approved_orders || 0) + (c.reconciled_orders || 0)) + ")</span>" +
-                "<span>💰 HH CTV: <b>" + formatVnd(c.ctv_commission || 0) + "</b></span>" +
-                "<span>🏆 HH TL: <b style='color:#0f766e;'>" + formatVnd(c.tl_commission || 0) + "</b></span>" +
+                "<span>Click: <b>" + (c.clicks || 0) + "</b></span>" +
+                "<span>Đơn: <b>" + (c.total_orders || 0) + "</b> (Duyệt: " + ((c.approved_orders || 0) + (c.reconciled_orders || 0)) + ")</span>" +
+                "<span>HH CTV: <b>" + formatVnd(c.ctv_commission || 0) + "</b></span>" +
+                "<span>HH TL: <b>" + formatVnd(c.tl_commission || 0) + "</b></span>" +
               "</div>" +
               '<div class="ctv-actions">' +
                 dashBtn +
-                (links.vietcredit ? '<button class="btn btn-sm" type="button" data-tl-shorten="vietcredit" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vietcredit) + '">📋 VietCredit</button>' : "") +
-                (links.tnex ? '<button class="btn btn-sm" type="button" data-tl-shorten="tnex" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.tnex) + '">📋 TNEX</button>' : "") +
+                (links.vietcredit ? '<button class="btn btn-sm" type="button" data-tl-shorten="vietcredit" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vietcredit) + '">VietCredit</button>' : "") +
+                (links.tnex ? '<button class="btn btn-sm" type="button" data-tl-shorten="tnex" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.tnex) + '">TNEX</button>' : "") +
                 vpBtn +
               "</div>" +
             "</div>"
@@ -773,32 +1394,43 @@
 
       function switchTab(tab) {
         state.activeTab = tab;
-        $("tab-btn-orders").classList.toggle("active", tab === "orders");
-        $("tab-btn-ctvs").classList.toggle("active", tab === "ctvs");
-        $("tab-panel-orders").classList.toggle("hidden", tab !== "orders");
-        $("tab-panel-ctvs").classList.toggle("hidden", tab !== "ctvs");
+        var panels = ["overview", "orders", "ctvs"];
+        panels.forEach(function (name) {
+          var el = $("tab-panel-" + name);
+          if (el) el.classList.toggle("hidden", name !== tab);
+        });
+        document.querySelectorAll("[data-tab]").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+        });
       }
 
-      $("tab-btn-orders").addEventListener("click", function () { switchTab("orders"); });
-      $("tab-btn-ctvs").addEventListener("click", function () { switchTab("ctvs"); });
+      document.querySelectorAll("[data-tab]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          switchTab(btn.getAttribute("data-tab"));
+        });
+      });
+
       $("filter-project").addEventListener("change", renderOrdersTable);
       $("filter-status").addEventListener("change", renderOrdersTable);
       $("filter-ctv").addEventListener("change", renderOrdersTable);
       $("filter-search").addEventListener("input", renderOrdersTable);
 
-      $("tl-refresh-btn").addEventListener("click", function () {
+      function handleRefresh() {
         fetchTlData().then(function (ok) { if (ok) showToast("Đã cập nhật số liệu mới nhất!"); });
-      });
-
-      $("tl-logout-btn").addEventListener("click", function () {
+      }
+      function handleLogout() {
         try { sessionStorage.removeItem(sessionKey); } catch (_e) {}
         state.password = "";
         state.payload = null;
         $("tl-password-input").value = "";
-        $("tl-app").classList.add("hidden");
-        $("tl-login-gate").classList.remove("hidden");
+        showLoginGate();
         showLoginError("");
-      });
+      }
+
+      $("tl-refresh-btn").addEventListener("click", handleRefresh);
+      $("sb-refresh-btn").addEventListener("click", handleRefresh);
+      $("tl-logout-btn").addEventListener("click", handleLogout);
+      $("sb-logout-btn").addEventListener("click", handleLogout);
 
       $("tl-login-form").addEventListener("submit", async function (ev) {
         ev.preventDefault();
@@ -864,50 +1496,43 @@
       });
 
       $("tl-ctvs-grid").addEventListener("click", async function (ev) {
-        var copyBtn = ev.target.closest("[data-copy-text]");
-        if (copyBtn) {
-          copyText(copyBtn.getAttribute("data-copy-text"), copyBtn.getAttribute("data-copy-label"));
+        var shortBtn = ev.target.closest("[data-tl-shorten]");
+        if (!shortBtn) return;
+        var pKey = shortBtn.getAttribute("data-tl-shorten");
+        var ref = shortBtn.getAttribute("data-ref");
+        var shortOnly = shortBtn.getAttribute("data-short-only") === "1";
+        var fallbackLink = shortBtn.getAttribute("data-link") || "";
+        var labelName = pKey === "dashboard" ? "link rút gọn Dashboard" : ("link " + pKey.toUpperCase());
+        if (fallbackLink && /^https?:\/\/(is\.gd|tinyurl\.com|shorten\.asia)\//i.test(fallbackLink)) {
+          copyText(fallbackLink, labelName);
           return;
         }
-        var shortBtn = ev.target.closest("[data-tl-shorten]");
-        if (shortBtn) {
-          var pKey = shortBtn.getAttribute("data-tl-shorten");
-          var ref = shortBtn.getAttribute("data-ref");
-          var shortOnly = shortBtn.getAttribute("data-short-only") === "1";
-          var fallbackLink = shortBtn.getAttribute("data-link") || "";
-          var labelName = pKey === "dashboard" ? "link rút gọn Dashboard" : ("link " + pKey.toUpperCase());
-          if (fallbackLink && /^https?:\/\/(is\.gd|tinyurl\.com|shorten\.asia)\//i.test(fallbackLink)) {
-            copyText(fallbackLink, labelName);
-            return;
+        shortBtn.disabled = true;
+        try {
+          var res = await fetch("/api/tl/" + encodeURIComponent(tlCode) + "/shorten", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-TL-Password": state.password
+            },
+            body: JSON.stringify({ ctv_ref: ref, project_key: pKey })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          var finalUrl = (data && data.short_url) || (shortOnly ? "" : fallbackLink);
+          if (finalUrl) {
+            await copyText(finalUrl, labelName);
+            await fetchTlData();
+          } else {
+            showToast(data.error || "Không tạo được link rút gọn lúc này.");
           }
-          shortBtn.disabled = true;
-          try {
-            var res = await fetch("/api/tl/" + encodeURIComponent(tlCode) + "/shorten", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "X-TL-Password": state.password
-              },
-              body: JSON.stringify({ ctv_ref: ref, project_key: pKey })
-            });
-            var data = await res.json().catch(function () { return {}; });
-            var finalUrl = (data && data.short_url) || (shortOnly ? "" : fallbackLink);
-            if (finalUrl) {
-              await copyText(finalUrl, labelName);
-              await fetchTlData();
-            } else {
-              showToast(data.error || "Không tạo được link rút gọn lúc này.");
-            }
-          } catch (_e) {
-            if (!shortOnly && fallbackLink) copyText(fallbackLink, labelName);
-            else showToast("Lỗi tạo link rút gọn lúc này.");
-          } finally {
-            shortBtn.disabled = false;
-          }
+        } catch (_e) {
+          if (!shortOnly && fallbackLink) copyText(fallbackLink, labelName);
+          else showToast("Lỗi tạo link rút gọn lúc này.");
+        } finally {
+          shortBtn.disabled = false;
         }
       });
 
-      // Tự động đăng nhập lại nếu có mật khẩu lưu trong phiên
       try {
         var saved = sessionStorage.getItem(sessionKey);
         if (saved && tlCode) {
