@@ -38,6 +38,7 @@ export default defineConfig(() => {
         input: {
           main: path.resolve(__dirname, 'index.html'),
           ctv: path.resolve(__dirname, 'ctv-view.html'),
+          tl: path.resolve(__dirname, 'tl-view.html'),
         },
       },
     },

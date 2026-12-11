@@ -33,6 +33,14 @@
     {
       "source": "/xem",
       "destination": "/ctv-view.html"
+    },
+    {
+      "source": "/tl/:code",
+      "destination": "/tl-view.html"
+    },
+    {
+      "source": "/tl",
+      "destination": "/tl-view.html"
     }
   ]
 }

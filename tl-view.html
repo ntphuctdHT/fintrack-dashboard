@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Cổng Team Lead · Theo dõi Đội CTV & Hồ sơ</title>
+  <style>
+    :root {
+      --bg: #eef4f9;
+      --surface: #ffffff;
+      --surface-soft: #f7fafc;
+      --border: #d8e3ee;
+      --text: #162435;
+      --muted: #5a6d82;
+      --primary: #1b6ca8;
+      --primary-dark: #134e7a;
+      --accent: #0f766e;
+      --accent-soft: #e6f6f4;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --radius: 14px;
+      --shadow: 0 8px 24px rgba(22, 36, 53, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 14px 48px;
+    }
+    .login-gate {
+      max-width: 420px;
+      margin: 64px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow);
+    }
+    .login-gate h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: var(--text);
+    }
+    .login-gate p {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    .input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(27, 108, 168, 0.14);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-accent:hover { background: #0d5f59; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .alert-err {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13px;
+      display: none;
+    }
+    .hero {
+      background: linear-gradient(135deg, #d7eefc 0%, #c6e4fa 100%);
+      border: 1px solid #b5daf5;
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .hero-brand {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1d4e78;
+      letter-spacing: 0.02em;
+    }
+    .hero-title {
+      margin: 2px 0 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f253a;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.85);
+      border: 1px solid #b8d8f0;
+      color: #134e7a;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      box-shadow: 0 2px 8px rgba(22, 36, 53, 0.03);
+    }
+    .kpi-card.highlight {
+      border-color: #9ad8d2;
+      background: linear-gradient(180deg, #ffffff 0%, #f0fbf9 100%);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 4px; color: var(--text); }
+    .kpi-val.blue { color: var(--primary); }
+    .kpi-val.teal { color: var(--accent); }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #162435;
+      color: #fff;
+      border-color: #162435;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 { margin: 0; font-size: 16px; }
+    .filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .filters-row select, .filters-row input {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid #e7eff6;
+      vertical-align: middle;
+    }
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: var(--surface-soft);
+      white-space: nowrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-pending { background: var(--warn-soft); color: var(--warn); }
+    .badge-approved { background: #e0f2fe; color: #0369a1; }
+    .badge-reconciled { background: var(--ok-soft); color: var(--ok); }
+    .badge-cancelled { background: var(--danger-soft); color: var(--danger); }
+    .badge-proj { background: #eef2ff; color: #3730a3; }
+    .create-box {
+      background: #f4f9fd;
+      border: 1px dashed #9cc5e8;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .create-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .create-row .input { max-width: 220px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
+    .ctv-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 780px) {
+      .ctv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .ctv-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--surface-soft);
+    }
+    .ctv-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .ctv-name { font-size: 15px; font-weight: 800; color: var(--text); }
+    .ctv-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .ctv-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .note-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 12.5px;
+      margin-top: 12px;
+    }
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: #162435;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.2);
+      z-index: 9999;
+      display: none;
+    }
+    .hidden { display: none !important; }
+    .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Cổng đăng nhập Team Lead -->
+    <section id="tl-login-gate" class="login-gate">
+      <div class="hero-brand" style="margin-bottom:4px;">CỔNG QUẢN LÝ TEAM LEAD</div>
+      <h1>Đăng nhập Team Lead</h1>
+      <p>Nhập mật khẩu riêng do Admin cấp để theo dõi hồ sơ và đội ngũ CTV thuộc team của bạn.</p>
+      <form id="tl-login-form">
+        <label class="field-label" for="tl-password-input">Mật khẩu Team Lead</label>
+        <input id="tl-password-input" class="input" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
+        <button id="tl-login-submit" class="btn btn-primary" type="submit" style="width:100%;margin-top:12px;">Mở trang quản lý Team</button>
+      </form>
+      <div id="tl-login-error" class="alert-err"></div>
+    </section>
+
+    <!-- Nội dung chính sau khi đăng nhập -->
+    <main id="tl-app" class="hidden">
+      <header class="hero">
+        <div>
+          <div id="tl-owner-name" class="hero-brand">Dasboard PUB</div>
+          <h1 id="tl-hero-title" class="hero-title">Cổng Team Lead</h1>
+        </div>
+        <div class="hero-meta">
+          <span id="tl-quota-pill" class="pill">CTV: 0 / 15</span>
+          <button id="tl-refresh-btn" class="btn btn-sm" type="button">↻ Tải lại</button>
+          <button id="tl-logout-btn" class="btn btn-sm" type="button">Đăng xuất</button>
+        </div>
+      </header>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">CTV đang hoạt động</div>
+          <div id="kpi-ctvs" class="kpi-val blue">0 / 15</div>
+          <div class="kpi-sub">Giới hạn tuyển dụng</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng lượt nhấp link</div>
+          <div id="kpi-clicks" class="kpi-val">0</div>
+          <div id="kpi-clicks-today" class="kpi-sub">Hôm nay: 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng hồ sơ team</div>
+          <div id="kpi-orders" class="kpi-val">0</div>
+          <div id="kpi-orders-breakdown" class="kpi-sub">Chờ: 0 · Duyệt: 0 · Huỷ: 0</div>
+        </div>
+        <div class="kpi-card highlight">
+          <div class="kpi-label">Hoa hồng TL dự kiến</div>
+          <div id="kpi-tl-comm" class="kpi-val teal">0đ</div>
+          <div id="kpi-ctv-comm" class="kpi-sub">Hoa hồng CTV: 0đ</div>
+        </div>
+      </section>
+
+      <nav class="tabs" role="tablist">
+        <button id="tab-btn-orders" class="tab-btn active" type="button" data-tab="orders">📋 Hồ sơ của Team</button>
+        <button id="tab-btn-ctvs" class="tab-btn" type="button" data-tab="ctvs">👥 Đội CTV của tôi</button>
+      </nav>
+
+      <!-- Tab 1: Hồ sơ của Team -->
+      <section id="tab-panel-orders" class="card">
+        <div class="card-head">
+          <h2>Lịch sử hồ sơ toàn Team</h2>
+          <span id="tl-orders-count" class="muted">0 hồ sơ</span>
+        </div>
+        <div class="filters-row">
+          <select id="filter-project">
+            <option value="all">Tất cả dự án</option>
+            <option value="vietcredit">VietCredit</option>
+            <option value="tnex">TNEX</option>
+            <option value="vpbank">VPBank</option>
+          </select>
+          <select id="filter-status">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="pending">Chờ duyệt</option>
+            <option value="approved">Đã duyệt</option>
+            <option value="reconciled">Đã đối soát</option>
+            <option value="cancelled">Đã huỷ</option>
+          </select>
+          <select id="filter-ctv">
+            <option value="all">Tất cả CTV trong team</option>
+          </select>
+          <input id="filter-search" type="search" placeholder="Tìm mã đơn, mã CTV..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian / Trạng thái</th>
+                <th>Đơn hàng / Dự án</th>
+                <th>CTV</th>
+                <th class="num">Giá trị đơn</th>
+                <th>Phân loại (Risk)</th>
+                <th class="num">Hoa hồng CTV</th>
+                <th class="num">Hoa hồng TL</th>
+              </tr>
+            </thead>
+            <tbody id="tl-orders-tbody">
+              <tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">Chưa có hồ sơ nào phát sinh.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab 2: Đội CTV của tôi -->
+      <section id="tab-panel-ctvs" class="card hidden">
+        <div class="card-head">
+          <h2>Đội ngũ CTV thuộc Team</h2>
+          <span id="tl-ctv-quota-label" class="muted">0 / 15 CTV đang hoạt động</span>
+        </div>
+
+        <div id="tl-create-ctv-box" class="create-box">
+          <div style="font-weight:700;font-size:14px;">➕ Tạo mã CTV mới cho Team (định dạng 5 ký tự AAxxx)</div>
+          <div id="tl-create-ctv-hint" class="muted" style="margin-top:3px;">
+            Mã CTV bắt buộc bắt đầu bằng <b>AA</b> + 3 chữ số (VD: <b>AA038</b>). Hệ thống tự kiểm tra không trùng toàn hệ thống.
+          </div>
+          <form id="tl-create-ctv-form" class="create-row">
+            <input id="tl-new-ctv-name" class="input" type="text" maxlength="5" placeholder="VD: AA038" required />
+            <button id="tl-create-ctv-submit" class="btn btn-accent" type="submit">Tạo mã CTV</button>
+          </form>
+          <div id="tl-create-ctv-msg" class="muted" style="margin-top:8px;"></div>
+        </div>
+
+        <div id="tl-ctvs-grid" class="ctv-grid"></div>
+      </section>
+
+      <div class="note-box">
+        <b>Lưu ý:</b> Bảng theo dõi nội bộ dành riêng cho Team Lead. Số liệu được đồng bộ trực tiếp từ hệ thống Publisher; chính sách chia hoa hồng do Admin quản lý tập trung.
+      </div>
+    </main>
+  </div>
+
+  <div id="tl-toast" class="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      function getTlCodeFromLocation() {
+        var m = (window.location.pathname || "").match(/\/tl\/([a-z0-9]{12,40})/i);
+        if (m && m[1]) return m[1].toLowerCase();
+        var sp = new URLSearchParams(window.location.search || "");
+        var q = sp.get("code") || sp.get("tl") || "";
+        return /^[a-z0-9]{12,40}$/i.test(q) ? q.toLowerCase() : "";
+      }
+
+      var tlCode = getTlCodeFromLocation();
+      var sessionKey = "fintrack_tl_pwd_" + (tlCode || "default");
+      var state = {
+        password: "",
+        payload: null,
+        activeTab: "orders"
+      };
+
+      var $ = function (id) { return document.getElementById(id); };
+
+      function esc(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatVnd(val) {
+        var n = Math.round(Number(val) || 0);
+        return n.toLocaleString("vi-VN") + "đ";
+      }
+
+      function formatTimeGmt7(raw) {
+        if (!raw) return "—";
+        var d = new Date(raw);
+        if (isNaN(d.getTime())) return String(raw);
+        var parts = new Intl.DateTimeFormat("vi-VN", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          hour: "2-digit",
+          minute: "2-digit",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour12: false
+        }).formatToParts(d);
+        var get = function (t) {
+          var f = parts.find(function (p) { return p.type === t; });
+          return f ? f.value : "";
+        };
+        return get("hour") + ":" + get("minute") + " " + get("day") + "/" + get("month") + "/" + get("year");
+      }
+
+      function statusBadgeHtml(st) {
+        if (st === "reconciled") return '<span class="badge badge-reconciled">✓✓ Đã đối soát</span>';
+        if (st === "approved") return '<span class="badge badge-approved">✓ Đã duyệt</span>';
+        if (st === "cancelled") return '<span class="badge badge-cancelled">✕ Đã huỷ</span>';
+        return '<span class="badge badge-pending">⏳ Chờ duyệt</span>';
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        var el = $("tl-toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.style.display = "none"; }, 2600);
+      }
+
+      async function copyText(text, label) {
+        if (!text) {
+          showToast("Chưa có link để sao chép.");
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Đã sao chép " + (label || "link") + "!");
+        } catch (_e) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("Đã sao chép " + (label || "link") + "!");
+        }
+      }
+
+      function showLoginError(msg) {
+        var el = $("tl-login-error");
+        if (!el) return;
+        el.textContent = msg || "";
+        el.style.display = msg ? "block" : "none";
+      }
+
+      async function fetchTlData() {
+        if (!tlCode) {
+          showLoginError("Đường dẫn cổng Team Lead không hợp lệ.");
+          return false;
+        }
+        var res = await fetch("/api/tl/" + encodeURIComponent(tlCode) + "/data", {
+          headers: { "X-TL-Password": state.password }
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            try { sessionStorage.removeItem(sessionKey); } catch (_e) {}
+            state.password = "";
+            $("tl-app").classList.add("hidden");
+            $("tl-login-gate").classList.remove("hidden");
+          }
+          showLoginError(data.error || "Không thể tải dữ liệu Team Lead.");
+          return false;
+        }
+        state.payload = data;
+        $("tl-login-gate").classList.add("hidden");
+        $("tl-app").classList.remove("hidden");
+        renderAll();
+        return true;
+      }
+
+      function renderAll() {
+        var p = state.payload;
+        if (!p) return;
+        var tl = p.team_lead || {};
+        var totals = p.totals || {};
+
+        $("tl-owner-name").textContent = p.owner_name || "Dasboard PUB";
+        $("tl-hero-title").textContent = "Chào " + (tl.name || tl.code || "Team Lead") + " (" + (tl.code || "TL") + ") · Quản lý Team";
+        var quotaStr = (tl.active_ctv_count || 0) + " / " + (tl.max_ctv || 15);
+        $("tl-quota-pill").textContent = "CTV hoạt động: " + quotaStr;
+        $("kpi-ctvs").textContent = quotaStr;
+        $("tl-ctv-quota-label").textContent = quotaStr + " CTV đang hoạt động";
+        $("kpi-clicks").textContent = String(totals.clicks || 0);
+        $("kpi-clicks-today").textContent = "Hôm nay: " + String(totals.clicks_today || 0);
+        $("kpi-orders").textContent = String(totals.total || 0);
+        $("kpi-orders-breakdown").textContent =
+          "Chờ: " + (totals.pending || 0) +
+          " · Duyệt: " + ((totals.approved || 0) + (totals.reconciled || 0)) +
+          " · Huỷ: " + (totals.cancelled || 0);
+        $("kpi-tl-comm").textContent = formatVnd(totals.tl_commission || 0);
+        $("kpi-ctv-comm").textContent = "Hoa hồng CTV team: " + formatVnd(totals.ctv_commission || 0);
+
+        // Cập nhật dropdown lọc CTV
+        var filterCtvEl = $("filter-ctv");
+        var prevCtvVal = filterCtvEl.value || "all";
+        var optsHtml = '<option value="all">Tất cả CTV trong team</option>';
+        (p.ctvs || []).forEach(function (c) {
+          optsHtml += '<option value="' + esc(c.ref) + '">' + esc(c.name) + (c.active ? "" : " (Đã nghỉ)") + "</option>";
+        });
+        filterCtvEl.innerHTML = optsHtml;
+        filterCtvEl.value = prevCtvVal;
+
+        // Khu vực tạo CTV mới
+        var inputNew = $("tl-new-ctv-name");
+        var btnCreate = $("tl-create-ctv-submit");
+        var msgEl = $("tl-create-ctv-msg");
+        if (!tl.can_create_ctv) {
+          inputNew.disabled = true;
+          btnCreate.disabled = true;
+          msgEl.textContent = "Admin hiện đang tắt quyền tự tạo CTV mới cho Team Lead này.";
+        } else if ((tl.active_ctv_count || 0) >= (tl.max_ctv || 15)) {
+          inputNew.disabled = true;
+          btnCreate.disabled = true;
+          msgEl.textContent = "Team đã đạt giới hạn tối đa " + (tl.max_ctv || 15) + " CTV đang hoạt động.";
+        } else {
+          inputNew.disabled = false;
+          btnCreate.disabled = false;
+          if (!inputNew.value && p.next_suggested_code) {
+            inputNew.value = p.next_suggested_code;
+          }
+          msgEl.textContent = p.next_suggested_code
+            ? "Gợi ý mã kế tiếp chưa dùng: " + p.next_suggested_code + " (còn " + ((tl.max_ctv || 15) - (tl.active_ctv_count || 0)) + " suất)."
+            : "";
+        }
+
+        renderOrdersTable();
+        renderCtvsGrid();
+      }
+
+      function renderOrdersTable() {
+        var p = state.payload;
+        if (!p) return;
+        var fProj = $("filter-project").value || "all";
+        var fStat = $("filter-status").value || "all";
+        var fCtv = $("filter-ctv").value || "all";
+        var q = ($("filter-search").value || "").trim().toLowerCase();
+
+        var filtered = (p.orders || []).filter(function (o) {
+          if (fProj !== "all" && String(o.project_key || "") !== fProj) return false;
+          if (fStat !== "all" && String(o.status || "") !== fStat) return false;
+          if (fCtv !== "all" && String(o.ctv_ref || "") !== fCtv) return false;
+          if (q) {
+            var hay = (o.id + " " + o.campaign + " " + o.ctv_name + " " + o.ctv_ref).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        $("tl-orders-count").textContent = filtered.length + " hồ sơ";
+        var tbody = $("tl-orders-tbody");
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">Không có hồ sơ phù hợp bộ lọc.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = filtered.map(function (o) {
+          var riskLabel = o.customer_risk_rating ? esc(o.customer_risk_rating) : "—";
+          return (
+            "<tr>" +
+              "<td><div style='font-weight:700;'>" + esc(formatTimeGmt7(o.time)) + "</div><div style='margin-top:4px;'>" + statusBadgeHtml(o.status) + "</div></td>" +
+              "<td><div style='font-weight:700;'>" + esc(o.id || "—") + "</div><div class='muted'>" + esc(o.campaign || "") + "</div></td>" +
+              "<td><span class='badge badge-proj'>" + esc(o.ctv_name || o.ctv_ref) + "</span></td>" +
+              "<td class='num' style='font-weight:700;'>" + (o.order_value > 0 ? formatVnd(o.order_value) : "—") + "</td>" +
+              "<td>" + riskLabel + "</td>" +
+              "<td class='num' style='font-weight:700;color:#1b6ca8;'>" + formatVnd(o.ctv_commission || 0) + "</td>" +
+              "<td class='num' style='font-weight:800;color:#0f766e;'>" + formatVnd(o.tl_commission || 0) + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+      }
+
+      function renderCtvsGrid() {
+        var p = state.payload;
+        if (!p) return;
+        var grid = $("tl-ctvs-grid");
+        var ctvs = p.ctvs || [];
+        var projEnabled = p.projects_enabled || {};
+        if (ctvs.length === 0) {
+          grid.innerHTML = '<div class="muted" style="padding:18px;text-align:center;">Team chưa có CTV nào.</div>';
+          return;
+        }
+        grid.innerHTML = ctvs.map(function (c) {
+          var links = c.project_links || {};
+          var statusPill = c.active
+            ? '<span class="badge badge-reconciled">Đang hoạt động</span>'
+            : '<span class="badge badge-cancelled">Đã nghỉ</span>';
+          var vpBtn = projEnabled.vpbank
+            ? '<button class="btn btn-sm" type="button" data-tl-shorten="vpbank" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vpbank || "") + '">' +
+                (c.vpbank_short_cached ? "📋 Copy link VPBank" : "✨ Tạo & chép link VPBank") +
+              "</button>"
+            : "";
+          return (
+            '<div class="ctv-card">' +
+              '<div class="ctv-card-top">' +
+                '<div><span class="ctv-name">' + esc(c.name) + '</span> <span class="muted">(' + esc(c.ref) + ")</span></div>" +
+                statusPill +
+              "</div>" +
+              '<div class="ctv-metrics">' +
+                "<span>👆 Click: <b>" + (c.clicks || 0) + "</b></span>" +
+                "<span>📄 Đơn: <b>" + (c.total_orders || 0) + "</b> (Duyệt: " + ((c.approved_orders || 0) + (c.reconciled_orders || 0)) + ")</span>" +
+                "<span>💰 HH CTV: <b>" + formatVnd(c.ctv_commission || 0) + "</b></span>" +
+                "<span>🏆 HH TL: <b style='color:#0f766e;'>" + formatVnd(c.tl_commission || 0) + "</b></span>" +
+              "</div>" +
+              '<div class="ctv-actions">' +
+                (c.view_link ? '<button class="btn btn-sm btn-primary" type="button" data-copy-text="' + esc(c.view_link) + '" data-copy-label="link Dashboard ' + esc(c.name) + '">📊 Dashboard CTV</button>' : "") +
+                (links.vietcredit ? '<button class="btn btn-sm" type="button" data-tl-shorten="vietcredit" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vietcredit) + '">📋 VietCredit</button>' : "") +
+                (links.tnex ? '<button class="btn btn-sm" type="button" data-tl-shorten="tnex" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.tnex) + '">📋 TNEX</button>' : "") +
+                vpBtn +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        $("tab-btn-orders").classList.toggle("active", tab === "orders");
+        $("tab-btn-ctvs").classList.toggle("active", tab === "ctvs");
+        $("tab-panel-orders").classList.toggle("hidden", tab !== "orders");
+        $("tab-panel-ctvs").classList.toggle("hidden", tab !== "ctvs");
+      }
+
+      $("tab-btn-orders").addEventListener("click", function () { switchTab("orders"); });
+      $("tab-btn-ctvs").addEventListener("click", function () { switchTab("ctvs"); });
+      $("filter-project").addEventListener("change", renderOrdersTable);
+      $("filter-status").addEventListener("change", renderOrdersTable);
+      $("filter-ctv").addEventListener("change", renderOrdersTable);
+      $("filter-search").addEventListener("input", renderOrdersTable);
+
+      $("tl-refresh-btn").addEventListener("click", function () {
+        fetchTlData().then(function (ok) { if (ok) showToast("Đã cập nhật số liệu mới nhất!"); });
+      });
+
+      $("tl-logout-btn").addEventListener("click", function () {
+        try { sessionStorage.removeItem(sessionKey); } catch (_e) {}
+        state.password = "";
+        state.payload = null;
+        $("tl-password-input").value = "";
+        $("tl-app").classList.add("hidden");
+        $("tl-login-gate").classList.remove("hidden");
+        showLoginError("");
+      });
+
+      $("tl-login-form").addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        showLoginError("");
+        if (!tlCode) {
+          showLoginError("Đường dẫn thiếu mã Team Lead (/tl/<mã>).");
+          return;
+        }
+        var pwd = ($("tl-password-input").value || "").trim();
+        if (!pwd) return;
+        $("tl-login-submit").disabled = true;
+        try {
+          var res = await fetch("/api/tl/" + encodeURIComponent(tlCode) + "/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: pwd })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            showLoginError(data.error || "Đăng nhập thất bại.");
+            return;
+          }
+          state.password = pwd;
+          try { sessionStorage.setItem(sessionKey, pwd); } catch (_e) {}
+          await fetchTlData();
+        } catch (_err) {
+          showLoginError("Không kết nối được máy chủ.");
+        } finally {
+          $("tl-login-submit").disabled = false;
+        }
+      });
+
+      $("tl-create-ctv-form").addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        var raw = ($("tl-new-ctv-name").value || "").trim().toUpperCase();
+        if (!/^AA\d{3}$/.test(raw)) {
+          showToast("Mã CTV bắt buộc đúng 5 ký tự dạng AAxxx (VD: AA038).");
+          return;
+        }
+        $("tl-create-ctv-submit").disabled = true;
+        try {
+          var res = await fetch("/api/tl/" + encodeURIComponent(tlCode) + "/ctvs", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-TL-Password": state.password
+            },
+            body: JSON.stringify({ name: raw })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            showToast(data.error || "Không tạo được mã CTV.");
+            return;
+          }
+          $("tl-new-ctv-name").value = data.next_suggested_code || "";
+          showToast("Đã tạo thành công mã CTV " + raw + "!");
+          await fetchTlData();
+        } catch (_err) {
+          showToast("Lỗi kết nối khi tạo CTV.");
+        } finally {
+          $("tl-create-ctv-submit").disabled = false;
+        }
+      });
+
+      $("tl-ctvs-grid").addEventListener("click", async function (ev) {
+        var copyBtn = ev.target.closest("[data-copy-text]");
+        if (copyBtn) {
+          copyText(copyBtn.getAttribute("data-copy-text"), copyBtn.getAttribute("data-copy-label"));
+          return;
+        }
+        var shortBtn = ev.target.closest("[data-tl-shorten]");
+        if (shortBtn) {
+          var pKey = shortBtn.getAttribute("data-tl-shorten");
+          var ref = shortBtn.getAttribute("data-ref");
+          var fallbackLink = shortBtn.getAttribute("data-link") || "";
+          if (fallbackLink && /^https?:\/\/(is\.gd|tinyurl\.com|shorten\.asia)\//i.test(fallbackLink)) {
+            copyText(fallbackLink, "link " + pKey.toUpperCase());
+            return;
+          }
+          shortBtn.disabled = true;
+          try {
+            var res = await fetch("/api/tl/" + encodeURIComponent(tlCode) + "/shorten", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-TL-Password": state.password
+              },
+              body: JSON.stringify({ ctv_ref: ref, project_key: pKey })
+            });
+            var data = await res.json().catch(function () { return {}; });
+            var finalUrl = (data && data.short_url) || fallbackLink;
+            if (finalUrl) {
+              await copyText(finalUrl, "link " + pKey.toUpperCase());
+              await fetchTlData();
+            } else {
+              showToast(data.error || "Không tạo được link rút gọn.");
+            }
+          } catch (_e) {
+            if (fallbackLink) copyText(fallbackLink, "link " + pKey.toUpperCase());
+            else showToast("Lỗi tạo link rút gọn.");
+          } finally {
+            shortBtn.disabled = false;
+          }
+        }
+      });
+
+      // Tự động đăng nhập lại nếu có mật khẩu lưu trong phiên
+      try {
+        var saved = sessionStorage.getItem(sessionKey);
+        if (saved && tlCode) {
+          state.password = saved;
+          fetchTlData();
+        }
+      } catch (_e) {}
+    })();
+  </script>
+</body>
+</html>

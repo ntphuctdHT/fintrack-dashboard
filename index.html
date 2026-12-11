@@ -2826,6 +2826,9 @@
             <button type="button" class="sidebar-sub-item" id="sidebar-tab-ctv-list" data-tab="ctv-list">
               <span class="sub-nav-dot"></span>Danh sách quản lý CTV
             </button>
+            <button type="button" class="sidebar-sub-item" id="sidebar-tab-ctv-teamleads" data-tab="ctv-teamleads">
+              <span class="sub-nav-dot"></span>Quản lý Team Lead
+            </button>
           </div>
         </div>
         <div class="sidebar-nav-group" id="sidebar-settings-group">
@@ -3011,6 +3014,11 @@
               aria-pressed="false">TNEX</button>
             <button type="button" class="filter-btn filter-btn-project" data-project="vpbank"
               aria-pressed="false">VPBank</button>
+            <select class="select-input" id="select-filter-lead-teamlead" aria-label="Lọc đơn theo Team Lead"
+              style="width:auto;min-width:165px;padding:6px 10px;font-size:13px;">
+              <option value="all">👥 Tất cả Team</option>
+              <option value="direct">Trực tiếp Admin</option>
+            </select>
             <label class="filter-btn ctv-assign-mode-toggle" id="toggle-ctv-assign-label"
               title="Tích chọn để bật ô gán hoặc đổi CTV trực tiếp trên danh sách đơn">
               <input type="checkbox" id="chk-ctv-assign-mode" />
@@ -3247,6 +3255,46 @@
                         placeholder="2.00" />
                       <p class="policy-preview-line" id="preview-policy-other"></p>
                     </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="policy-section-block" id="policy-tl-commission-block" style="margin-top:16px;">
+              <div class="policy-section-head">
+                <h2 class="card-title">🏆 Hoa hồng quản lý Team Lead (chỉ Admin cài đặt)</h2>
+                <span class="field-hint">Tổng (CTV + Team Lead) bắt buộc không vượt quá Hoa hồng Aff gốc (100%)</span>
+              </div>
+              <div class="policy-project-group">
+                <p class="policy-project-title">VietCredit — Hoa hồng quản lý Team Lead (% giá trị giải ngân)</p>
+                <div class="rate-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="input-tl-low">Low — TL (%)</label>
+                    <input class="text-input" id="input-tl-low" name="tlLow" type="text" inputmode="decimal" placeholder="0.00" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-tl-medium">Medium — TL (%)</label>
+                    <input class="text-input" id="input-tl-medium" name="tlMedium" type="text" inputmode="decimal" placeholder="0.00" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-tl-high">High — TL (%)</label>
+                    <input class="text-input" id="input-tl-high" name="tlHigh" type="text" inputmode="decimal" placeholder="0.00" />
+                  </div>
+                </div>
+                <p class="policy-preview-line" id="preview-policy-tl-vc"></p>
+              </div>
+              <div class="policy-project-group">
+                <p class="policy-project-title">TNEX &amp; Dự án khác (VPBank) — Hoa hồng quản lý Team Lead (%)</p>
+                <div class="policy-two-col">
+                  <div class="field-group">
+                    <label class="field-label" for="input-tl-tnex">TNEX — TL (%)</label>
+                    <input class="text-input" id="input-tl-tnex" name="tlTnex" type="text" inputmode="decimal" placeholder="0.00" />
+                    <p class="policy-preview-line" id="preview-policy-tl-tnex"></p>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-tl-other">Dự án khác (VPBank...) — TL (%)</label>
+                    <input class="text-input" id="input-tl-other" name="tlOther" type="text" inputmode="decimal" placeholder="0.00" />
+                    <p class="policy-preview-line" id="preview-policy-tl-other"></p>
                   </div>
                 </div>
               </div>
@@ -3815,6 +3863,7 @@
               <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
               <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
               <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-teamleads">👑 Team Lead</button>
             </div>
           </div>
 
@@ -3828,7 +3877,13 @@
             <div class="field-group">
               <label class="field-label" for="input-ctv-nickname">Tên hoặc Biệt danh CTV</label>
               <input class="text-input" id="input-ctv-nickname" name="nickname" type="text" maxlength="40"
-                autocomplete="off" placeholder="Ví dụ: Minh Anh, CTV Hà Nội, Nam Nguyễn..." />
+                autocomplete="off" placeholder="Ví dụ: AA038, Minh Anh..." />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="select-ctv-add-teamlead">Thuộc Team Lead (tuỳ chọn)</label>
+              <select class="select-input" id="select-ctv-add-teamlead" name="teamLeadId">
+                <option value="">Trực tiếp Admin (không qua Team Lead)</option>
+              </select>
             </div>
             <button type="submit" class="primary-btn" id="btn-create-ctv">
               + Tạo mã CTV ngay
@@ -3851,16 +3906,26 @@
               <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
               <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
               <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-teamleads">👑 Team Lead</button>
             </div>
           </div>
 
           <section class="card lead-list-card" aria-labelledby="ctv-list-heading">
             <div class="ctv-search-wrap">
               <h2 class="card-title" id="ctv-list-heading">Danh sách &amp; Quản lý CTV</h2>
-              <div class="field-group">
-                <label class="field-label" for="input-ctv-search">Tìm kiếm CTV</label>
-                <input class="text-input" id="input-ctv-search" type="search" autocomplete="off"
-                  placeholder="Nhập tên hoặc biệt danh CTV để lọc..." />
+              <div class="policy-two-col">
+                <div class="field-group">
+                  <label class="field-label" for="input-ctv-search">Tìm kiếm CTV</label>
+                  <input class="text-input" id="input-ctv-search" type="search" autocomplete="off"
+                    placeholder="Nhập tên hoặc biệt danh CTV để lọc..." />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="select-filter-ctv-teamlead">Lọc theo Team Lead</label>
+                  <select class="select-input" id="select-filter-ctv-teamlead">
+                    <option value="all">Tất cả Team</option>
+                    <option value="direct">Trực tiếp Admin</option>
+                  </select>
+                </div>
               </div>
               <p class="ctv-list-count" id="ctv-list-count"></p>
             </div>
@@ -3891,6 +3956,61 @@
             </div>
           </section>
         </section>
+        </section>
+
+        <!-- MÀN 4D: QUẢN LÝ TEAM LEAD -->
+        <section id="panel-ctv-teamleads" class="screen-panel" aria-labelledby="heading-ctv-teamleads" hidden>
+          <div class="panel-header-row">
+            <div>
+              <h1 class="section-heading" id="heading-ctv-teamleads">Quản lý Team Lead</h1>
+              <p class="section-sub">Tạo tài khoản Team Lead, cấp mật khẩu riêng, bật/tắt quyền tự tuyển CTV (tối đa 15 CTV đang hoạt động / TL)</p>
+            </div>
+            <div class="ctv-subtabs-nav" role="tablist" aria-label="Chuyển trang quản lý CTV">
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-config">⚙️ Cấu hình link</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-add">➕ Thêm mới Pub, CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-list">👥 Danh sách CTV</button>
+              <button type="button" class="ctv-subtab-btn" data-ctv-subtab="ctv-teamleads">👑 Team Lead</button>
+            </div>
+          </div>
+
+          <form class="card settings-form" id="tl-create-form" novalidate style="margin-bottom:16px;">
+            <div>
+              <h2 class="card-title">➕ Thêm Team Lead mới</h2>
+              <p class="field-hint">Mỗi Team Lead có cổng xem riêng (/tl/...) khóa bằng mật khẩu riêng. Chỉ Admin được cài đặt hoa hồng.</p>
+            </div>
+            <div class="policy-two-col">
+              <div class="field-group">
+                <label class="field-label" for="input-tl-code">Mã Team Lead</label>
+                <input class="text-input" id="input-tl-code" type="text" maxlength="16" placeholder="Ví dụ: TL01, TL02, TL03" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="input-tl-name">Tên Team Lead</label>
+                <input class="text-input" id="input-tl-name" type="text" maxlength="60" placeholder="Ví dụ: Team Minh, Team Lan..." />
+              </div>
+            </div>
+            <div class="policy-two-col">
+              <div class="field-group">
+                <label class="field-label" for="input-tl-password">Mật khẩu đăng nhập riêng (tối thiểu 4 ký tự)</label>
+                <input class="text-input" id="input-tl-password" type="password" autocomplete="new-password" placeholder="Nhập mật khẩu cho TL này..." />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="input-tl-max-ctv">Giới hạn CTV đang hoạt động</label>
+                <input class="text-input" id="input-tl-max-ctv" type="number" min="1" max="100" value="15" />
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;">
+              <input type="checkbox" id="chk-tl-can-create" checked />
+              <span>Cho phép Team Lead này tự tạo mã CTV mới (chuẩn 5 ký tự AAxxx)</span>
+            </label>
+            <div>
+              <button type="submit" class="primary-btn" id="btn-create-teamlead">+ Tạo Team Lead</button>
+            </div>
+          </form>
+
+          <section class="card lead-list-card" aria-labelledby="tl-list-heading">
+            <h2 class="card-title" id="tl-list-heading">Danh sách Team Lead</h2>
+            <div id="teamlead-list-container"></div>
+          </section>
         </section>
 
         <!-- Hidden anchor container for test backwards compatibility -->
@@ -4050,6 +4170,8 @@
         activeTab: "overview",
         filterStatus: "all",
         filterProject: "all",
+        filterTeamLead: "all",
+        filterCtvTeamLead: "all",
         editingLeadId: null,
         editingLeadCtvId: null,
         mode: "real",
@@ -4065,6 +4187,12 @@
         atRates: { low: 2.45, medium: 1.93, high: 1.58 },
         ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
         projectPolicies: cloneDefaultProjectPolicies(),
+        tlCommission: {
+          vietcredit: { low: 0, medium: 0, high: 0 },
+          tnex: 0,
+          other: 0
+        },
+        teamLeads: [],
         leadRisks: {},
         leadCtvMap: {},
         ctvBadges: {
@@ -6332,8 +6460,12 @@
               );
               state.atRates = Object.assign({}, state.projectPolicies.vietcredit.atRates);
               state.ctvRates = Object.assign({}, state.projectPolicies.vietcredit.ctvRates);
+              if (parsedPolicy.tlCommission && typeof parsedPolicy.tlCommission === "object") {
+                state.tlCommission = normalizeTlCommissionClient(parsedPolicy.tlCommission);
+              }
             }
           }
+          loadTeamLeadsFromStorage();
         } catch (_errPolicy) {
           // Bỏ qua lỗi localStorage
         }
@@ -6486,6 +6618,7 @@
               atRates: state.atRates,
               ctvRates: state.ctvRates,
               projectPolicies: state.projectPolicies,
+              tlCommission: state.tlCommission,
               ctvBadges: state.ctvBadges
             })
           );
@@ -6493,6 +6626,40 @@
         } catch (_err) {
           return false;
         }
+      }
+
+      function normalizeTlCommissionClient(raw) {
+        var src = raw && typeof raw === "object" ? raw : {};
+        var vc = src.vietcredit && typeof src.vietcredit === "object" ? src.vietcredit : {};
+        var toNum = function (v) {
+          var n = Number(v);
+          return Number.isFinite(n) && n >= 0 ? n : 0;
+        };
+        return {
+          vietcredit: {
+            low: toNum(vc.low),
+            medium: toNum(vc.medium),
+            high: toNum(vc.high)
+          },
+          tnex: toNum(src.tnex),
+          other: toNum(src.other)
+        };
+      }
+
+      function saveTeamLeadsToStorage() {
+        try {
+          window.localStorage.setItem("fintrack_team_leads_v1", JSON.stringify(state.teamLeads || []));
+        } catch (_e) {}
+      }
+
+      function loadTeamLeadsFromStorage() {
+        try {
+          var raw = window.localStorage.getItem("fintrack_team_leads_v1");
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.teamLeads = parsed;
+          }
+        } catch (_e) {}
       }
 
       function saveCtvBadgesToStorage() {
@@ -7038,6 +7205,7 @@
               replaceCtvList: Boolean(syncOptions && syncOptions.replaceCtvList),
               revokeLegacyRef: (syncOptions && typeof syncOptions.revokeLegacyRef === "string") ? syncOptions.revokeLegacyRef : "",
               ctvList: state.ctvList,
+              teamLeads: state.teamLeads,
               ctvLinkConfig: state.ctvLinkConfig,
               ctvShortLinks: state.ctvShortLinks,
               policy: {
@@ -7047,6 +7215,7 @@
                 atRates: state.atRates,
                 ctvRates: state.ctvRates,
                 projectPolicies: state.projectPolicies,
+                tlCommission: normalizeTlCommissionClient(state.tlCommission),
                 leadRisks: state.leadRisks,
                 leadCtvMap: state.leadCtvMap,
                 ctvBadges: state.ctvBadges,
@@ -7060,6 +7229,12 @@
               return r
                 .json()
                 .then(function (payload) {
+                  if (payload && Array.isArray(payload.teamLeads)) {
+                    state.teamLeads = payload.teamLeads;
+                    saveTeamLeadsToStorage();
+                    renderTeamLeadSelectOptions();
+                    renderTeamLeadsPanel();
+                  }
                   if (payload && payload.clicksByRef && typeof payload.clicksByRef === "object") {
                     state.ctvClicks = payload.clicksByRef;
                     if (!state.loading) renderOverview();
@@ -7167,6 +7342,9 @@
                   state.projectPolicies = normalizeProjectPoliciesClient(p.projectPolicies, state.atRates, state.ctvRates);
                   state.atRates = Object.assign({}, state.projectPolicies.vietcredit.atRates);
                   state.ctvRates = Object.assign({}, state.projectPolicies.vietcredit.ctvRates);
+                  if (p.tlCommission && typeof p.tlCommission === "object") {
+                    state.tlCommission = normalizeTlCommissionClient(p.tlCommission);
+                  }
                   if (p.leadRisks) state.leadRisks = Object.assign({}, state.leadRisks, p.leadRisks);
                   if (p.leadCtvMap && typeof p.leadCtvMap === "object") {
                     state.leadCtvMap = Object.assign({}, state.leadCtvMap, p.leadCtvMap);
@@ -7199,6 +7377,15 @@
                   hasUpdates = true;
                 }
               }
+              if (Array.isArray(data.teamLeads)) {
+                state.teamLeads = data.teamLeads;
+                saveTeamLeadsToStorage();
+                hasUpdates = true;
+              } else if (data.settings && Array.isArray(data.settings.teamLeads)) {
+                state.teamLeads = data.settings.teamLeads;
+                saveTeamLeadsToStorage();
+                hasUpdates = true;
+              }
               if (data.clicksByRef && typeof data.clicksByRef === "object") {
                 state.ctvClicks = data.clicksByRef;
                 hasUpdates = true;
@@ -7206,6 +7393,8 @@
               state.cloudBootstrapped = true;
               if (hasUpdates) {
                 renderCtvLinkConfigInputs();
+                renderTeamLeadSelectOptions();
+                renderTeamLeadsPanel();
                 if (!state.loading) renderOverview();
                 renderCtvListOnly();
               }
@@ -8026,6 +8215,30 @@
             if (state.filterProject === "tnex" && leadProjKey !== "tnex") {
               return false;
             }
+            if (state.filterProject === "vpbank" && leadProjKey !== "vpbank") {
+              return false;
+            }
+          }
+          if (state.filterTeamLead && state.filterTeamLead !== "all") {
+            var leadCtvCodeVal = String(getLeadCtvCode(lead, state.ctvField) || "").trim().toLowerCase();
+            var matchedLeadCtv = null;
+            if (leadCtvCodeVal && Array.isArray(state.ctvList)) {
+              for (var ci = 0; ci < state.ctvList.length; ci++) {
+                var candCtv = state.ctvList[ci];
+                if (!candCtv || !candCtv.ref) continue;
+                if (String(candCtv.ref).toLowerCase() === leadCtvCodeVal ||
+                    (Array.isArray(candCtv.aliasRefs) && candCtv.aliasRefs.indexOf(leadCtvCodeVal) !== -1)) {
+                  matchedLeadCtv = candCtv;
+                  break;
+                }
+              }
+            }
+            var leadTlId = matchedLeadCtv && matchedLeadCtv.teamLeadId ? String(matchedLeadCtv.teamLeadId) : "";
+            if (state.filterTeamLead === "direct") {
+              if (leadTlId) return false;
+            } else if (leadTlId !== state.filterTeamLead) {
+              return false;
+            }
           }
           if (!state.leadSearchQuery) return true;
           var q = state.leadSearchQuery.toLowerCase();
@@ -8479,6 +8692,49 @@
             readNum("input-at-other", p.other.atRate)
           );
         }
+        var tlPol = normalizeTlCommissionClient(state.tlCommission);
+        var tlVcEl = document.getElementById("preview-policy-tl-vc");
+        var tlTnexEl = document.getElementById("preview-policy-tl-tnex");
+        var tlOtherEl = document.getElementById("preview-policy-tl-other");
+        var fmtTlLine = function (ctvR, tlR, atR, label) {
+          var sum = Math.round((ctvR + tlR) * 100) / 100;
+          var rem = Math.round((atR - sum) * 100) / 100;
+          if (rem < -0.0001) {
+            return "⚠ " + label + ": CTV " + ctvR + "% + TL " + tlR + "% = " + sum + "% > Gốc " + atR + "% (Vượt giới hạn!)";
+          }
+          return label + ": CTV " + ctvR + "% + TL " + tlR + "% = " + sum + "% · Admin giữ " + Math.max(0, rem) + "%";
+        };
+        if (tlVcEl) {
+          var atL = readNum("input-at-low", p.vietcredit.atRates.low);
+          var atM = readNum("input-at-medium", p.vietcredit.atRates.medium);
+          var atH = readNum("input-at-high", p.vietcredit.atRates.high);
+          var cL = readNum("input-ctv-low", p.vietcredit.ctvRates.low);
+          var cM = readNum("input-ctv-medium", p.vietcredit.ctvRates.medium);
+          var cH = readNum("input-ctv-high", p.vietcredit.ctvRates.high);
+          var tL = readNum("input-tl-low", tlPol.vietcredit.low);
+          var tM = readNum("input-tl-medium", tlPol.vietcredit.medium);
+          var tH = readNum("input-tl-high", tlPol.vietcredit.high);
+          var overVc = (cL + tL > atL + 1e-6) || (cM + tM > atM + 1e-6) || (cH + tH > atH + 1e-6);
+          tlVcEl.textContent =
+            fmtTlLine(cL, tL, atL, "Low") + " | " +
+            fmtTlLine(cM, tM, atM, "Med") + " | " +
+            fmtTlLine(cH, tH, atH, "High");
+          tlVcEl.style.color = overVc ? "#b91c1c" : "";
+        }
+        if (tlTnexEl) {
+          var atT = readNum("input-at-tnex", p.tnex.atRate);
+          var cT = readNum("input-ctv-tnex", p.tnex.ctvRate);
+          var tT = readNum("input-tl-tnex", tlPol.tnex);
+          tlTnexEl.textContent = fmtTlLine(cT, tT, atT, "TNEX");
+          tlTnexEl.style.color = (cT + tT > atT + 1e-6) ? "#b91c1c" : "";
+        }
+        if (tlOtherEl) {
+          var atO = readNum("input-at-other", p.other.atRate);
+          var cO = readNum("input-ctv-other", p.other.ctvRate);
+          var tO = readNum("input-tl-other", tlPol.other);
+          tlOtherEl.textContent = fmtTlLine(cO, tO, atO, "VPBank/Khác");
+          tlOtherEl.style.color = (cO + tO > atO + 1e-6) ? "#b91c1c" : "";
+        }
       }
 
       function renderSettingsInputs() {
@@ -8552,6 +8808,17 @@
         if (ctvOtherEl && document.activeElement !== ctvOtherEl) {
           ctvOtherEl.value = projPol.other.ctvRate.toFixed(2);
         }
+        var tlPolCur = normalizeTlCommissionClient(state.tlCommission);
+        var tlLowEl = document.getElementById("input-tl-low");
+        var tlMedEl = document.getElementById("input-tl-medium");
+        var tlHighEl = document.getElementById("input-tl-high");
+        var tlTnexEl = document.getElementById("input-tl-tnex");
+        var tlOtherEl = document.getElementById("input-tl-other");
+        if (tlLowEl && document.activeElement !== tlLowEl) tlLowEl.value = tlPolCur.vietcredit.low.toFixed(2);
+        if (tlMedEl && document.activeElement !== tlMedEl) tlMedEl.value = tlPolCur.vietcredit.medium.toFixed(2);
+        if (tlHighEl && document.activeElement !== tlHighEl) tlHighEl.value = tlPolCur.vietcredit.high.toFixed(2);
+        if (tlTnexEl && document.activeElement !== tlTnexEl) tlTnexEl.value = tlPolCur.tnex.toFixed(2);
+        if (tlOtherEl && document.activeElement !== tlOtherEl) tlOtherEl.value = tlPolCur.other.toFixed(2);
         updatePolicySharePreviews();
         if (saveBtn) {
           saveBtn.disabled = state.loading;
@@ -9284,11 +9551,21 @@
 
         var allCount = state.ctvList.length;
         var query = String(state.ctvSearchQuery || "").trim().toLowerCase();
-        var filtered = !query
-          ? state.ctvList
-          : state.ctvList.filter(function (ctv) {
-            return String(ctv.name || "").toLowerCase().indexOf(query) !== -1;
-          });
+        var tlFilter = state.filterCtvTeamLead || "all";
+        var filtered = state.ctvList.filter(function (ctv) {
+          if (query && String(ctv.name || "").toLowerCase().indexOf(query) === -1) return false;
+          if (tlFilter === "direct") {
+            if (ctv.teamLeadId) return false;
+          } else if (tlFilter !== "all") {
+            if (String(ctv.teamLeadId || "") !== tlFilter) return false;
+          }
+          return true;
+        });
+
+        var teamLeadNameById = {};
+        (state.teamLeads || []).forEach(function (tl) {
+          if (tl && tl.id) teamLeadNameById[tl.id] = (tl.code ? tl.code + " · " : "") + (tl.name || tl.id);
+        });
 
         if (countEl) {
           countEl.textContent =
@@ -9356,6 +9633,11 @@
             '<div class="lead-top">' +
             '<p class="lead-campaign">' +
             escapeHtml(ctv.name) +
+            (ctv.teamLeadId && teamLeadNameById[ctv.teamLeadId]
+              ? ' <span class="badge" style="font-size:11px;padding:2px 7px;background:#e0f2fe;color:#0369a1;border-radius:999px;font-weight:700;margin-left:4px;">👑 ' +
+                escapeHtml(teamLeadNameById[ctv.teamLeadId]) +
+                "</span>"
+              : "") +
             "</p>" +
             '<span class="' +
             badgeClass +
@@ -9572,7 +9854,19 @@
               "</div>" +
               "</div>" +
               '<div class="ctv-action-section">' +
-              '<p class="ctv-action-heading">3. Quản lý mã CTV</p>' +
+              '<p class="ctv-action-heading">3. Quản lý mã CTV &amp; Team Lead</p>' +
+              '<div class="field-group" style="margin-bottom:10px;">' +
+              '<label class="field-label">Thuộc Team Lead</label>' +
+              '<select class="select-input" data-ctv-teamlead-select="' + escapeHtml(ctv.id) + '">' +
+              '<option value="">Trực tiếp Admin (không qua Team Lead)</option>' +
+              (state.teamLeads || []).map(function (tl) {
+                var sel = String(ctv.teamLeadId || "") === String(tl.id) ? " selected" : "";
+                return '<option value="' + escapeHtml(tl.id) + '"' + sel + ">" +
+                  escapeHtml((tl.code ? tl.code + " · " : "") + (tl.name || tl.id)) +
+                  "</option>";
+              }).join("") +
+              "</select>" +
+              "</div>" +
               '<div class="ctv-actions-grid">';
 
             if (ctv.active) {
@@ -9603,8 +9897,100 @@
         container.innerHTML = html;
       }
 
+      function renderTeamLeadSelectOptions() {
+        var tls = Array.isArray(state.teamLeads) ? state.teamLeads : [];
+        var addSel = document.getElementById("select-ctv-add-teamlead");
+        if (addSel) {
+          var prevAdd = addSel.value || "";
+          addSel.innerHTML = '<option value="">Trực tiếp Admin (không qua Team Lead)</option>' +
+            tls.map(function (t) {
+              return '<option value="' + escapeHtml(t.id) + '">' + escapeHtml((t.code ? t.code + " · " : "") + t.name) + "</option>";
+            }).join("");
+          addSel.value = prevAdd;
+        }
+        var filterLeadSel = document.getElementById("select-filter-lead-teamlead");
+        if (filterLeadSel) {
+          filterLeadSel.innerHTML =
+            '<option value="all">👥 Tất cả Team</option>' +
+            '<option value="direct">Trực tiếp Admin</option>' +
+            tls.map(function (t) {
+              return '<option value="' + escapeHtml(t.id) + '">👑 ' + escapeHtml((t.code ? t.code + " · " : "") + t.name) + "</option>";
+            }).join("");
+          filterLeadSel.value = state.filterTeamLead || "all";
+        }
+        var filterCtvSel = document.getElementById("select-filter-ctv-teamlead");
+        if (filterCtvSel) {
+          filterCtvSel.innerHTML =
+            '<option value="all">Tất cả Team</option>' +
+            '<option value="direct">Trực tiếp Admin</option>' +
+            tls.map(function (t) {
+              return '<option value="' + escapeHtml(t.id) + '">👑 ' + escapeHtml((t.code ? t.code + " · " : "") + t.name) + "</option>";
+            }).join("");
+          filterCtvSel.value = state.filterCtvTeamLead || "all";
+        }
+      }
+
+      function renderTeamLeadsPanel() {
+        var container = document.getElementById("teamlead-list-container");
+        if (!container) return;
+        var tls = Array.isArray(state.teamLeads) ? state.teamLeads : [];
+        if (tls.length === 0) {
+          container.innerHTML = '<div class="empty-state">Chưa có Team Lead nào. Điền thông tin ở form trên rồi bấm + Tạo Team Lead.</div>';
+          return;
+        }
+        var baseOrigin = getEffectiveViewBaseUrl(state.ctvLinkConfig) || (window.location && window.location.origin ? window.location.origin : "");
+        var html = '<div class="project-cards-grid" style="margin-top:10px;">';
+        for (var i = 0; i < tls.length; i++) {
+          var tl = tls[i];
+          var activeCtvs = (state.ctvList || []).filter(function (c) {
+            return c && c.active !== false && String(c.teamLeadId || "") === String(tl.id);
+          }).length;
+          var totalCtvs = (state.ctvList || []).filter(function (c) {
+            return c && String(c.teamLeadId || "") === String(tl.id);
+          }).length;
+          var maxCtv = Number(tl.maxCtv) > 0 ? Number(tl.maxCtv) : 15;
+          var tlUrl = tl.viewCode && baseOrigin ? (baseOrigin.replace(/\/+$/, "") + "/tl/" + encodeURIComponent(tl.viewCode)) : "";
+          html +=
+            '<div class="project-config-card" style="display:flex;flex-direction:column;gap:10px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+                '<div><strong>👑 ' + escapeHtml(tl.code || "TL") + " · " + escapeHtml(tl.name || "") + "</strong></div>" +
+                '<span class="status-label ' + (tl.active !== false ? "status-confirmed" : "status-cancelled") + '">' +
+                  (tl.active !== false ? "Hoạt động" : "Tạm khoá") +
+                "</span>" +
+              "</div>" +
+              '<div class="field-hint" style="margin:0;">' +
+                "👥 CTV đang hoạt động: <strong>" + activeCtvs + " / " + maxCtv + "</strong> (Tổng: " + totalCtvs + ") · " +
+                (tl.hasPassword ? "🔒 Đã đặt mật khẩu" : "⚠ Chưa có mật khẩu") +
+              "</div>" +
+              (tlUrl
+                ? '<div class="ctv-preview-url" style="margin:0;word-break:break-all;">' + escapeHtml(tlUrl) + "</div>"
+                : "") +
+              '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">' +
+                '<input type="checkbox" data-tl-toggle-create="' + escapeHtml(tl.id) + '"' + (tl.canCreateCtv ? " checked" : "") + " />" +
+                "<span>Cho phép tự tạo CTV mới (tối đa " + maxCtv + ")</span>" +
+              "</label>" +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                (tlUrl ? '<button type="button" class="secondary-btn" data-tl-action="copy-url" data-tl-url="' + escapeHtml(tlUrl) + '" data-tl-id="' + escapeHtml(tl.id) + '">📋 Copy link cổng TL</button>' : "") +
+                (tlUrl ? '<a class="secondary-btn" href="' + escapeHtml(tlUrl) + '" target="_blank" rel="noopener">↗ Mở cổng TL</a>' : "") +
+                '<button type="button" class="secondary-btn" data-tl-action="toggle-active" data-tl-id="' + escapeHtml(tl.id) + '">' +
+                  (tl.active !== false ? "🔒 Tạm khoá" : "🔓 Mở khoá") +
+                "</button>" +
+                '<button type="button" class="secondary-btn ctv-danger-btn" data-tl-action="delete" data-tl-id="' + escapeHtml(tl.id) + '">Xoá TL</button>' +
+              "</div>" +
+              '<div style="display:flex;gap:6px;align-items:center;">' +
+                '<input type="password" class="text-input" data-tl-new-pwd="' + escapeHtml(tl.id) + '" placeholder="Đặt mật khẩu mới (≥ 4 ký tự)..." style="flex:1;padding:7px 10px;font-size:12.5px;" />' +
+                '<button type="button" class="secondary-btn" data-tl-action="set-pwd" data-tl-id="' + escapeHtml(tl.id) + '">Đổi MK</button>' +
+              "</div>" +
+            "</div>";
+        }
+        html += "</div>";
+        container.innerHTML = html;
+      }
+
       function renderCtvPanel() {
         renderCtvLinkConfigInputs();
+        renderTeamLeadSelectOptions();
+        renderTeamLeadsPanel();
         renderCtvListOnly();
       }
 
@@ -9634,6 +10020,7 @@
           "ctv-config": document.getElementById("panel-ctv-config"),
           "ctv-add": document.getElementById("panel-ctv-add"),
           "ctv-list": document.getElementById("panel-ctv-list"),
+          "ctv-teamleads": document.getElementById("panel-ctv-teamleads"),
           settings: document.getElementById("panel-settings"),
           "settings-general": document.getElementById("panel-settings-general"),
           "settings-policy": document.getElementById("panel-settings-policy"),
@@ -9648,7 +10035,7 @@
         for (var i = 0; i < tabs.length; i++) {
           var tab = tabs[i];
           var target = tab.getAttribute("data-tab");
-          var isCtvActive = target === "ctv" && (tabName === "ctv-config" || tabName === "ctv-add" || tabName === "ctv-list");
+          var isCtvActive = target === "ctv" && (tabName === "ctv-config" || tabName === "ctv-add" || tabName === "ctv-list" || tabName === "ctv-teamleads");
           var isSettingsActive = target === "settings" && isSettingsTab;
           if (target === tabName || isCtvActive || isSettingsActive) {
             tab.setAttribute("aria-current", "page");
@@ -9687,6 +10074,10 @@
 
         renderBanner();
 
+        if (tabName === "ctv-teamleads") {
+          renderTeamLeadSelectOptions();
+          renderTeamLeadsPanel();
+        }
         if (tabName === "overview" || tabName === "ctv") {
           fetchCtvClicksFromServer();
         }
@@ -9973,6 +10364,51 @@
               return;
             }
 
+            var tlLowEl = document.getElementById("input-tl-low");
+            var tlMedEl = document.getElementById("input-tl-medium");
+            var tlHighEl = document.getElementById("input-tl-high");
+            var tlTnexEl = document.getElementById("input-tl-tnex");
+            var tlOtherEl = document.getElementById("input-tl-other");
+            var curTlPol = normalizeTlCommissionClient(state.tlCommission);
+            var parseTlRate = function (el, fb) {
+              if (!el) return fb;
+              var raw = String(el.value || "").trim();
+              if (!raw) return 0;
+              var n = parseRateNumber(raw);
+              return n;
+            };
+            var nextTlComm = {
+              vietcredit: {
+                low: parseTlRate(tlLowEl, curTlPol.vietcredit.low),
+                medium: parseTlRate(tlMedEl, curTlPol.vietcredit.medium),
+                high: parseTlRate(tlHighEl, curTlPol.vietcredit.high)
+              },
+              tnex: parseTlRate(tlTnexEl, curTlPol.tnex),
+              other: parseTlRate(tlOtherEl, curTlPol.other)
+            };
+            var tlCheckItems = [
+              { label: "VietCredit (Low)", ctv: nextCtv.low, tl: nextTlComm.vietcredit.low, at: nextAt.low },
+              { label: "VietCredit (Medium)", ctv: nextCtv.medium, tl: nextTlComm.vietcredit.medium, at: nextAt.medium },
+              { label: "VietCredit (High)", ctv: nextCtv.high, tl: nextTlComm.vietcredit.high, at: nextAt.high },
+              { label: "TNEX", ctv: nextCtvTnex, tl: nextTlComm.tnex, at: nextAtTnex },
+              { label: "Dự án khác / VPBank", ctv: nextCtvOther, tl: nextTlComm.other, at: nextAtOther }
+            ];
+            for (var tci = 0; tci < tlCheckItems.length; tci++) {
+              var tc = tlCheckItems[tci];
+              if (Number.isNaN(tc.tl) || tc.tl < 0) {
+                showCtvPolicyFeedback("error", "Hoa hồng Team Lead cho " + tc.label + " phải là số không âm hợp lệ.");
+                return;
+              }
+              if (tc.ctv + tc.tl > tc.at + 1e-6) {
+                showCtvPolicyFeedback(
+                  "error",
+                  "Tổng hoa hồng CTV (" + tc.ctv + "%) + Team Lead (" + tc.tl + "%) của " + tc.label +
+                  " vượt quá hoa hồng gốc (" + tc.at + "%). Không thể lưu!"
+                );
+                return;
+              }
+            }
+
             state.ownerName = nextOwner;
             state.ctvField = nextCtvField;
             state.defaultRisk = nextDefaultRisk;
@@ -9986,6 +10422,7 @@
               tnex: { atRate: nextAtTnex, ctvRate: nextCtvTnex },
               other: { atRate: nextAtOther, ctvRate: nextCtvOther }
             };
+            state.tlCommission = nextTlComm;
             saveCtvPolicyToStorage();
             renderOverview();
             renderLeads();
@@ -9993,7 +10430,7 @@
             syncCtvBridgeToServer();
             showCtvPolicyFeedback(
               "success",
-              "Đã lưu Chính sách AFF Pub và đồng bộ ngay sang Hoa hồng dự kiến của CTV."
+              "Đã lưu Chính sách AFF Pub (gồm Hoa hồng CTV & Team Lead) và đồng bộ ngay."
             );
           });
         }
@@ -10827,13 +11264,17 @@
             event.preventDefault();
             var nickInput = document.getElementById("input-ctv-nickname");
             var rawNick = nickInput ? nickInput.value : "";
+            var addTlSel = document.getElementById("select-ctv-add-teamlead");
+            var selectedTlId = addTlSel ? String(addTlSel.value || "").trim() : "";
             try {
               var newRecord = createCtvRecord(rawNick, state.ctvList);
+              if (selectedTlId) newRecord.teamLeadId = selectedTlId;
               state.ctvList.unshift(newRecord);
               state.expandedCtvId = newRecord.id;
               saveCtvListToStorage();
               if (nickInput) nickInput.value = "";
               renderCtvListOnly();
+              renderTeamLeadsPanel();
               renderLeads();
               syncCtvBridgeToServer().then(function () {
                 ensureMissingShortLinksForCtv(newRecord).catch(function () {});
@@ -10841,6 +11282,145 @@
               showToast("success", "Đã tạo mã CTV cho " + newRecord.name + ".");
             } catch (err) {
               showToast("error", err && err.message ? err.message : "Không tạo được mã CTV.");
+            }
+          });
+        }
+
+        var filterLeadTlEl = document.getElementById("select-filter-lead-teamlead");
+        if (filterLeadTlEl) {
+          filterLeadTlEl.addEventListener("change", function (event) {
+            state.filterTeamLead = event.currentTarget.value || "all";
+            renderLeads();
+          });
+        }
+
+        var filterCtvTlEl = document.getElementById("select-filter-ctv-teamlead");
+        if (filterCtvTlEl) {
+          filterCtvTlEl.addEventListener("change", function (event) {
+            state.filterCtvTeamLead = event.currentTarget.value || "all";
+            renderCtvListOnly();
+          });
+        }
+
+        var tlCreateForm = document.getElementById("tl-create-form");
+        if (tlCreateForm) {
+          tlCreateForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            var codeEl = document.getElementById("input-tl-code");
+            var nameEl = document.getElementById("input-tl-name");
+            var pwdEl = document.getElementById("input-tl-password");
+            var maxEl = document.getElementById("input-tl-max-ctv");
+            var canEl = document.getElementById("chk-tl-can-create");
+            var code = (codeEl ? codeEl.value : "").trim().toUpperCase() || ("TL0" + ((state.teamLeads || []).length + 1));
+            var name = (nameEl ? nameEl.value : "").trim();
+            var pwd = (pwdEl ? pwdEl.value : "").trim();
+            var maxCtv = Math.max(1, Math.min(100, Number(maxEl ? maxEl.value : 15) || 15));
+            if (!name) {
+              showToast("error", "Vui lòng nhập tên Team Lead.");
+              return;
+            }
+            if (pwd.length < 4) {
+              showToast("error", "Mật khẩu riêng của Team Lead phải có ít nhất 4 ký tự.");
+              return;
+            }
+            var tlRandBytes = new Uint8Array(4);
+            if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+              window.crypto.getRandomValues(tlRandBytes);
+            }
+            var tlSuffix = Array.from(tlRandBytes).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+            var newTl = {
+              id: "tl_" + Date.now().toString(36) + tlSuffix,
+              code: code,
+              name: name,
+              password: pwd,
+              hasPassword: true,
+              active: true,
+              canCreateCtv: Boolean(canEl && canEl.checked),
+              maxCtv: maxCtv,
+              createdAt: new Date().toISOString()
+            };
+            state.teamLeads = (state.teamLeads || []).concat([newTl]);
+            saveTeamLeadsToStorage();
+            if (codeEl) codeEl.value = "";
+            if (nameEl) nameEl.value = "";
+            if (pwdEl) pwdEl.value = "";
+            renderTeamLeadSelectOptions();
+            renderTeamLeadsPanel();
+            await syncCtvBridgeToServer();
+            showToast("success", "Đã tạo Team Lead " + code + " · " + name + ".");
+          });
+        }
+
+        var tlListContainer = document.getElementById("teamlead-list-container");
+        if (tlListContainer) {
+          tlListContainer.addEventListener("change", async function (event) {
+            var toggleEl = event.target.closest("[data-tl-toggle-create]");
+            if (!toggleEl) return;
+            var tlId = toggleEl.getAttribute("data-tl-toggle-create");
+            var target = (state.teamLeads || []).find(function (t) { return t && t.id === tlId; });
+            if (!target) return;
+            target.canCreateCtv = Boolean(toggleEl.checked);
+            saveTeamLeadsToStorage();
+            await syncCtvBridgeToServer();
+            showToast("success", target.canCreateCtv ? "Đã bật quyền tự tạo CTV cho " + target.name + "." : "Đã tắt quyền tự tạo CTV cho " + target.name + ".");
+          });
+          tlListContainer.addEventListener("click", async function (event) {
+            var btn = event.target.closest("[data-tl-action]");
+            if (!btn) return;
+            var action = btn.getAttribute("data-tl-action");
+            var tlId = btn.getAttribute("data-tl-id");
+            var target = (state.teamLeads || []).find(function (t) { return t && t.id === tlId; });
+            if (action === "copy-url") {
+              var u = btn.getAttribute("data-tl-url") || "";
+              if (u) {
+                await copyTextToClipboard(u);
+                showToast("success", "Đã sao chép link cổng Team Lead!");
+              }
+              return;
+            }
+            if (!target) return;
+            if (action === "toggle-active") {
+              target.active = target.active === false;
+              saveTeamLeadsToStorage();
+              renderTeamLeadsPanel();
+              await syncCtvBridgeToServer();
+              showToast("success", target.active ? "Đã mở khoá Team Lead " + target.name + "." : "Đã tạm khoá Team Lead " + target.name + ".");
+              return;
+            }
+            if (action === "set-pwd") {
+              var pwdInput = tlListContainer.querySelector('[data-tl-new-pwd="' + tlId + '"]');
+              var nextPwd = pwdInput ? pwdInput.value.trim() : "";
+              if (nextPwd.length < 4) {
+                showToast("error", "Mật khẩu mới phải có ít nhất 4 ký tự.");
+                return;
+              }
+              target.password = nextPwd;
+              target.hasPassword = true;
+              if (pwdInput) pwdInput.value = "";
+              await syncCtvBridgeToServer();
+              showToast("success", "Đã cập nhật mật khẩu mới cho Team Lead " + target.name + ".");
+              return;
+            }
+            if (action === "delete") {
+              if (!window.confirm("Xoá Team Lead " + target.name + "? Các CTV thuộc team này sẽ tự động chuyển về Trực tiếp Admin (không mất dữ liệu hay link).")) {
+                return;
+              }
+              state.teamLeads = (state.teamLeads || []).filter(function (t) { return t && t.id !== tlId; });
+              state.ctvList = (state.ctvList || []).map(function (c) {
+                if (c && String(c.teamLeadId || "") === tlId) {
+                  var copy = Object.assign({}, c);
+                  copy.teamLeadId = "";
+                  return copy;
+                }
+                return c;
+              });
+              saveTeamLeadsToStorage();
+              saveCtvListToStorage();
+              renderTeamLeadSelectOptions();
+              renderTeamLeadsPanel();
+              renderCtvListOnly();
+              await syncCtvBridgeToServer();
+              showToast("success", "Đã xoá Team Lead " + target.name + " và chuyển CTV về Trực tiếp Admin.");
             }
           });
         }
@@ -10855,6 +11435,24 @@
 
         var ctvListContainer = document.getElementById("ctv-list-container");
         if (ctvListContainer) {
+          ctvListContainer.addEventListener("change", function (event) {
+            var tlSel = event.target.closest("[data-ctv-teamlead-select]");
+            if (!tlSel) return;
+            var cid = tlSel.getAttribute("data-ctv-teamlead-select");
+            var nextTlId = String(tlSel.value || "").trim();
+            for (var tIdx = 0; tIdx < state.ctvList.length; tIdx++) {
+              if (state.ctvList[tIdx] && state.ctvList[tIdx].id === cid) {
+                state.ctvList[tIdx].teamLeadId = nextTlId;
+                saveCtvListToStorage();
+                renderCtvListOnly();
+                renderTeamLeadsPanel();
+                renderLeads();
+                syncCtvBridgeToServer();
+                showToast("success", "Đã cập nhật Team Lead cho CTV " + state.ctvList[tIdx].name + ".");
+                break;
+              }
+            }
+          });
           ctvListContainer.addEventListener("click", async function (event) {
             try {
               var toggleBtn = event.target.closest("[data-ctv-toggle]");

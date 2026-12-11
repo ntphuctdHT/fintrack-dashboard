@@ -110,6 +110,7 @@ try {
 
 const INDEX_HTML_PATH = path.join(__dirname, "index.html");
 const CTV_VIEW_HTML_PATH = path.join(__dirname, "ctv-view.html");
+const TL_VIEW_HTML_PATH = path.join(__dirname, "tl-view.html");
 const BRIDGE_STATE_PATH = process.env.VERCEL
   ? path.join("/tmp", ".ctv-bridge-state.json")
   : path.join(__dirname, ".ctv-bridge-state.json");
@@ -171,6 +172,276 @@ function sanitizeProjectPoliciesServer(rawPolicies, fallbackAtRates, fallbackCtv
   }
   return out;
 }
+const DEFAULT_TL_COMMISSION_POLICY = {
+  vietcredit: { low: 0, medium: 0, high: 0 },
+  tnex: 0,
+  other: 0
+};
+
+function sanitizeTlCommissionPolicy(rawTlComm, projectPolicies) {
+  const pp = projectPolicies || sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES);
+  const src = rawTlComm && typeof rawTlComm === "object" ? rawTlComm : {};
+  const vcSrc = src.vietcredit && typeof src.vietcredit === "object" ? src.vietcredit : {};
+  const clampRate = (val, atRate, ctvRate) => {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return 0;
+    const maxAllowed = Math.max(0, Number((Number(atRate || 0) - Number(ctvRate || 0)).toFixed(4)));
+    return Math.min(num, maxAllowed);
+  };
+  return {
+    vietcredit: {
+      low: clampRate(vcSrc.low, pp.vietcredit.atRates.low, pp.vietcredit.ctvRates.low),
+      medium: clampRate(vcSrc.medium, pp.vietcredit.atRates.medium, pp.vietcredit.ctvRates.medium),
+      high: clampRate(vcSrc.high, pp.vietcredit.atRates.high, pp.vietcredit.ctvRates.high)
+    },
+    tnex: clampRate(src.tnex, pp.tnex.atRate, pp.tnex.ctvRate),
+    other: clampRate(src.other, pp.other.atRate, pp.other.ctvRate)
+  };
+}
+
+function validateTlCommissionNotExceedingBase(rawTlComm, projectPolicies) {
+  if (!rawTlComm || typeof rawTlComm !== "object") return { ok: true };
+  const pp = projectPolicies || sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES);
+  const vcSrc = rawTlComm.vietcredit && typeof rawTlComm.vietcredit === "object" ? rawTlComm.vietcredit : {};
+  const checks = [
+    { label: "VietCredit (Low)", ctv: pp.vietcredit.ctvRates.low, tl: Number(vcSrc.low || 0), at: pp.vietcredit.atRates.low },
+    { label: "VietCredit (Medium)", ctv: pp.vietcredit.ctvRates.medium, tl: Number(vcSrc.medium || 0), at: pp.vietcredit.atRates.medium },
+    { label: "VietCredit (High)", ctv: pp.vietcredit.ctvRates.high, tl: Number(vcSrc.high || 0), at: pp.vietcredit.atRates.high },
+    { label: "TNEX", ctv: pp.tnex.ctvRate, tl: Number(rawTlComm.tnex || 0), at: pp.tnex.atRate },
+    { label: "Dự án khác / VPBank", ctv: pp.other.ctvRate, tl: Number(rawTlComm.other || 0), at: pp.other.atRate }
+  ];
+  for (const c of checks) {
+    if (!Number.isFinite(c.tl) || c.tl < 0) {
+      return { ok: false, error: `Mức hoa hồng Team Lead cho ${c.label} không hợp lệ.` };
+    }
+    if (c.ctv + c.tl > c.at + 1e-6) {
+      return {
+        ok: false,
+        error: `Tổng hoa hồng CTV (${c.ctv}%) + Team Lead (${c.tl}%) của ${c.label} vượt quá hoa hồng gốc (${c.at}%).`
+      };
+    }
+  }
+  return { ok: true };
+}
+
+function hashTlPassword(plain) {
+  const pwd = String(plain || "");
+  if (pwd.length < 4) return "";
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(pwd, salt, 32).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyTlPassword(plain, storedHash) {
+  const pwd = String(plain || "");
+  const stored = String(storedHash || "");
+  if (!pwd || !stored) return false;
+  const parts = stored.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  try {
+    const derived = crypto.scryptSync(pwd, parts[1], 32);
+    const expected = Buffer.from(parts[2], "hex");
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch (_e) {
+    return false;
+  }
+}
+
+function generateTeamLeadViewCode(usedSet) {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const bytes = crypto.randomBytes(24);
+    let token = "";
+    for (let i = 0; i < 24; i++) token += alphabet[bytes[i] % alphabet.length];
+    if (!usedSet || !usedSet.has(token)) {
+      if (usedSet) usedSet.add(token);
+      return token;
+    }
+  }
+  return crypto.randomBytes(12).toString("hex");
+}
+
+function generateServerCtvRef(usedSet) {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const bytes = crypto.randomBytes(8);
+    let token = "";
+    for (let i = 0; i < 8; i++) token += alphabet[bytes[i] % alphabet.length];
+    if (!usedSet || !usedSet.has(token)) {
+      if (usedSet) usedSet.add(token);
+      return token;
+    }
+  }
+  return crypto.randomBytes(4).toString("hex");
+}
+
+function sanitizeTeamLeadsList(rawList, prevList) {
+  const prevById = new Map();
+  const usedViewCodes = new Set();
+  if (Array.isArray(prevList)) {
+    for (const p of prevList) {
+      if (p && p.id) prevById.set(String(p.id), p);
+      if (p && p.viewCode) usedViewCodes.add(String(p.viewCode).toLowerCase());
+    }
+  }
+  if (!Array.isArray(rawList)) {
+    return Array.isArray(prevList) ? prevList : [];
+  }
+  const clean = [];
+  const seenIds = new Set();
+  for (const item of rawList.slice(0, 50)) {
+    if (!item || typeof item !== "object") continue;
+    const rawId = typeof item.id === "string" && item.id.trim() ? item.id.trim().slice(0, 48) : ("tl_" + crypto.randomBytes(4).toString("hex"));
+    if (seenIds.has(rawId)) continue;
+    seenIds.add(rawId);
+    const prev = prevById.get(rawId) || null;
+    const code = typeof item.code === "string" && item.code.trim()
+      ? item.code.trim().toUpperCase().slice(0, 16)
+      : (prev && prev.code ? prev.code : ("TL0" + (clean.length + 1)));
+    const name = typeof item.name === "string" && item.name.trim()
+      ? item.name.trim().slice(0, 60)
+      : (prev && prev.name ? prev.name : code);
+    let viewCode = typeof item.viewCode === "string" && /^[a-z0-9]{12,40}$/i.test(item.viewCode.trim())
+      ? item.viewCode.trim().toLowerCase()
+      : (prev && prev.viewCode ? prev.viewCode : generateTeamLeadViewCode(usedViewCodes));
+    usedViewCodes.add(viewCode);
+
+    let passwordHash = (prev && prev.passwordHash) || (typeof item.passwordHash === "string" && item.passwordHash.startsWith("scrypt$") ? item.passwordHash : "");
+    if (typeof item.password === "string" && item.password.trim().length >= 4) {
+      passwordHash = hashTlPassword(item.password.trim());
+    }
+
+    const maxCtvNum = Number(item.maxCtv);
+    const maxCtv = Number.isFinite(maxCtvNum) && maxCtvNum >= 1 && maxCtvNum <= 100 ? Math.round(maxCtvNum) : 15;
+
+    clean.push({
+      id: rawId,
+      code,
+      name,
+      viewCode,
+      passwordHash,
+      active: item.active !== false,
+      canCreateCtv: item.canCreateCtv === true,
+      maxCtv,
+      createdAt: (prev && prev.createdAt) || (typeof item.createdAt === "string" && item.createdAt ? item.createdAt : new Date().toISOString())
+    });
+  }
+  return clean;
+}
+
+function stripTeamLeadSecretsForAdmin(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((tl) => ({
+    id: tl.id,
+    code: tl.code,
+    name: tl.name,
+    viewCode: tl.viewCode,
+    hasPassword: Boolean(tl.passwordHash),
+    active: tl.active !== false,
+    canCreateCtv: tl.canCreateCtv === true,
+    maxCtv: Number(tl.maxCtv) > 0 ? Number(tl.maxCtv) : 15,
+    createdAt: tl.createdAt || ""
+  }));
+}
+
+function computeNextSuggestedAaCode(ctvList) {
+  const usedNums = new Set();
+  let maxNum = 0;
+  if (Array.isArray(ctvList)) {
+    for (const c of ctvList) {
+      if (!c || !c.name) continue;
+      const m = String(c.name).trim().toUpperCase().match(/^AA(\d{3})$/);
+      if (m) {
+        const n = Number(m[1]);
+        usedNums.add(n);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+  }
+  let candidate = maxNum + 1;
+  if (candidate > 999) {
+    candidate = 1;
+    while (candidate <= 999 && usedNums.has(candidate)) candidate++;
+  } else {
+    while (candidate <= 999 && usedNums.has(candidate)) candidate++;
+  }
+  if (candidate > 999) return "";
+  return "AA" + String(candidate).padStart(3, "0");
+}
+
+function computeOrderCommissionsWithTlCap(
+  lead,
+  status,
+  leadProjectKey,
+  projectPolicies,
+  tlCommission,
+  leadRisks,
+  defaultRisk,
+  hasExplicitProjectPolicies
+) {
+  let ctvComm = 0;
+  let tlComm = 0;
+  let effectiveRiskKey = "";
+  const manualOrApiRisk =
+    normalizeRiskTier(leadRisks[lead.conversionId]) ||
+    normalizeRiskTier(lead.apiRiskLevel);
+
+  let atRate = 0;
+  let ctvRate = 0;
+  let tlRate = 0;
+
+  if (leadProjectKey === "tnex") {
+    atRate = Number(projectPolicies.tnex.atRate) > 0 ? Number(projectPolicies.tnex.atRate) : DEFAULT_PROJECT_POLICIES.tnex.atRate;
+    ctvRate = Number(projectPolicies.tnex.ctvRate) >= 0 ? Number(projectPolicies.tnex.ctvRate) : DEFAULT_PROJECT_POLICIES.tnex.ctvRate;
+    tlRate = Number(tlCommission && tlCommission.tnex) > 0 ? Number(tlCommission.tnex) : 0;
+  } else if (leadProjectKey === "vpbank" || (!leadProjectKey && hasExplicitProjectPolicies && !manualOrApiRisk)) {
+    atRate = Number(projectPolicies.other.atRate) > 0 ? Number(projectPolicies.other.atRate) : DEFAULT_PROJECT_POLICIES.other.atRate;
+    ctvRate = Number(projectPolicies.other.ctvRate) >= 0 ? Number(projectPolicies.other.ctvRate) : DEFAULT_PROJECT_POLICIES.other.ctvRate;
+    tlRate = Number(tlCommission && tlCommission.other) > 0 ? Number(tlCommission.other) : 0;
+  } else {
+    effectiveRiskKey =
+      manualOrApiRisk ||
+      normalizeRiskTier(lead.categoryId) ||
+      defaultRisk;
+    atRate = Number(projectPolicies.vietcredit.atRates[effectiveRiskKey]) > 0
+      ? Number(projectPolicies.vietcredit.atRates[effectiveRiskKey])
+      : DEFAULT_AT_RATES[effectiveRiskKey];
+    ctvRate = Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey]) >= 0
+      ? Number(projectPolicies.vietcredit.ctvRates[effectiveRiskKey])
+      : DEFAULT_CTV_RATES[effectiveRiskKey];
+    tlRate = Number(tlCommission && tlCommission.vietcredit && tlCommission.vietcredit[effectiveRiskKey]) > 0
+      ? Number(tlCommission.vietcredit[effectiveRiskKey])
+      : 0;
+  }
+
+  if (status !== "cancelled") {
+    const orderValNum = Number(lead.orderValue);
+    const rawPubComm = Math.max(0, Math.round(Number(lead.commission) || 0));
+    const hasOrderVal = Number.isFinite(orderValNum) && orderValNum > 0;
+
+    const rawCtvCalc = hasOrderVal
+      ? Math.round(orderValNum * (ctvRate / 100))
+      : Math.round(rawPubComm * (ctvRate / (atRate || 1)));
+    const rawTlCalc = tlRate > 0
+      ? (hasOrderVal
+        ? Math.round(orderValNum * (tlRate / 100))
+        : Math.round(rawPubComm * (tlRate / (atRate || 1))))
+      : 0;
+
+    // Hoa hồng gốc tối đa G của đơn để khóa cứng: ctvComm + tlComm <= G
+    const baseCapG = rawPubComm > 0
+      ? rawPubComm
+      : (hasOrderVal ? Math.round(orderValNum * (atRate / 100)) : 0);
+
+    ctvComm = baseCapG > 0 ? Math.min(Math.max(0, rawCtvCalc), baseCapG) : Math.max(0, rawCtvCalc);
+    const remainingForTl = Math.max(0, baseCapG - ctvComm);
+    tlComm = Math.min(Math.max(0, rawTlCalc), remainingForTl);
+  }
+
+  return { ctvComm, tlComm, effectiveRiskKey };
+}
+
 const DEFAULT_PROJECT_NOTE =
   "Đối soát và thanh toán vào ngày 18 và 25 hằng tháng, mốc có thể khác theo chiến dịch";
 
@@ -178,6 +449,7 @@ let bridgeRuntimeKey = "";
 let bridgeState = {
   mode: "real",
   ctvList: [],
+  teamLeads: [],
   ctvLinkConfig: {
     publisher: "",
     campaign: "",
@@ -199,6 +471,7 @@ let bridgeState = {
     atRates: { ...DEFAULT_AT_RATES },
     ctvRates: { ...DEFAULT_CTV_RATES },
     projectPolicies: sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES),
+    tlCommission: { ...DEFAULT_TL_COMMISSION_POLICY, vietcredit: { ...DEFAULT_TL_COMMISSION_POLICY.vietcredit } },
     leadRisks: {},
     leadCtvMap: {}
   },
@@ -472,6 +745,7 @@ function loadBridgeStateFromDisk() {
         ...bridgeState,
         ...parsed,
         ctvList: Array.isArray(parsed.ctvList) ? parsed.ctvList : [],
+        teamLeads: sanitizeTeamLeadsList(parsed.teamLeads, bridgeState.teamLeads),
         ctvLinkConfig: {
           publisher: typeof parsedCfg.publisher === "string" ? parsedCfg.publisher.trim() : "",
           campaign: typeof parsedCfg.campaign === "string" ? parsedCfg.campaign.trim() : "",
@@ -508,6 +782,7 @@ function saveBridgeStateToDisk() {
     const safeCopy = {
       mode: bridgeState.mode,
       ctvList: bridgeState.ctvList,
+      teamLeads: bridgeState.teamLeads,
       ctvLinkConfig: bridgeState.ctvLinkConfig,
       ctvShortLinks: stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks),
       legacyViews: sanitizeLegacyViewsMap(bridgeState.legacyViews),
@@ -899,6 +1174,7 @@ function generateServerViewCode(usedSet) {
 async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {}) {
   const existingViewByRef = new Map();
   const existingAliasesByRef = new Map();
+  const existingTeamLeadByRef = new Map();
   const usedTokens = new Set();
 
   const collectFromList = (list) => {
@@ -908,6 +1184,9 @@ async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {
       const r = String(item.ref).trim().toLowerCase();
       const v = typeof item.view === "string" ? item.view.trim() : "";
       if (r) usedTokens.add(r);
+      if (typeof item.teamLeadId === "string" && item.teamLeadId.trim() && r && !existingTeamLeadByRef.has(r)) {
+        existingTeamLeadByRef.set(r, item.teamLeadId.trim());
+      }
       if (Array.isArray(item.aliasRefs) && item.aliasRefs.length > 0 && r) {
         const mergedA = new Set([...(existingAliasesByRef.get(r) || []), ...item.aliasRefs.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean)]);
         existingAliasesByRef.set(r, Array.from(mergedA));
@@ -964,6 +1243,13 @@ async function healAndPreserveCtvViews(incomingList, { targetMode = "real" } = {
       view: finalView,
       active: isActive
     };
+    if (c.teamLeadId === null || c.teamLeadId === "") {
+      delete nextItem.teamLeadId;
+    } else if (typeof c.teamLeadId === "string" && c.teamLeadId.trim()) {
+      nextItem.teamLeadId = c.teamLeadId.trim();
+    } else if (existingTeamLeadByRef.has(refLower)) {
+      nextItem.teamLeadId = existingTeamLeadByRef.get(refLower);
+    }
     if (mergedAliases.size > 0) {
       nextItem.aliasRefs = Array.from(mergedAliases);
     } else {
@@ -4686,6 +4972,381 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   };
 }
 
+async function hydrateTeamLeadAndCtvStateFromSupabase() {
+  if (bridgeState.mode === "demo" || !SUPABASE_URL || !SUPABASE_KEY) return;
+  try {
+    const [freshSettings, dbCtvs, dbClicks] = await Promise.all([
+      getSettingsFromSupabase().catch(() => null),
+      getCtvsFromSupabase().catch(() => null),
+      getClicksFromSupabase().catch(() => null)
+    ]);
+    if (freshSettings && typeof freshSettings === "object") {
+      if (freshSettings.ctvLinkConfig) {
+        bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, freshSettings.ctvLinkConfig, false);
+      }
+      if (freshSettings.policy) {
+        bridgeState.policy = { ...bridgeState.policy, ...freshSettings.policy };
+      }
+      if (freshSettings.accessKey && !bridgeRuntimeKey) {
+        bridgeRuntimeKey = freshSettings.accessKey;
+      }
+      if (freshSettings.ctvShortLinks) {
+        bridgeState.ctvShortLinks = mergeShortLinksImmutable(freshSettings.ctvShortLinks, bridgeState.ctvShortLinks);
+      }
+      if (freshSettings.legacyViews) {
+        bridgeState.legacyViews = mergeLegacyViewsMaps(freshSettings.legacyViews, bridgeState.legacyViews);
+      }
+      if (Array.isArray(freshSettings.teamLeads) && freshSettings.teamLeads.length > 0) {
+        bridgeState.teamLeads = sanitizeTeamLeadsList(freshSettings.teamLeads, bridgeState.teamLeads);
+      }
+    }
+    if (Array.isArray(dbCtvs) && dbCtvs.length > 0) {
+      const metaByRef = new Map();
+      const collectMeta = (arr) => {
+        if (!Array.isArray(arr)) return;
+        for (const item of arr) {
+          if (!item || !item.ref) continue;
+          const r = String(item.ref).trim().toLowerCase();
+          const prev = metaByRef.get(r) || {};
+          metaByRef.set(r, {
+            aliasRefs: Array.isArray(item.aliasRefs) && item.aliasRefs.length > 0 ? item.aliasRefs : prev.aliasRefs,
+            teamLeadId: typeof item.teamLeadId === "string" && item.teamLeadId.trim() ? item.teamLeadId.trim() : prev.teamLeadId
+          });
+        }
+      };
+      collectMeta(bridgeState.ctvList);
+      if (freshSettings && Array.isArray(freshSettings.ctvList)) collectMeta(freshSettings.ctvList);
+      bridgeState.ctvList = dbCtvs.map((c) => {
+        if (!c || !c.ref) return c;
+        const r = String(c.ref).trim().toLowerCase();
+        const meta = metaByRef.get(r);
+        const out = { ...c };
+        if (meta && Array.isArray(meta.aliasRefs) && meta.aliasRefs.length > 0) out.aliasRefs = meta.aliasRefs;
+        if (meta && meta.teamLeadId) out.teamLeadId = meta.teamLeadId;
+        return out;
+      });
+    }
+    if (dbClicks && typeof dbClicks === "object") {
+      for (const [k, v] of Object.entries(dbClicks)) {
+        if (!bridgeState.clickStats[k] || (v && v.total > (bridgeState.clickStats[k].total || 0))) {
+          bridgeState.clickStats[k] = v;
+        }
+      }
+    }
+  } catch (_e) { }
+}
+
+async function findTeamLeadByViewCode(rawCode) {
+  const code = String(rawCode || "").trim().toLowerCase();
+  if (!/^[a-z0-9]{12,40}$/.test(code)) return null;
+  let found = (Array.isArray(bridgeState.teamLeads) ? bridgeState.teamLeads : []).find(
+    (t) => t && String(t.viewCode || "").toLowerCase() === code
+  );
+  if (!found && bridgeState.mode !== "demo") {
+    await hydrateTeamLeadAndCtvStateFromSupabase();
+    found = (Array.isArray(bridgeState.teamLeads) ? bridgeState.teamLeads : []).find(
+      (t) => t && String(t.viewCode || "").toLowerCase() === code
+    );
+  }
+  return found || null;
+}
+
+async function buildTeamLeadViewPayload(tl, reqOrigin) {
+  if (bridgeState.mode !== "demo") {
+    await hydrateTeamLeadAndCtvStateFromSupabase();
+  }
+  const freshTl = (Array.isArray(bridgeState.teamLeads) ? bridgeState.teamLeads : []).find(
+    (t) => t && t.id === tl.id
+  ) || tl;
+
+  const allCtvs = Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : [];
+  const teamCtvs = allCtvs.filter((c) => c && c.ref && String(c.teamLeadId || "") === String(freshTl.id));
+  const activeCtvCount = teamCtvs.filter((c) => c.active !== false).length;
+  const maxCtv = Number(freshTl.maxCtv) > 0 ? Number(freshTl.maxCtv) : 15;
+
+  const refToCtvMap = new Map();
+  const teamRefsSet = new Set();
+  for (const c of teamCtvs) {
+    const refs = getCtvAllRefs(c);
+    const primary = String(c.ref || "").trim().toLowerCase();
+    if (primary && !refs.includes(primary)) refs.unshift(primary);
+    for (const r of refs) {
+      teamRefsSet.add(r);
+      refToCtvMap.set(r, c);
+    }
+  }
+
+  const policy = bridgeState.policy || {};
+  const ctvField = normalizeCtvFieldServer(policy.ctvField);
+  const defaultRisk = normalizeRiskTier(policy.defaultRisk) || "high";
+  const atRates = policy.atRates || DEFAULT_AT_RATES;
+  const ctvRates = policy.ctvRates || DEFAULT_CTV_RATES;
+  const hasExplicitProjectPolicies = Boolean(policy.projectPolicies && typeof policy.projectPolicies === "object");
+  const projectPolicies = sanitizeProjectPoliciesServer(policy.projectPolicies, atRates, ctvRates);
+  const tlCommission = sanitizeTlCommissionPolicy(policy.tlCommission, projectPolicies);
+  const leadRisks = policy.leadRisks || {};
+  const leadCtvMap = sanitizeLeadCtvMapServer(policy.leadCtvMap);
+
+  const convLeads = [];
+  const snapshotLeads = [];
+  if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
+    try {
+      const [convResult, dbCache] = await Promise.all([
+        getConversionsFromSupabase({ limit: 1500 }).catch(() => null),
+        getLeadsSnapshotFromSupabase().catch(() => null)
+      ]);
+      if (convResult && Array.isArray(convResult.rows)) {
+        for (const r of convResult.rows) {
+          const leadObj = normalizeConversionRowToLead(r);
+          leadObj._fromConversionsDb = true;
+          convLeads.push(leadObj);
+        }
+      }
+      if (dbCache) {
+        const arr = Array.isArray(dbCache.leads) ? dbCache.leads : (Array.isArray(dbCache) ? dbCache : []);
+        for (const cl of arr) snapshotLeads.push(cl);
+      }
+    } catch (_e) { }
+  }
+
+  const memLeads = Array.isArray(bridgeState.syncedLeads) ? bridgeState.syncedLeads : [];
+  const sourceLeads = [];
+  const indexByKey = new Map();
+  const isFinalConfirmedLead = (item) =>
+    Boolean(item && (Number(item.isConfirmed) === 1 || item.statusKey === "confirmed" || item.statusKey === "reconciled"));
+  const getLeadUpdateTimestampMs = (item) => {
+    if (!item || typeof item !== "object") return 0;
+    const rawTs = item.updateTime || item.update_time || item.timeRaw || item.sales_time || "";
+    const parsed = Date.parse(String(rawTs));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const pushUniqueLead = (l) => {
+    if (!l || typeof l !== "object") return;
+    const cid = l.conversionId != null && String(l.conversionId).trim() !== "" ? String(l.conversionId).trim() : "";
+    const dedupKey = cid || ((l.orderId || "") + "|" + (l.timeRaw || "") + "|" + (l.campaignName || ""));
+    if (dedupKey && indexByKey.has(dedupKey)) {
+      const idx = indexByKey.get(dedupKey);
+      const prev = sourceLeads[idx];
+      const incomingWins = getLeadUpdateTimestampMs(l) > getLeadUpdateTimestampMs(prev);
+      const winner = incomingWins ? l : prev;
+      const other = incomingWins ? prev : l;
+      const mergedSubs = { ...(other.subs || {}), ...(winner.subs || {}) };
+      const finalConfirmed = isFinalConfirmedLead(prev) || isFinalConfirmedLead(l);
+      const merged = {
+        ...other,
+        ...winner,
+        subs: mergedSubs,
+        statusKey: finalConfirmed ? "confirmed" : (winner.statusKey || other.statusKey),
+        isConfirmed: finalConfirmed ? 1 : (Number(winner.isConfirmed) || Number(other.isConfirmed) || 0),
+        ctvRef: (prev.ctvSource === "manual" && prev.ctvRef) || (l.ctvSource === "manual" && l.ctvRef) || winner.ctvRef || other.ctvRef || ""
+      };
+      sourceLeads[idx] = merged;
+      return;
+    }
+    if (dedupKey) indexByKey.set(dedupKey, sourceLeads.length);
+    sourceLeads.push(l);
+  };
+  for (const cl of convLeads) pushUniqueLead(cl);
+  for (const sl of snapshotLeads) pushUniqueLead(sl);
+  for (const ml of memLeads) pushUniqueLead(ml);
+
+  const perCtvStats = new Map();
+  for (const c of teamCtvs) {
+    const clickInfo = getClickSummaryForCtv(c);
+    perCtvStats.set(String(c.ref).toLowerCase(), {
+      clicks: clickInfo.total,
+      clicks_today: clickInfo.today,
+      total_orders: 0,
+      pending_orders: 0,
+      approved_orders: 0,
+      reconciled_orders: 0,
+      cancelled_orders: 0,
+      order_value: 0,
+      ctv_commission: 0,
+      tl_commission: 0
+    });
+  }
+
+  const totals = {
+    clicks: 0,
+    clicks_today: 0,
+    total: 0,
+    pending: 0,
+    approved: 0,
+    reconciled: 0,
+    cancelled: 0,
+    order_value: 0,
+    ctv_commission: 0,
+    tl_commission: 0
+  };
+  for (const st of perCtvStats.values()) {
+    totals.clicks += st.clicks;
+    totals.clicks_today += st.clicks_today;
+  }
+
+  const orders = [];
+  for (const lead of sourceLeads) {
+    const leadRefVal = resolveLeadRefWithFallbackServer(lead, ctvField, teamRefsSet, leadCtvMap);
+    if (!leadRefVal || !teamRefsSet.has(leadRefVal)) continue;
+    const ownerCtv = refToCtvMap.get(leadRefVal);
+    if (!ownerCtv) continue;
+    const ownerPrimaryRef = String(ownerCtv.ref || "").toLowerCase();
+    const ctvStat = perCtvStats.get(ownerPrimaryRef);
+
+    const status = mapViewOrderStatus(lead.statusKey);
+    const leadProjectKey = resolveServerLeadProjectKey(lead.campaignName);
+    const { ctvComm, tlComm, effectiveRiskKey } = computeOrderCommissionsWithTlCap(
+      lead,
+      status,
+      leadProjectKey,
+      projectPolicies,
+      tlCommission,
+      leadRisks,
+      defaultRisk,
+      hasExplicitProjectPolicies
+    );
+
+    const isAllowed = status !== "cancelled";
+    const orderVal = Number.isFinite(Number(lead.orderValue)) ? Number(lead.orderValue) : 0;
+
+    totals.total += 1;
+    totals[status] += 1;
+    if (isAllowed) {
+      totals.order_value += orderVal;
+      totals.ctv_commission += ctvComm;
+      totals.tl_commission += tlComm;
+    }
+
+    if (ctvStat) {
+      ctvStat.total_orders += 1;
+      ctvStat[status + "_orders"] += 1;
+      if (isAllowed) {
+        ctvStat.order_value += orderVal;
+        ctvStat.ctv_commission += ctvComm;
+        ctvStat.tl_commission += tlComm;
+      }
+    }
+
+    const hasExplicitOrderId = Boolean(lead.orderId && String(lead.orderId).trim() !== "");
+    const rawSourceOrder = hasExplicitOrderId ? String(lead.orderId).trim() : String(lead.conversionId || "").trim();
+    const parsedSourceOrder = parseAccessTradeTransactionString(rawSourceOrder);
+    const cleanSourceToken = parsedSourceOrder.orderIdToken || rawSourceOrder;
+    const maskedOrderCandidate = hasExplicitOrderId ? maskOrderId(cleanSourceToken) : cleanSourceToken;
+    const displayOrderId = maskedOrderCandidate.includes("****")
+      ? maskedOrderCandidate.slice(0, 36)
+      : /^0\d{7,}$/.test(maskedOrderCandidate)
+        ? maskOrderId(maskedOrderCandidate).slice(0, 36)
+        : maskedOrderCandidate.slice(0, 6);
+
+    const riskCapitalized = effectiveRiskKey
+      ? effectiveRiskKey.charAt(0).toUpperCase() + effectiveRiskKey.slice(1)
+      : "";
+    const rawCatNorm = normalizeCategoryLabel(lead.categoryId);
+    const customerRiskRating =
+      leadProjectKey === "tnex"
+        ? ""
+        : (riskCapitalized || (rawCatNorm && rawCatNorm !== "None" ? rawCatNorm : ""));
+
+    // Allowlist DTO cho Team Lead: có cả ctv_commission và tl_commission, tuyệt đối KHÔNG có commission gốc PUB hay order_id gốc
+    orders.push({
+      id: displayOrderId,
+      campaign: String(lead.campaignName || "Sản phẩm tài chính"),
+      project_key: leadProjectKey || "vietcredit",
+      ctv_name: String(ownerCtv.name || ownerCtv.ref),
+      ctv_ref: String(ownerCtv.ref || ""),
+      order_value: orderVal,
+      time: String(lead.timeRaw || ""),
+      category_id: customerRiskRating,
+      customer_risk_rating: customerRiskRating,
+      ctv_commission: isAllowed ? ctvComm : 0,
+      tl_commission: isAllowed ? tlComm : 0,
+      status,
+      status_detail: String(lead.statusDetail || ""),
+      status_detail_key: String(lead.statusDetailKey || "")
+    });
+  }
+
+  orders.sort((a, b) => (Date.parse(b.time || "") || 0) - (Date.parse(a.time || "") || 0));
+
+  const cfg = bridgeState.ctvLinkConfig || {};
+  const projectsMap = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
+  const projectsEnabled = {
+    vietcredit: Boolean(hasProjectConfigData(projectsMap.vietcredit) || cfg.baseSalesLink || (cfg.publisher && cfg.campaign)),
+    tnex: Boolean(hasProjectConfigData(projectsMap.tnex)),
+    vpbank: Boolean(hasProjectConfigData(projectsMap.vpbank))
+  };
+  const viewBase = (typeof cfg.viewBase === "string" && cfg.viewBase.trim() ? cfg.viewBase.trim().replace(/\/+$/, "") : "") || reqOrigin || "";
+
+  const ctvsOut = teamCtvs.map((c) => {
+    const rKey = String(c.ref || "").toLowerCase();
+    const st = perCtvStats.get(rKey) || {
+      clicks: 0, clicks_today: 0, total_orders: 0, pending_orders: 0,
+      approved_orders: 0, reconciled_orders: 0, cancelled_orders: 0,
+      order_value: 0, ctv_commission: 0, tl_commission: 0
+    };
+    const vcLink = findSalesLinkForCtv(c, reqOrigin, "vietcredit");
+    const tnexLink = findSalesLinkForCtv(c, reqOrigin, "tnex");
+    const vpbankLink = findSalesLinkForCtv(c, reqOrigin, "vpbank");
+    const dashUrl = c.active !== false && c.view && viewBase ? `${viewBase}/xem/${encodeURIComponent(c.view)}` : "";
+    const shortLinksMap = bridgeState.ctvShortLinks || {};
+    const findCachedShort = (pKey) => {
+      for (const entry of Object.values(shortLinksMap)) {
+        if (!entry || typeof entry !== "object" || !entry.shortUrl) continue;
+        const t = String(entry.targetUrl || "");
+        if (pKey === "dashboard") {
+          if (c.view && t.includes("/xem/" + c.view)) return entry.shortUrl;
+        } else if (pKey === "vietcredit") {
+          if (t.endsWith("/l/" + c.ref) || t.includes("/l/" + c.ref + "?")) return entry.shortUrl;
+        } else {
+          if (t.includes("/l/" + c.ref + "/" + pKey)) return entry.shortUrl;
+        }
+      }
+      return "";
+    };
+    return {
+      id: c.id,
+      name: String(c.name || ""),
+      ref: String(c.ref || ""),
+      active: c.active !== false,
+      clicks: st.clicks,
+      clicks_today: st.clicks_today,
+      total_orders: st.total_orders,
+      pending_orders: st.pending_orders,
+      approved_orders: st.approved_orders,
+      reconciled_orders: st.reconciled_orders,
+      cancelled_orders: st.cancelled_orders,
+      ctv_commission: st.ctv_commission,
+      tl_commission: st.tl_commission,
+      view_link: findCachedShort("dashboard") || dashUrl,
+      project_links: {
+        vietcredit: findCachedShort("vietcredit") || vcLink,
+        tnex: findCachedShort("tnex") || tnexLink,
+        vpbank: findCachedShort("vpbank") || vpbankLink
+      },
+      vpbank_short_cached: Boolean(findCachedShort("vpbank"))
+    };
+  });
+
+  return {
+    owner_name: String(policy.ownerName || "Dasboard PUB"),
+    team_lead: {
+      id: freshTl.id,
+      code: freshTl.code,
+      name: freshTl.name,
+      active: freshTl.active !== false,
+      can_create_ctv: freshTl.canCreateCtv === true,
+      max_ctv: maxCtv,
+      active_ctv_count: activeCtvCount
+    },
+    next_suggested_code: computeNextSuggestedAaCode(allCtvs),
+    projects_enabled: projectsEnabled,
+    totals,
+    ctvs: ctvsOut,
+    orders,
+    updated_at: new Date().toISOString()
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   const reqMethod = (req.method || "GET").toUpperCase();
   const parsedUrl = new URL(req.url || "/", "http://127.0.0.1");
@@ -4713,6 +5374,16 @@ const server = http.createServer(async (req, res) => {
       /\/(?:xem|x)\/[a-z0-9]{1,64}\/?$/i.test(pathname))
   ) {
     serveHtmlFile(res, CTV_VIEW_HTML_PATH, "Không đọc được tệp ctv-view.html cùng thư mục.");
+    return;
+  }
+
+  if (
+    reqMethod === "GET" &&
+    (pathname === "/tl-view.html" ||
+      pathname === "/tl" ||
+      pathname.startsWith("/tl/"))
+  ) {
+    serveHtmlFile(res, TL_VIEW_HTML_PATH, "Không đọc được tệp tl-view.html cùng thư mục.");
     return;
   }
 
@@ -4872,18 +5543,31 @@ const server = http.createServer(async (req, res) => {
         if (fetchedSettings.ctvLinkConfig) bridgeState.ctvLinkConfig = mergeCtvLinkConfigs(bridgeState.ctvLinkConfig, fetchedSettings.ctvLinkConfig, false);
         if (fetchedSettings.ctvShortLinks) bridgeState.ctvShortLinks = mergeShortLinksImmutable(fetchedSettings.ctvShortLinks, bridgeState.ctvShortLinks);
         if (fetchedSettings.legacyViews) bridgeState.legacyViews = mergeLegacyViewsMaps(fetchedSettings.legacyViews, bridgeState.legacyViews);
+        if (Array.isArray(fetchedSettings.teamLeads) && fetchedSettings.teamLeads.length > 0) {
+          bridgeState.teamLeads = sanitizeTeamLeadsList(fetchedSettings.teamLeads, bridgeState.teamLeads);
+        }
         if (Array.isArray(fetchedSettings.ctvList) && Array.isArray(ctvList)) {
           const aliasFromSettings = new Map();
+          const teamLeadFromSettings = new Map();
           for (const sc of fetchedSettings.ctvList) {
-            if (sc && sc.ref && Array.isArray(sc.aliasRefs) && sc.aliasRefs.length > 0) {
-              aliasFromSettings.set(String(sc.ref).trim().toLowerCase(), sc.aliasRefs);
+            if (!sc || !sc.ref) continue;
+            const scRef = String(sc.ref).trim().toLowerCase();
+            if (Array.isArray(sc.aliasRefs) && sc.aliasRefs.length > 0) {
+              aliasFromSettings.set(scRef, sc.aliasRefs);
+            }
+            if (typeof sc.teamLeadId === "string" && sc.teamLeadId.trim()) {
+              teamLeadFromSettings.set(scRef, sc.teamLeadId.trim());
             }
           }
           ctvList = ctvList.map((c) => {
             if (!c || !c.ref) return c;
             const rKey = String(c.ref).trim().toLowerCase();
             const foundAliases = aliasFromSettings.get(rKey);
-            return foundAliases && foundAliases.length > 0 ? { ...c, aliasRefs: foundAliases } : c;
+            const foundTlId = teamLeadFromSettings.get(rKey);
+            const next = { ...c };
+            if (foundAliases && foundAliases.length > 0) next.aliasRefs = foundAliases;
+            if (foundTlId) next.teamLeadId = foundTlId;
+            return next;
           });
         }
         if (fetchedSettings.accessKey) {
@@ -4916,15 +5600,17 @@ const server = http.createServer(async (req, res) => {
         ref: c.ref,
         active: c.active !== false
       };
+      if (typeof c.teamLeadId === "string" && c.teamLeadId.trim()) rowOut.teamLeadId = c.teamLeadId.trim();
       if (aliases.length > 0) rowOut.aliasRefs = aliases;
       sanitizedCtvList.push(rowOut);
     }
 
     let sanitizedSettings = null;
     if (dbSettings && typeof dbSettings === "object") {
-      const { accessKey: _droppedKey, ctvList: _droppedCtvList, ...safeRest } = dbSettings;
+      const { accessKey: _droppedKey, ctvList: _droppedCtvList, teamLeads: _droppedTl, ...safeRest } = dbSettings;
       sanitizedSettings = {
         ...safeRest,
+        teamLeads: stripTeamLeadSecretsForAdmin(bridgeState.teamLeads),
         ctvShortLinks: stripForceFlagsFromShortLinks(bridgeState.ctvShortLinks),
         legacyViews: sanitizeLegacyViewsMap(bridgeState.legacyViews),
         hasAccessKey: Boolean(dbSettings.accessKey || ENV_ACCESSTRADE_KEY || bridgeRuntimeKey)
@@ -4936,6 +5622,7 @@ const server = http.createServer(async (req, res) => {
       adminAuthEnabled: Boolean(ADMIN_SECRET),
       hasAccessKey: hasAccessKeyOnServer,
       ctvList: sanitizedCtvList,
+      teamLeads: stripTeamLeadSecretsForAdmin(bridgeState.teamLeads),
       settings: sanitizedSettings,
       clicksByRef: buildClicksSummaryMap()
     });
@@ -5190,6 +5877,11 @@ const server = http.createServer(async (req, res) => {
           view: c.active !== false && /^[a-z0-9]{10,40}$/.test(view) && !RETIRED_VIEW_CODES.has(view.toLowerCase()) ? view : "",
           active: c.active !== false
         };
+        if (typeof c.teamLeadId === "string" && c.teamLeadId.trim()) {
+          entry.teamLeadId = c.teamLeadId.trim().slice(0, 48);
+        } else if (c.teamLeadId === null || c.teamLeadId === "") {
+          entry.teamLeadId = "";
+        }
         if (Array.isArray(c.aliasRefs) && c.aliasRefs.length > 0) {
           entry.aliasRefs = c.aliasRefs.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
         }
@@ -5256,6 +5948,16 @@ const server = http.createServer(async (req, res) => {
       normalizedCtvRates
     );
 
+    const rawTlCommission = rawPolicy.tlCommission && typeof rawPolicy.tlCommission === "object"
+      ? rawPolicy.tlCommission
+      : (bridgeState.policy && bridgeState.policy.tlCommission) || DEFAULT_TL_COMMISSION_POLICY;
+    const tlCommValidation = validateTlCommissionNotExceedingBase(rawTlCommission, nextProjectPolicies);
+    if (!tlCommValidation.ok) {
+      sendJson(res, 400, { error: tlCommValidation.error });
+      return;
+    }
+    const nextTlCommission = sanitizeTlCommissionPolicy(rawTlCommission, nextProjectPolicies);
+
     const cleanLeads = [];
     if (Array.isArray(body.leads)) {
       for (const l of body.leads.slice(0, 2000)) {
@@ -5272,6 +5974,7 @@ const server = http.createServer(async (req, res) => {
 
     let baseShortLinks = bridgeState.ctvShortLinks || {};
     let baseLegacyViews = bridgeState.legacyViews || {};
+    let baseTeamLeads = Array.isArray(bridgeState.teamLeads) ? bridgeState.teamLeads : [];
     let existingDbSnapshotLeads =
       (!SUPABASE_URL || !SUPABASE_KEY) &&
         bridgeState &&
@@ -5299,6 +6002,9 @@ const server = http.createServer(async (req, res) => {
         if (existingDbSettings.legacyViews) {
           baseLegacyViews = mergeLegacyViewsMaps(existingDbSettings.legacyViews, baseLegacyViews);
         }
+        if (Array.isArray(existingDbSettings.teamLeads) && existingDbSettings.teamLeads.length > 0 && baseTeamLeads.length === 0) {
+          baseTeamLeads = sanitizeTeamLeadsList(existingDbSettings.teamLeads, baseTeamLeads);
+        }
       }
       if (existingDbSnap && Array.isArray(existingDbSnap.leads) && existingDbSnap.leads.length > 0) {
         existingDbSnapshotLeads = existingDbSnap.leads;
@@ -5323,9 +6029,14 @@ const server = http.createServer(async (req, res) => {
       ? { ...rawCfg, trackClicks: rawCfg.trackClicks === true }
       : rawCfg;
 
+    const nextTeamLeads = Array.isArray(body.teamLeads)
+      ? sanitizeTeamLeadsList(body.teamLeads, baseTeamLeads)
+      : baseTeamLeads;
+
     bridgeState = {
       mode: targetMode,
       ctvList: cleanCtvList,
+      teamLeads: nextTeamLeads,
       ctvLinkConfig: mergeCtvLinkConfigs(baseLinkCfg, syncCfgPayload, true),
       ctvShortLinks: mergedShortLinks,
       legacyViews: nextLegacyViews,
@@ -5337,6 +6048,7 @@ const server = http.createServer(async (req, res) => {
         atRates: { ...nextProjectPolicies.vietcredit.atRates },
         ctvRates: { ...nextProjectPolicies.vietcredit.ctvRates },
         projectPolicies: nextProjectPolicies,
+        tlCommission: nextTlCommission,
         leadRisks:
           rawPolicy.leadRisks && typeof rawPolicy.leadRisks === "object" && !Array.isArray(rawPolicy.leadRisks)
             ? rawPolicy.leadRisks
@@ -5371,7 +6083,8 @@ const server = http.createServer(async (req, res) => {
           ctvShortLinks: bridgeState.ctvShortLinks,
           legacyViews: bridgeState.legacyViews,
           accessKey: bridgeState.accessKey,
-          ctvList: cleanCtvList
+          ctvList: cleanCtvList,
+          teamLeads: bridgeState.teamLeads
         })
       ];
       if (!skipLeadsSnapshot && cleanLeads.length > 0 && mergedCleanLeads.length > 0) {
@@ -5383,8 +6096,270 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       ok: true,
       count: cleanCtvList.length,
+      teamLeads: stripTeamLeadSecretsForAdmin(bridgeState.teamLeads),
       clicksByRef: buildClicksSummaryMap()
     });
+    return;
+  }
+
+  // ===== TEAM LEAD PORTAL APIs (/api/tl/:code/*) =====
+  const tlApiMatch = pathname.match(/^\/api\/tl\/([a-z0-9]{12,40})\/(login|data|ctvs|shorten)$/i);
+  if (tlApiMatch) {
+    const tlCode = tlApiMatch[1].toLowerCase();
+    const tlAction = tlApiMatch[2].toLowerCase();
+
+    if (!checkViewRateLimit(req)) {
+      sendJson(res, 429, { error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau giây lát." });
+      return;
+    }
+
+    const tl = await findTeamLeadByViewCode(tlCode);
+    if (!tl) {
+      sendJson(res, 404, { error: "Không tìm thấy cổng Team Lead tương ứng." });
+      return;
+    }
+    if (tl.active === false) {
+      sendJson(res, 403, { error: "Tài khoản Team Lead này đang tạm khóa. Vui lòng liên hệ Admin." });
+      return;
+    }
+    if (!tl.passwordHash) {
+      sendJson(res, 403, { error: "Admin chưa thiết lập mật khẩu cho Team Lead này." });
+      return;
+    }
+
+    if (tlAction === "login" && reqMethod === "POST") {
+      let body;
+      try {
+        body = await readJsonBody(req, 4096);
+      } catch (_e) {
+        sendJson(res, 400, { error: "Dữ liệu đăng nhập không hợp lệ." });
+        return;
+      }
+      const pwd = typeof body.password === "string" ? body.password.trim() : "";
+      if (!verifyTlPassword(pwd, tl.passwordHash)) {
+        sendJson(res, 401, { error: "Mật khẩu Team Lead không đúng." });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        team_lead: {
+          id: tl.id,
+          code: tl.code,
+          name: tl.name,
+          can_create_ctv: tl.canCreateCtv === true,
+          max_ctv: Number(tl.maxCtv) > 0 ? Number(tl.maxCtv) : 15
+        }
+      });
+      return;
+    }
+
+    // Các hành động data / ctvs / shorten đều bắt buộc xác thực mật khẩu riêng của TL qua header X-TL-Password
+    const providedTlPwd = String(req.headers["x-tl-password"] || "").trim();
+    if (!verifyTlPassword(providedTlPwd, tl.passwordHash)) {
+      sendJson(res, 401, { error: "Phiên đăng nhập Team Lead không hợp lệ hoặc mật khẩu sai." });
+      return;
+    }
+
+    const reqOrigin = resolveRequestOrigin(req);
+
+    if (tlAction === "data" && reqMethod === "GET") {
+      try {
+        const payload = await buildTeamLeadViewPayload(tl, reqOrigin);
+        sendJson(res, 200, payload);
+      } catch (err) {
+        sendJson(res, 500, { error: err && err.message ? err.message : "Không tải được dữ liệu Team Lead." });
+      }
+      return;
+    }
+
+    if (tlAction === "ctvs" && reqMethod === "POST") {
+      if (tl.canCreateCtv !== true) {
+        sendJson(res, 403, { error: "Admin hiện đang tắt quyền tự tạo CTV cho Team Lead này." });
+        return;
+      }
+      let body;
+      try {
+        body = await readJsonBody(req, 8192);
+      } catch (_e) {
+        sendJson(res, 400, { error: "Dữ liệu tạo CTV không hợp lệ." });
+        return;
+      }
+
+      if (bridgeState.mode !== "demo") {
+        await hydrateTeamLeadAndCtvStateFromSupabase();
+      }
+      const latestTl = (Array.isArray(bridgeState.teamLeads) ? bridgeState.teamLeads : []).find((t) => t && t.id === tl.id) || tl;
+      if (latestTl.active === false || latestTl.canCreateCtv !== true) {
+        sendJson(res, 403, { error: "Admin hiện đang tắt quyền tự tạo CTV cho Team Lead này." });
+        return;
+      }
+
+      const rawName = typeof body.name === "string" ? body.name.trim().toUpperCase() : "";
+      if (!/^AA\d{3}$/.test(rawName)) {
+        sendJson(res, 400, { error: "Mã CTV bắt buộc đúng 5 ký tự theo dạng AAxxx (ví dụ: AA038)." });
+        return;
+      }
+
+      const allCtvs = Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : [];
+      const maxCtv = Number(latestTl.maxCtv) > 0 ? Number(latestTl.maxCtv) : 15;
+      const activeTeamCount = allCtvs.filter(
+        (c) => c && c.active !== false && String(c.teamLeadId || "") === String(latestTl.id)
+      ).length;
+      if (activeTeamCount >= maxCtv) {
+        sendJson(res, 403, { error: `Team của bạn đã đạt giới hạn tối đa ${maxCtv} CTV đang hoạt động.` });
+        return;
+      }
+
+      const targetNameKey = normalizeCtvNameKey(rawName);
+      const duplicate = allCtvs.find((c) => c && normalizeCtvNameKey(c.name) === targetNameKey);
+      if (duplicate) {
+        sendJson(res, 409, { error: `Mã CTV "${rawName}" đã tồn tại trên hệ thống. Vui lòng chọn mã khác.` });
+        return;
+      }
+
+      const usedTokens = new Set();
+      for (const c of allCtvs) {
+        if (!c) continue;
+        if (c.ref) usedTokens.add(String(c.ref).toLowerCase());
+        if (c.view) usedTokens.add(String(c.view).toLowerCase());
+        for (const a of getCtvAllRefs(c)) usedTokens.add(a);
+      }
+
+      const newRef = generateServerCtvRef(usedTokens);
+      const newView = generateServerViewCode(usedTokens);
+      const newCtv = {
+        id: "ctv_" + crypto.randomBytes(6).toString("hex"),
+        name: rawName,
+        ref: newRef,
+        view: newView,
+        active: true,
+        teamLeadId: latestTl.id
+      };
+
+      bridgeState.ctvList = [...allCtvs, newCtv];
+      saveBridgeStateToDisk();
+
+      if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
+        await Promise.all([
+          saveCtvsToSupabase(bridgeState.ctvList, false),
+          saveSettingsToSupabase({
+            mode: bridgeState.mode,
+            policy: bridgeState.policy,
+            ctvLinkConfig: bridgeState.ctvLinkConfig,
+            ctvShortLinks: bridgeState.ctvShortLinks,
+            legacyViews: bridgeState.legacyViews,
+            accessKey: bridgeState.accessKey,
+            ctvList: bridgeState.ctvList,
+            teamLeads: bridgeState.teamLeads
+          })
+        ]).catch(() => { });
+      }
+
+      const cfg = bridgeState.ctvLinkConfig || {};
+      const viewBase = (typeof cfg.viewBase === "string" && cfg.viewBase.trim() ? cfg.viewBase.trim().replace(/\/+$/, "") : "") || reqOrigin || "";
+
+      sendJson(res, 201, {
+        ok: true,
+        ctv: {
+          id: newCtv.id,
+          name: newCtv.name,
+          ref: newCtv.ref,
+          active: true,
+          view_link: viewBase ? `${viewBase}/xem/${encodeURIComponent(newCtv.view)}` : "",
+          project_links: {
+            vietcredit: findSalesLinkForCtv(newCtv, reqOrigin, "vietcredit"),
+            tnex: findSalesLinkForCtv(newCtv, reqOrigin, "tnex"),
+            vpbank: findSalesLinkForCtv(newCtv, reqOrigin, "vpbank")
+          }
+        },
+        active_ctv_count: activeTeamCount + 1,
+        max_ctv: maxCtv,
+        next_suggested_code: computeNextSuggestedAaCode(bridgeState.ctvList)
+      });
+      return;
+    }
+
+    if (tlAction === "shorten" && reqMethod === "POST") {
+      let body;
+      try {
+        body = await readJsonBody(req, 8192);
+      } catch (_e) {
+        sendJson(res, 400, { error: "Dữ liệu rút gọn không hợp lệ." });
+        return;
+      }
+      const ctvRef = typeof body.ctv_ref === "string" ? body.ctv_ref.trim().toLowerCase() : "";
+      const projectKey = typeof body.project_key === "string" ? body.project_key.trim().toLowerCase() : "vietcredit";
+      const teamCtv = (Array.isArray(bridgeState.ctvList) ? bridgeState.ctvList : []).find(
+        (c) => c && String(c.ref || "").toLowerCase() === ctvRef && String(c.teamLeadId || "") === String(tl.id)
+      );
+      if (!teamCtv) {
+        sendJson(res, 403, { error: "CTV này không thuộc quyền quản lý của Team Lead." });
+        return;
+      }
+      const cfg = bridgeState.ctvLinkConfig || {};
+      const viewBase = (typeof cfg.viewBase === "string" && cfg.viewBase.trim() ? cfg.viewBase.trim().replace(/\/+$/, "") : "") || reqOrigin || "";
+      let fullUrl = "";
+      if (projectKey === "dashboard") {
+        if (!teamCtv.view || !viewBase) {
+          sendJson(res, 400, { error: "CTV chưa có link Dashboard hợp lệ." });
+          return;
+        }
+        fullUrl = `${viewBase}/xem/${encodeURIComponent(teamCtv.view)}`;
+      } else {
+        fullUrl = findSalesLinkForCtv(teamCtv, reqOrigin, projectKey);
+      }
+      if (!fullUrl) {
+        sendJson(res, 400, { error: `Dự án ${projectKey} chưa được Admin cấu hình.` });
+        return;
+      }
+      try {
+        const effectiveKey = await resolveEffectiveAccessKey(req);
+        const shortened = await createShortTrackingLink({
+          fullUrl,
+          provider: "auto",
+          subField: normalizeCtvFieldServer(bridgeState.policy && bridgeState.policy.ctvField),
+          subValue: teamCtv.ref,
+          projectKey,
+          accessKey: effectiveKey,
+          forceRefresh: false
+        });
+        if (shortened && shortened.short_url) {
+          const cacheKey = `${teamCtv.ref}|${projectKey}|${fullUrl}`;
+          const nextMap = {
+            ...(bridgeState.ctvShortLinks || {}),
+            [cacheKey]: {
+              shortUrl: shortened.short_url,
+              targetUrl: fullUrl,
+              provider: shortened.provider || "isgd",
+              projectKey,
+              createdAt: new Date().toISOString()
+            }
+          };
+          bridgeState.ctvShortLinks = mergeShortLinksImmutable(bridgeState.ctvShortLinks, nextMap);
+          saveBridgeStateToDisk();
+          if (bridgeState.mode !== "demo" && SUPABASE_URL && SUPABASE_KEY) {
+            saveSettingsToSupabase({
+              mode: bridgeState.mode,
+              policy: bridgeState.policy,
+              ctvLinkConfig: bridgeState.ctvLinkConfig,
+              ctvShortLinks: bridgeState.ctvShortLinks,
+              legacyViews: bridgeState.legacyViews,
+              accessKey: bridgeState.accessKey,
+              ctvList: bridgeState.ctvList,
+              teamLeads: bridgeState.teamLeads
+            }).catch(() => { });
+          }
+        }
+        sendJson(res, 200, shortened);
+      } catch (err) {
+        sendJson(res, err && err.statusCode ? err.statusCode : 502, {
+          error: err && err.message ? err.message : "Không thể rút gọn link lúc này."
+        });
+      }
+      return;
+    }
+
+    sendJson(res, 405, { error: "Phương thức không được hỗ trợ." });
     return;
   }
 
