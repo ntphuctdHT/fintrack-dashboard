@@ -779,11 +779,11 @@ function sanitizeSnapshotLead(l) {
   const rawStatusKey = String(item.statusKey || "pending");
   const isConfirmedInt =
     item.isConfirmed === 1 ||
-    item.isConfirmed === true ||
-    item.is_confirmed === 1 ||
-    item.is_confirmed === true ||
-    rawStatusKey === "confirmed" ||
-    rawStatusKey === "reconciled"
+      item.isConfirmed === true ||
+      item.is_confirmed === 1 ||
+      item.is_confirmed === true ||
+      rawStatusKey === "confirmed" ||
+      rawStatusKey === "reconciled"
       ? 1
       : 0;
   return {
@@ -2963,6 +2963,7 @@ function resolveBrandShortPrefix(projectKey) {
   if (!raw) return "";
   if (raw === "dashboard" || raw === "dasboard") return "Dashboard";
   if (raw === "tnex") return "Tnex";
+  if (raw === "vpbank") return "VPBank";
   if (raw === "vietcredit") return "VietCredit";
   const cleaned = raw.replace(/[^a-z0-9]/gi, "");
   if (!cleaned) return "";
@@ -4210,8 +4211,8 @@ function normalizeServerRawTransaction(raw, idx) {
         : Number(item.billing);
   const isConfInt =
     item.is_confirmed === true ||
-    Number(item.is_confirmed) === 1 ||
-    String(item.is_confirmed).toLowerCase() === "true"
+      Number(item.is_confirmed) === 1 ||
+      String(item.is_confirmed).toLowerCase() === "true"
       ? 1
       : 0;
   return {
@@ -4258,8 +4259,8 @@ function normalizeConversionRowToLead(row) {
   );
   const isConfInt =
     row.is_confirmed === true ||
-    Number(row.is_confirmed) === 1 ||
-    String(row.is_confirmed).toLowerCase() === "true"
+      Number(row.is_confirmed) === 1 ||
+      String(row.is_confirmed).toLowerCase() === "true"
       ? 1
       : 0;
   return {
@@ -4305,10 +4306,12 @@ function resolveServerLeadProjectKey(campaignName) {
   const cfgProjects = (bridgeState.ctvLinkConfig && bridgeState.ctvLinkConfig.projects) || {};
   const vcProj = cfgProjects.vietcredit || {};
   const tnexProj = cfgProjects.tnex || {};
+  const vpProj = cfgProjects.vpbank || {};
   const vcIds = sanitizeCampaignHistoryServer(vcProj.campaignHistory, vcProj.campaign);
   const tnexIds = sanitizeCampaignHistoryServer(tnexProj.campaignHistory, tnexProj.campaign);
+  const vpIds = sanitizeCampaignHistoryServer(vpProj.campaignHistory, vpProj.campaign);
   if (campUpper.includes("TNEX") || tnexIds.some((id) => campUpper.includes(id.toUpperCase()))) return "tnex";
-  if (campUpper.includes("VPBANK") || campUpper.includes("VP BANK")) return "vpbank";
+  if (campUpper.includes("VPBANK") || campUpper.includes("VP BANK") || vpIds.some((id) => campUpper.includes(id.toUpperCase()))) return "vpbank";
   if (
     campUpper.includes("VIETCREDIT") ||
     campUpper.includes("VIET CREDIT") ||
@@ -4652,7 +4655,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
 
   const projectLinks = {};
   const projectsMap = cfg.projects && typeof cfg.projects === "object" ? cfg.projects : {};
-  const allProjectKeys = new Set(["vietcredit", "tnex", ...Object.keys(projectsMap)]);
+  const allProjectKeys = new Set(["vietcredit", "tnex", "vpbank", ...Object.keys(projectsMap)]);
   for (const pKey of allProjectKeys) {
     const pLink = findSalesLinkForCtv(ctv, reqOrigin, pKey);
     if (pLink) {
@@ -5271,9 +5274,9 @@ const server = http.createServer(async (req, res) => {
     let baseLegacyViews = bridgeState.legacyViews || {};
     let existingDbSnapshotLeads =
       (!SUPABASE_URL || !SUPABASE_KEY) &&
-      bridgeState &&
-      bridgeState.mode === "real" &&
-      Array.isArray(bridgeState.syncedLeads)
+        bridgeState &&
+        bridgeState.mode === "real" &&
+        Array.isArray(bridgeState.syncedLeads)
         ? bridgeState.syncedLeads
         : [];
     const skipLeadsSnapshot = Boolean(body.skipLeadsSnapshot);

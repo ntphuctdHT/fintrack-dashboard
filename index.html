@@ -2526,6 +2526,13 @@
       }
     }
 
+    @media (min-width: 1280px) {
+      .project-cards-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: start;
+      }
+    }
+
     @media (min-width: 768px) {
       #ctv-list-container .lead-list {
         display: grid;
@@ -3002,6 +3009,8 @@
               aria-pressed="false">VietCredit</button>
             <button type="button" class="filter-btn filter-btn-project" data-project="tnex"
               aria-pressed="false">TNEX</button>
+            <button type="button" class="filter-btn filter-btn-project" data-project="vpbank"
+              aria-pressed="false">VPBank</button>
             <label class="filter-btn ctv-assign-mode-toggle" id="toggle-ctv-assign-label"
               title="Tích chọn để bật ô gán hoặc đổi CTV trực tiếp trên danh sách đơn">
               <input type="checkbox" id="chk-ctv-assign-mode" />
@@ -3717,6 +3726,63 @@
                       style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
                   </div>
                 </div>
+
+                <!-- THẺ DỰ ÁN 3: VPBANK -->
+                <div id="project-panel-vpbank" class="project-card project-config-subpanel">
+                  <div class="project-card-head">
+                    <h3 class="project-card-title">🏛️ Dự án 3 · VPBank</h3>
+                    <span class="project-status-badge is-pending" id="status-badge-vpbank">Chưa cấu hình</span>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-project-vpbank-link">Link chiến dịch VPBank
+                      (AccessTrade)</label>
+                    <div class="input-row">
+                      <input class="text-input" id="input-project-vpbank-link" type="url" inputmode="url"
+                        autocomplete="off"
+                        placeholder="https://shorten.asia/... hoặc https://go.isclix.com/deep_link/..." />
+                      <button type="button" class="secondary-btn" id="btn-parse-project-vpbank">⚡ Tự tách mã</button>
+                    </div>
+                    <p class="field-hint">Vào pub2.accesstrade.vn → Chiến dịch VPBank → Tạo link rút gọn → Dán vào đây rồi
+                      bấm <strong>Tự tách mã</strong>.</p>
+                  </div>
+
+                  <details class="advanced-details" id="vpbank-base-link-details">
+                    <summary class="advanced-summary">⚙️ Chi tiết link VPBank (Publisher, Campaign, Link đích)</summary>
+                    <div class="advanced-body">
+                      <div class="lead-editor-grid">
+                        <div class="field-group">
+                          <label class="field-label" for="input-project-vpbank-publisher">Mã publisher VPBank</label>
+                          <input class="text-input" id="input-project-vpbank-publisher" type="text" inputmode="numeric"
+                            autocomplete="off" placeholder="Ví dụ: 4876420781540702864" />
+                        </div>
+                        <div class="field-group">
+                          <label class="field-label" for="input-project-vpbank-campaign">Mã chiến dịch VPBank</label>
+                          <input class="text-input" id="input-project-vpbank-campaign" type="text" inputmode="numeric"
+                            autocomplete="off" placeholder="Ví dụ: 7123456789012345678" />
+                        </div>
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="input-project-vpbank-target-url">Link đích sản phẩm VPBank</label>
+                        <input class="text-input" id="input-project-vpbank-target-url" type="url" inputmode="url"
+                          autocomplete="off" placeholder="https://www.vpbank.com.vn" />
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="input-project-vpbank-base-link">Link affiliate gốc VPBank</label>
+                        <input class="text-input" id="input-project-vpbank-base-link" type="url" inputmode="url"
+                          autocomplete="off" placeholder="https://go.isclix.com/deep_link/..." />
+                      </div>
+                    </div>
+                  </details>
+                  <div class="project-save-action-row"
+                    style="margin-top:auto;display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;">
+                    <button type="button" class="primary-btn" id="btn-save-project-vpbank"
+                      style="min-width:190px;padding:10px 16px;">
+                      💾 Lưu cấu hình VPBank
+                    </button>
+                    <span class="project-save-tip" id="save-tip-vpbank"
+                      style="font-size:var(--text-xs);font-weight:600;color:var(--color-success);" hidden></span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -4337,12 +4403,17 @@
         var projectsMap = (state.ctvLinkConfig && state.ctvLinkConfig.projects) || {};
         var vcProj = projectsMap.vietcredit || {};
         var tnexProj = projectsMap.tnex || {};
+        var vpProj = projectsMap.vpbank || {};
         var vcIds = sanitizeCampaignHistoryClient(vcProj.campaignHistory, vcProj.campaign);
         var tnexIds = sanitizeCampaignHistoryClient(tnexProj.campaignHistory, tnexProj.campaign);
+        var vpIds = sanitizeCampaignHistoryClient(vpProj.campaignHistory, vpProj.campaign);
         for (var ti = 0; ti < tnexIds.length; ti++) {
           if (camp.indexOf(tnexIds[ti].toUpperCase()) !== -1) return "tnex";
         }
         if (camp.indexOf("TNEX") !== -1) return "tnex";
+        for (var vpi = 0; vpi < vpIds.length; vpi++) {
+          if (camp.indexOf(vpIds[vpi].toUpperCase()) !== -1) return "vpbank";
+        }
         if (camp.indexOf("VPBANK") !== -1 || camp.indexOf("VP BANK") !== -1) return "vpbank";
         for (var vi = 0; vi < vcIds.length; vi++) {
           if (camp.indexOf(vcIds[vi].toUpperCase()) !== -1) return "vietcredit";
@@ -5939,7 +6010,12 @@
       function buildCtvInviteMessage(ctv, cfg, shortLinksMap, subField) {
         var vcLink = getEffectiveCtvSalesLink(cfg, ctv.ref, shortLinksMap, subField, "vietcredit") || "(Chưa cấu hình)";
         var tnexLink = getEffectiveCtvSalesLink(cfg, ctv.ref, shortLinksMap, subField, "tnex") || "(Chưa cấu hình)";
+        var vpCached = getCachedCtvShortEntry(cfg, ctv.ref, shortLinksMap, subField, "vpbank");
         var viewLink = getEffectiveCtvViewLink(cfg, ctv.view, shortLinksMap);
+        var vpSection = vpCached && vpCached.shortUrl
+          ? "💼 3. Link bán hàng VPBank:\n" + vpCached.shortUrl + "\n\n"
+          : "";
+        var viewStepNum = vpSection ? "4" : "3";
         return (
           "Chào " +
           ctv.name +
@@ -5950,7 +6026,8 @@
           "💼 2. Link bán hàng TNEX (Ngân hàng số MSB):\n" +
           tnexLink +
           "\n\n" +
-          "📊 3. Link xem trạng thái đơn Pub của bạn (chỉ mình bạn xem):\n" +
+          vpSection +
+          "📊 " + viewStepNum + ". Link xem trạng thái đơn Pub của bạn (chỉ mình bạn xem):\n" +
           viewLink +
           "\n\n" +
           "Lưu ý: Dùng đúng link của mình để được ghi nhận đơn, không chia sẻ link xem báo cáo cho người khác."
@@ -8897,6 +8974,12 @@
         var tnexTargetEl = document.getElementById("input-project-tnex-target-url");
         var tnexBaseLinkEl = document.getElementById("input-project-tnex-base-link");
 
+        var vpLinkInput = document.getElementById("input-project-vpbank-link");
+        var vpPubEl = document.getElementById("input-project-vpbank-publisher");
+        var vpCampEl = document.getElementById("input-project-vpbank-campaign");
+        var vpTargetEl = document.getElementById("input-project-vpbank-target-url");
+        var vpBaseLinkEl = document.getElementById("input-project-vpbank-base-link");
+
         var vcPub = pubEl ? pubEl.value.trim() : "";
         var vcCamp = campEl ? campEl.value.trim() : "";
         var vcTarget = targetEl ? targetEl.value.trim() : "";
@@ -8908,6 +8991,12 @@
         var tnexTarget = tnexTargetEl ? tnexTargetEl.value.trim() : "";
         var tnexBase = tnexBaseLinkEl ? tnexBaseLinkEl.value.trim() : "";
         var tnexSample = tnexLinkInput ? tnexLinkInput.value.trim() : "";
+
+        var vpPub = vpPubEl ? vpPubEl.value.trim() : "";
+        var vpCamp = vpCampEl ? vpCampEl.value.trim() : "";
+        var vpTarget = vpTargetEl ? vpTargetEl.value.trim() : "";
+        var vpBase = vpBaseLinkEl ? vpBaseLinkEl.value.trim() : "";
+        var vpSample = vpLinkInput ? vpLinkInput.value.trim() : "";
 
         var existingProjects = (state.ctvLinkConfig && state.ctvLinkConfig.projects) || {};
         var projects = Object.assign({}, existingProjects, {
@@ -8945,6 +9034,24 @@
             targetUrl: tnexTarget,
             baseSalesLink: tnexBase,
             sampleLink: tnexSample || (existingProjects.tnex && existingProjects.tnex.sampleLink) || "",
+            enabled: true
+          },
+          vpbank: {
+            id: "vpbank",
+            name: "VPBank - Ngân hàng TMCP Việt Nam Thịnh Vượng",
+            tag: "Ngân hàng",
+            desc: "Chiến dịch tài chính & vay tiêu dùng VPBank.",
+            publisher: vpPub,
+            campaign: vpCamp,
+            campaignHistory: sanitizeCampaignHistoryClient(
+              ((existingProjects.vpbank && existingProjects.vpbank.campaignHistory) || []).concat(
+                existingProjects.vpbank && existingProjects.vpbank.campaign ? [existingProjects.vpbank.campaign] : []
+              ),
+              vpCamp
+            ),
+            targetUrl: vpTarget,
+            baseSalesLink: vpBase,
+            sampleLink: vpSample || (existingProjects.vpbank && existingProjects.vpbank.sampleLink) || "",
             enabled: true
           }
         });
@@ -9052,18 +9159,28 @@
         var tnexTargetEl = document.getElementById("input-project-tnex-target-url");
         var tnexBaseLinkEl = document.getElementById("input-project-tnex-base-link");
         var tnexDetailsEl = document.getElementById("tnex-base-link-details");
+        var vpPubEl = document.getElementById("input-project-vpbank-publisher");
+        var vpCampEl = document.getElementById("input-project-vpbank-campaign");
+        var vpTargetEl = document.getElementById("input-project-vpbank-target-url");
+        var vpBaseLinkEl = document.getElementById("input-project-vpbank-base-link");
+        var vpDetailsEl = document.getElementById("vpbank-base-link-details");
         var sampleLinkInput = document.getElementById("input-ctv-sample-link");
         var tnexLinkInput = document.getElementById("input-project-tnex-link");
+        var vpLinkInput = document.getElementById("input-project-vpbank-link");
 
         var projects = (state.ctvLinkConfig && state.ctvLinkConfig.projects) || {};
         var vcProj = projects.vietcredit || {};
         var tnexProj = projects.tnex || {};
+        var vpProj = projects.vpbank || {};
 
         if (sampleLinkInput && document.activeElement !== sampleLinkInput && vcProj.sampleLink) {
           sampleLinkInput.value = vcProj.sampleLink;
         }
         if (tnexLinkInput && document.activeElement !== tnexLinkInput && tnexProj.sampleLink) {
           tnexLinkInput.value = tnexProj.sampleLink;
+        }
+        if (vpLinkInput && document.activeElement !== vpLinkInput && vpProj.sampleLink) {
+          vpLinkInput.value = vpProj.sampleLink;
         }
 
         if (pubEl && document.activeElement !== pubEl) {
@@ -9092,6 +9209,19 @@
           tnexBaseLinkEl.value = tnexProj.baseSalesLink || "";
         }
 
+        if (vpPubEl && document.activeElement !== vpPubEl) {
+          vpPubEl.value = vpProj.publisher || "";
+        }
+        if (vpCampEl && document.activeElement !== vpCampEl) {
+          vpCampEl.value = vpProj.campaign || "";
+        }
+        if (vpTargetEl && document.activeElement !== vpTargetEl) {
+          vpTargetEl.value = vpProj.targetUrl || "";
+        }
+        if (vpBaseLinkEl && document.activeElement !== vpBaseLinkEl) {
+          vpBaseLinkEl.value = vpProj.baseSalesLink || "";
+        }
+
         if (viewBaseEl && document.activeElement !== viewBaseEl) {
           viewBaseEl.value = state.ctvLinkConfig.viewBase || "";
         }
@@ -9107,6 +9237,9 @@
         if (tnexDetailsEl && (tnexProj.publisher || tnexProj.campaign || tnexProj.baseSalesLink)) {
           tnexDetailsEl.open = true;
         }
+        if (vpDetailsEl && (vpProj.publisher || vpProj.campaign || vpProj.baseSalesLink)) {
+          vpDetailsEl.open = true;
+        }
         renderCtvLinkPreviewAndStatus(state.ctvLinkConfig);
         refreshProjectCardStatusBadges();
       }
@@ -9114,6 +9247,7 @@
       function refreshProjectCardStatusBadges() {
         var vcBadge = document.getElementById("status-badge-vietcredit");
         var tnexBadge = document.getElementById("status-badge-tnex");
+        var vpBadge = document.getElementById("status-badge-vpbank");
         var hasVc = Boolean(
           ((document.getElementById("input-ctv-base-link") || {}).value || "").trim() ||
           (((document.getElementById("input-ctv-publisher") || {}).value || "").trim() &&
@@ -9124,6 +9258,11 @@
           (((document.getElementById("input-project-tnex-publisher") || {}).value || "").trim() &&
             ((document.getElementById("input-project-tnex-campaign") || {}).value || "").trim())
         );
+        var hasVp = Boolean(
+          ((document.getElementById("input-project-vpbank-base-link") || {}).value || "").trim() ||
+          (((document.getElementById("input-project-vpbank-publisher") || {}).value || "").trim() &&
+            ((document.getElementById("input-project-vpbank-campaign") || {}).value || "").trim())
+        );
         if (vcBadge) {
           vcBadge.textContent = hasVc ? "✔ Đã cấu hình" : "Chưa cấu hình";
           vcBadge.className = "project-status-badge " + (hasVc ? "is-ready" : "is-pending");
@@ -9131,6 +9270,10 @@
         if (tnexBadge) {
           tnexBadge.textContent = hasTnex ? "✔ Đã cấu hình" : "Chưa cấu hình";
           tnexBadge.className = "project-status-badge " + (hasTnex ? "is-ready" : "is-pending");
+        }
+        if (vpBadge) {
+          vpBadge.textContent = hasVp ? "✔ Đã cấu hình" : "Chưa cấu hình";
+          vpBadge.className = "project-status-badge " + (hasVp ? "is-ready" : "is-pending");
         }
       }
 
@@ -9294,7 +9437,8 @@
 
             var previewProjects = [
               { key: "vietcredit", label: "VietCredit" },
-              { key: "tnex", label: "TNEX (MSB)" }
+              { key: "tnex", label: "TNEX (MSB)" },
+              { key: "vpbank", label: "VPBank" }
             ];
             for (var pp = 0; pp < previewProjects.length; pp++) {
               var pMeta = previewProjects[pp];
@@ -9408,6 +9552,13 @@
               '<button type="button" class="secondary-btn" data-ctv-action="copy-project-sales" data-project-key="tnex" data-ctv-id="' +
               escapeHtml(ctv.id) +
               '">📋 Copy link TNEX (MSB)</button>' +
+              '<button type="button" class="secondary-btn" data-ctv-action="copy-project-sales" data-project-key="vpbank" data-ctv-id="' +
+              escapeHtml(ctv.id) +
+              '">' +
+              (getCachedCtvShortEntry(state.ctvLinkConfig, ctv.ref, state.ctvShortLinks, subFieldName, "vpbank")
+                ? "📋 Copy link VPBank"
+                : "✨ Tạo & chép link VPBank") +
+              "</button>" +
               '<button type="button" class="secondary-btn" data-ctv-action="copy-sales" data-ctv-id="' +
               escapeHtml(ctv.id) +
               '"' +
@@ -9964,11 +10115,12 @@
 
         function applyParsedAccessTradeResult(parsed, projectKey) {
           var isTnex = projectKey === "tnex";
-          var pubEl = document.getElementById(isTnex ? "input-project-tnex-publisher" : "input-ctv-publisher");
-          var campEl = document.getElementById(isTnex ? "input-project-tnex-campaign" : "input-ctv-campaign");
-          var targetEl = document.getElementById(isTnex ? "input-project-tnex-target-url" : "input-ctv-target-url");
-          var baseLinkEl = document.getElementById(isTnex ? "input-project-tnex-base-link" : "input-ctv-base-link");
-          var baseDetailsEl = document.getElementById(isTnex ? "tnex-base-link-details" : "ctv-base-link-details");
+          var isVpbank = projectKey === "vpbank";
+          var pubEl = document.getElementById(isTnex ? "input-project-tnex-publisher" : isVpbank ? "input-project-vpbank-publisher" : "input-ctv-publisher");
+          var campEl = document.getElementById(isTnex ? "input-project-tnex-campaign" : isVpbank ? "input-project-vpbank-campaign" : "input-ctv-campaign");
+          var targetEl = document.getElementById(isTnex ? "input-project-tnex-target-url" : isVpbank ? "input-project-vpbank-target-url" : "input-ctv-target-url");
+          var baseLinkEl = document.getElementById(isTnex ? "input-project-tnex-base-link" : isVpbank ? "input-project-vpbank-base-link" : "input-ctv-base-link");
+          var baseDetailsEl = document.getElementById(isTnex ? "tnex-base-link-details" : isVpbank ? "vpbank-base-link-details" : "ctv-base-link-details");
 
           if (pubEl) pubEl.value = parsed.publisher || "";
           if (campEl) campEl.value = parsed.campaign || "";
@@ -10130,9 +10282,67 @@
           });
         }
 
-        // Cập nhật trạng thái cấu hình trực quan trên từng thẻ dự án (VietCredit / TNEX)
+        // Tự tách mã chiến dịch VPBank
+        var parseVpbankBtn = document.getElementById("btn-parse-project-vpbank");
+        var vpbankLinkInput = document.getElementById("input-project-vpbank-link");
+        async function handleParseVpbankLink() {
+          var rawVal = vpbankLinkInput ? vpbankLinkInput.value.trim() : "";
+          if (!rawVal) {
+            showToast("warning", "Vui lòng dán link chiến dịch VPBank vào ô.");
+            return;
+          }
+          var parsed = parseAccessTradeLink(rawVal);
+          if (!parsed.ok && parsed.isShortener && parsed.canAutoResolve) {
+            var resolveEndpoint;
+            try {
+              resolveEndpoint = buildResolveShortLinkEndpoint(state.serverUrl);
+            } catch (epErr) {
+              showToast("warning", epErr && epErr.message ? epErr.message : parsed.error);
+              return;
+            }
+            if (parseVpbankBtn) parseVpbankBtn.disabled = true;
+            try {
+              var resolveResp = await adminFetch(resolveEndpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ url: rawVal })
+              });
+              var resolvePayload = await resolveResp.json().catch(function () { return null; });
+              if (resolveResp.ok && resolvePayload && resolvePayload.resolved_url) {
+                parsed = parseAccessTradeLink(resolvePayload.resolved_url);
+              }
+            } catch (_ignoreErr) {
+            } finally {
+              if (parseVpbankBtn) parseVpbankBtn.disabled = false;
+            }
+          }
+          if (parsed && (parsed.publisher || parsed.campaign || parsed.baseSalesLink)) {
+            applyParsedAccessTradeResult(parsed, "vpbank");
+            showToast("success", "Đã tách mã chiến dịch VPBank thành công.");
+          } else {
+            showToast("error", "Không thể tách mã từ link VPBank này.");
+          }
+        }
+        if (parseVpbankBtn) {
+          parseVpbankBtn.addEventListener("click", handleParseVpbankLink);
+        }
+        if (vpbankLinkInput) {
+          vpbankLinkInput.addEventListener("paste", function () {
+            window.setTimeout(function () {
+              if (vpbankLinkInput.value && vpbankLinkInput.value.trim()) {
+                handleParseVpbankLink();
+              }
+            }, 0);
+          });
+        }
+
+        // Cập nhật trạng thái cấu hình trực quan trên từng thẻ dự án (VietCredit / TNEX / VPBank)
         refreshProjectCardStatusBadges();
-        ["input-ctv-base-link", "input-ctv-publisher", "input-ctv-campaign", "input-project-tnex-base-link", "input-project-tnex-publisher", "input-project-tnex-campaign"].forEach(function (fid) {
+        [
+          "input-ctv-base-link", "input-ctv-publisher", "input-ctv-campaign",
+          "input-project-tnex-base-link", "input-project-tnex-publisher", "input-project-tnex-campaign",
+          "input-project-vpbank-base-link", "input-project-vpbank-publisher", "input-project-vpbank-campaign"
+        ].forEach(function (fid) {
           var fel = document.getElementById(fid);
           if (fel) fel.addEventListener("input", refreshProjectCardStatusBadges);
         });
@@ -10204,6 +10414,41 @@
               setTimeout(function () { tip.hidden = true; }, 3500);
             }
             showToast("success", synced ? "Đã lưu & đồng bộ cấu hình TNEX lên Cloud." : "Đã lưu cấu hình TNEX trên trình duyệt.");
+          });
+        }
+
+        // Nút Lưu riêng cho dự án VPBank
+        var saveVpbankBtn = document.getElementById("btn-save-project-vpbank");
+        if (saveVpbankBtn) {
+          saveVpbankBtn.addEventListener("click", async function () {
+            var vpLinkVal = vpbankLinkInput ? vpbankLinkInput.value.trim() : "";
+            var vpPubVal = (document.getElementById("input-project-vpbank-publisher") || {}).value || "";
+            var vpCampVal = (document.getElementById("input-project-vpbank-campaign") || {}).value || "";
+            var vpBaseVal = (document.getElementById("input-project-vpbank-base-link") || {}).value || "";
+            if (vpLinkVal && !vpBaseVal.trim() && (!vpPubVal.trim() || !vpCampVal.trim())) {
+              await handleParseVpbankLink();
+            }
+            var nextCfg = readCtvLinkConfigFromInputs();
+            var vp = (nextCfg.projects && nextCfg.projects.vpbank) || {};
+            var hasVal = Boolean(vp.baseSalesLink || (vp.publisher && vp.campaign && vp.targetUrl));
+            if (!hasVal) {
+              showToast("warning", "Vui lòng nhập link hoặc điền Mã publisher, Chiến dịch và Link đích cho VPBank.");
+              return;
+            }
+            state.ctvLinkConfig = mergeClientCtvLinkConfig(state.ctvLinkConfig, nextCfg, true);
+            saveCtvLinkConfigToStorage();
+            renderCtvLinkConfigInputs();
+            renderCtvListOnly();
+            saveVpbankBtn.disabled = true;
+            var synced = await syncCtvBridgeToServer();
+            saveVpbankBtn.disabled = false;
+            var tip = document.getElementById("save-tip-vpbank");
+            if (tip) {
+              tip.textContent = synced ? "✔ Đã lưu cấu hình VPBank & đồng bộ Cloud!" : "✔ Đã lưu trên máy (chờ đồng bộ Cloud)!";
+              tip.hidden = false;
+              setTimeout(function () { tip.hidden = true; }, 3500);
+            }
+            showToast("success", synced ? "Đã lưu & đồng bộ cấu hình VPBank lên Cloud." : "Đã lưu cấu hình VPBank trên trình duyệt.");
           });
         }
 
@@ -10391,7 +10636,8 @@
           var effectiveCfg = (pKey && pKey !== "vietcredit") ? pCfg : (pCfg || cfg || {});
           var fullSalesLink = getOutboundTrackingBaseLink(cfg, ref, subField, pKey);
           if (!fullSalesLink) {
-            throw new Error("Chưa cấu hình link cho dự án " + (pKey === "tnex" ? "TNEX (MSB)" : "VietCredit") + ".");
+            var projDisplayName = pKey === "tnex" ? "TNEX (MSB)" : pKey === "vpbank" ? "VPBank" : "VietCredit";
+            throw new Error("Chưa cấu hình link cho dự án " + projDisplayName + ".");
           }
           var cacheKey = buildShortLinkCacheKey(cfg.salesLinkMode, fullSalesLink);
           return callShortenApiAndCache(cacheKey, fullSalesLink, {
@@ -10843,7 +11089,7 @@
                 var subFieldName = normalizeCtvField(state.ctvField);
                 if (action === "copy-project-sales") {
                   var targetProjKeyCheck = String(actionBtn.getAttribute("data-project-key") || "vietcredit").trim().toLowerCase();
-                  var targetProjNameCheck = targetProjKeyCheck === "tnex" ? "TNEX (MSB)" : "VietCredit";
+                  var targetProjNameCheck = targetProjKeyCheck === "tnex" ? "TNEX (MSB)" : targetProjKeyCheck === "vpbank" ? "VPBank" : "VietCredit";
                   var checkProjRaw = getOutboundTrackingBaseLink(state.ctvLinkConfig, targetCtv.ref, subFieldName, targetProjKeyCheck);
                   if (!checkProjRaw) {
                     var projErrMsg = "Chưa cấu hình link cho dự án " + targetProjNameCheck + ". Hãy vào Cấu hình link chiến dịch và bấm Lưu cấu hình " + targetProjNameCheck + ".";
@@ -10956,7 +11202,7 @@
 
                 if (action === "copy-project-sales") {
                   var pKey = String(actionBtn.getAttribute("data-project-key") || "vietcredit").trim().toLowerCase();
-                  var pName = pKey === "tnex" ? "TNEX (MSB)" : "VietCredit";
+                  var pName = pKey === "tnex" ? "TNEX (MSB)" : pKey === "vpbank" ? "VPBank" : "VietCredit";
                   try {
                     var pShortRes = await ensureShortForProjectKey(pKey, false);
                     if (!pShortRes.configured) {

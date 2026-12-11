@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
-test("Multi-project link isolation: VietCredit and TNEX are cleanly separated, synchronized, and tracked per CTV ref", async () => {
+test("Multi-project link isolation: VietCredit, TNEX, and VPBank are cleanly separated, synchronized, and tracked per CTV ref", async () => {
   const child = spawn(process.execPath, ["server.js"], {
     env: {
       ...process.env,
@@ -63,6 +65,14 @@ test("Multi-project link isolation: VietCredit and TNEX are cleanly separated, s
               campaign: "54930219483012948",
               targetUrl: "https://www.tnex.com.vn/",
               enabled: true
+            },
+            vpbank: {
+              id: "vpbank",
+              name: "VPBank - Ngân hàng TMCP Việt Nam Thịnh Vượng",
+              publisher: "4608706208340350795",
+              campaign: "7123456789012345678",
+              targetUrl: "https://vpb.vpbank.com.vn/",
+              enabled: true
             }
           }
         },
@@ -85,12 +95,17 @@ test("Multi-project link isolation: VietCredit and TNEX are cleanly separated, s
 
     const vcLink = viewData.project_links.vietcredit;
     const tnexLink = viewData.project_links.tnex;
+    const vpbankLink = viewData.project_links.vpbank;
     assert.ok(vcLink, "VietCredit link must be present");
     assert.ok(tnexLink, "TNEX link must be present");
+    assert.ok(vpbankLink, "VPBank link must be present");
     assert.notEqual(vcLink, tnexLink, "VietCredit and TNEX links must be distinct!");
+    assert.notEqual(vpbankLink, vcLink, "VPBank and VietCredit links must be distinct!");
+    assert.notEqual(vpbankLink, tnexLink, "VPBank and TNEX links must be distinct!");
 
     assert.equal(vcLink, `http://127.0.0.1:${serverPort}/l/${testRef}`);
     assert.equal(tnexLink, `http://127.0.0.1:${serverPort}/l/${testRef}/tnex`);
+    assert.equal(vpbankLink, `http://127.0.0.1:${serverPort}/l/${testRef}/vpbank`);
 
     // 3. Test redirection: VietCredit link redirects to VietCredit deep link
     const vcRedirRes = await fetch(vcLink, { redirect: "manual" });
@@ -108,11 +123,21 @@ test("Multi-project link isolation: VietCredit and TNEX are cleanly separated, s
     assert.ok(tnexTarget.includes(`sub2=${testRef}`), "TNEX target must contain CTV sub2 ref");
     assert.equal(tnexTarget.includes("6997817930567730686"), false, "TNEX target must NOT contain VietCredit campaign ID!");
 
-    // 5. Test click tracking: Both clicks were counted under testRef
+    // 4b. Test redirection: VPBank link redirects to VPBank deep link with utm_content=vpbank
+    const vpbankRedirRes = await fetch(vpbankLink, { redirect: "manual" });
+    assert.equal(vpbankRedirRes.status, 302);
+    const vpbankTarget = vpbankRedirRes.headers.get("location");
+    assert.ok(vpbankTarget.includes("7123456789012345678"), "VPBank target must contain VPBank campaign ID");
+    assert.ok(vpbankTarget.includes(`sub2=${testRef}`), "VPBank target must contain CTV sub2 ref");
+    assert.ok(vpbankTarget.includes("utm_content=vpbank"), "VPBank target must tag utm_content=vpbank");
+    assert.equal(vpbankTarget.includes("6997817930567730686"), false, "VPBank target must NOT contain VietCredit campaign ID!");
+    assert.equal(vpbankTarget.includes("54930219483012948"), false, "VPBank target must NOT contain TNEX campaign ID!");
+
+    // 5. Test click tracking: All three clicks were counted under testRef
     const clicksRes = await fetch(`http://127.0.0.1:${serverPort}/api/ctv-clicks`);
     assert.equal(clicksRes.status, 200);
     const clicksData = await clicksRes.json();
-    assert.equal(clicksData.clicksByRef[testRef].total, 2);
+    assert.equal(clicksData.clicksByRef[testRef].total, 3);
 
     // 6. Test TNEX persistence guard: Even if a subsequent sync sends empty projects ({}), TNEX stays intact
     const partialSyncRes = await fetch(`http://127.0.0.1:${serverPort}/api/ctv-bridge/sync`, {
@@ -138,12 +163,35 @@ test("Multi-project link isolation: VietCredit and TNEX are cleanly separated, s
     assert.equal(viewAfterPartialRes.status, 200);
     const viewAfterPartial = await viewAfterPartialRes.json();
     assert.equal(viewAfterPartial.project_links.tnex, tnexLink, "TNEX project link must survive partial/empty projects sync!");
+    assert.equal(viewAfterPartial.project_links.vpbank, vpbankLink, "VPBank project link must survive partial/empty projects sync!");
 
     const tnexRedirAfterRes = await fetch(tnexLink, { redirect: "manual" });
     assert.equal(tnexRedirAfterRes.status, 302);
     assert.ok(tnexRedirAfterRes.headers.get("location").includes("54930219483012948"), "TNEX redirect must still resolve TNEX campaign!");
 
+    const vpbankRedirAfterRes = await fetch(vpbankLink, { redirect: "manual" });
+    assert.equal(vpbankRedirAfterRes.status, 302);
+    assert.ok(vpbankRedirAfterRes.headers.get("location").includes("7123456789012345678"), "VPBank redirect must still resolve VPBank campaign!");
+
   } finally {
     child.kill();
   }
+});
+
+test("VPBank UI wiring: 3-column PC grid, campaign card, orders filter, and strictly on-demand CTV link creation", () => {
+  const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+  assert.ok(html.includes("@media (min-width: 1280px)"), "Wide PC 3-column media query must exist");
+  assert.ok(html.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "3-column project cards grid must exist");
+  assert.ok(html.includes('id="project-panel-vpbank"'), "VPBank campaign config card must exist");
+  assert.ok(html.includes('id="btn-save-project-vpbank"'), "VPBank save button must exist");
+  assert.ok(html.includes('data-project="vpbank"'), "VPBank order filter button must exist");
+  assert.ok(html.includes('data-ctv-action="copy-project-sales" data-project-key="vpbank"'), "On-demand VPBank CTV action button must exist");
+
+  const ensureMatch = html.match(/async function ensureMissingShortLinksForCtv[\s\S]*?return createdAny;\s*\n\s*\}/);
+  assert.ok(ensureMatch, "ensureMissingShortLinksForCtv must exist");
+  assert.equal(
+    ensureMatch[0].includes('"vpbank"'),
+    false,
+    "ensureMissingShortLinksForCtv must NOT auto-generate VPBank links (must stay on-demand)"
+  );
 });
