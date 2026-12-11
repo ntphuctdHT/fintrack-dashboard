@@ -9836,10 +9836,10 @@
               '">📋 Copy link TNEX (MSB)</button>' +
               '<button type="button" class="secondary-btn" data-ctv-action="copy-project-sales" data-project-key="vpbank" data-ctv-id="' +
               escapeHtml(ctv.id) +
-              '">' +
+              '" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;border-color:#9ad8d2;color:#0f5c55;">' +
               (getCachedCtvShortEntry(state.ctvLinkConfig, ctv.ref, state.ctvShortLinks, subFieldName, "vpbank")
-                ? "📋 Copy link VPBank"
-                : "✨ Tạo & chép link VPBank") +
+                ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy VPBank</span>'
+                : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M12 13v5"/><path d="M9.5 15.5h5"/></svg><span>Tạo VPBank</span>') +
               "</button>" +
               '<button type="button" class="secondary-btn" data-ctv-action="copy-sales" data-ctv-id="' +
               escapeHtml(ctv.id) +
@@ -9930,6 +9930,55 @@
         }
       }
 
+      function getCachedTeamLeadShortUrl(tl, fullTlUrl) {
+        if (!tl || !tl.viewCode || !state.ctvShortLinks || typeof state.ctvShortLinks !== "object") return "";
+        var exactKey = "tl|" + tl.id + "|" + String(fullTlUrl || "");
+        if (state.ctvShortLinks[exactKey] && state.ctvShortLinks[exactKey].shortUrl) {
+          return state.ctvShortLinks[exactKey].shortUrl;
+        }
+        var keys = Object.keys(state.ctvShortLinks);
+        for (var i = 0; i < keys.length; i++) {
+          var ent = state.ctvShortLinks[keys[i]];
+          if (ent && ent.shortUrl && typeof ent.targetUrl === "string" && ent.targetUrl.indexOf("/tl/" + tl.viewCode) !== -1) {
+            return ent.shortUrl;
+          }
+        }
+        return "";
+      }
+
+      async function requestShortTeamLeadLink(tl, fullTlUrl) {
+        if (!tl || !fullTlUrl) return "";
+        var existing = getCachedTeamLeadShortUrl(tl, fullTlUrl);
+        if (existing) return existing;
+        var base = state.serverUrl ? state.serverUrl.replace(/\/+$/, "") : (window.location && window.location.origin ? window.location.origin : "");
+        var res = await adminFetch(base + "/api/shorten-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            full_url: fullTlUrl,
+            provider: "auto",
+            project_key: "teamlead",
+            sub_value: tl.code || tl.id
+          })
+        });
+        var data = res ? await res.json().catch(function () { return {}; }) : {};
+        if (!res || !res.ok || !data.short_url) {
+          throw new Error((data && data.error) || "Không thể rút gọn link cổng Team Lead lúc này.");
+        }
+        var cacheKey = "tl|" + tl.id + "|" + fullTlUrl;
+        state.ctvShortLinks = Object.assign({}, state.ctvShortLinks || {});
+        state.ctvShortLinks[cacheKey] = {
+          shortUrl: data.short_url,
+          targetUrl: fullTlUrl,
+          provider: data.provider || "isgd",
+          projectKey: "teamlead",
+          createdAt: new Date().toISOString()
+        };
+        saveCtvShortLinksToStorage();
+        syncCtvBridgeToServer().catch(function () {});
+        return data.short_url;
+      }
+
       function renderTeamLeadsPanel() {
         var container = document.getElementById("teamlead-list-container");
         if (!container) return;
@@ -9950,6 +9999,7 @@
           }).length;
           var maxCtv = Number(tl.maxCtv) > 0 ? Number(tl.maxCtv) : 15;
           var tlUrl = tl.viewCode && baseOrigin ? (baseOrigin.replace(/\/+$/, "") + "/tl/" + encodeURIComponent(tl.viewCode)) : "";
+          var tlShortUrl = getCachedTeamLeadShortUrl(tl, tlUrl);
           html +=
             '<div class="project-config-card" style="display:flex;flex-direction:column;gap:10px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
@@ -9962,16 +10012,16 @@
                 "👥 CTV đang hoạt động: <strong>" + activeCtvs + " / " + maxCtv + "</strong> (Tổng: " + totalCtvs + ") · " +
                 (tl.hasPassword ? "🔒 Đã đặt mật khẩu" : "⚠ Chưa có mật khẩu") +
               "</div>" +
-              (tlUrl
-                ? '<div class="ctv-preview-url" style="margin:0;word-break:break-all;">' + escapeHtml(tlUrl) + "</div>"
-                : "") +
+              (tlShortUrl
+                ? '<div class="ctv-short-sales-box" style="margin:0;"><span class="ctv-code-mono ctv-short-sales-url">' + escapeHtml(tlShortUrl) + "</span></div>"
+                : '<div class="field-hint" style="margin:0;">🔗 Link rút gọn cổng TL sẽ được tự động tạo khi bấm sao chép.</div>') +
               '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">' +
                 '<input type="checkbox" data-tl-toggle-create="' + escapeHtml(tl.id) + '"' + (tl.canCreateCtv ? " checked" : "") + " />" +
                 "<span>Cho phép tự tạo CTV mới (tối đa " + maxCtv + ")</span>" +
               "</label>" +
               '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                (tlUrl ? '<button type="button" class="secondary-btn" data-tl-action="copy-url" data-tl-url="' + escapeHtml(tlUrl) + '" data-tl-id="' + escapeHtml(tl.id) + '">📋 Copy link cổng TL</button>' : "") +
-                (tlUrl ? '<a class="secondary-btn" href="' + escapeHtml(tlUrl) + '" target="_blank" rel="noopener">↗ Mở cổng TL</a>' : "") +
+                (tlUrl ? '<button type="button" class="secondary-btn" data-tl-action="copy-url" data-tl-url="' + escapeHtml(tlUrl) + '" data-tl-id="' + escapeHtml(tl.id) + '">' + (tlShortUrl ? "📋 Copy link rút gọn" : "🔗 Tạo & copy link rút gọn") + "</button>" : "") +
+                (tlUrl ? '<a class="secondary-btn" href="' + escapeHtml(tlShortUrl || tlUrl) + '" target="_blank" rel="noopener">↗ Mở cổng TL</a>' : "") +
                 '<button type="button" class="secondary-btn" data-tl-action="toggle-active" data-tl-id="' + escapeHtml(tl.id) + '">' +
                   (tl.active !== false ? "🔒 Tạm khoá" : "🔓 Mở khoá") +
                 "</button>" +
@@ -11372,9 +11422,17 @@
             var target = (state.teamLeads || []).find(function (t) { return t && t.id === tlId; });
             if (action === "copy-url") {
               var u = btn.getAttribute("data-tl-url") || "";
-              if (u) {
-                await copyTextToClipboard(u);
-                showToast("success", "Đã sao chép link cổng Team Lead!");
+              if (!u || !target) return;
+              btn.disabled = true;
+              try {
+                var shortTlUrl = await requestShortTeamLeadLink(target, u);
+                await copyTextToClipboard(shortTlUrl);
+                renderTeamLeadsPanel();
+                showToast("success", "Đã sao chép link rút gọn cổng Team Lead!");
+              } catch (shortErr) {
+                showToast("error", shortErr && shortErr.message ? shortErr.message : "Không thể tạo link rút gọn cổng Team Lead.");
+              } finally {
+                btn.disabled = false;
               }
               return;
             }

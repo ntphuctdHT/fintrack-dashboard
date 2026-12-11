@@ -111,11 +111,13 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
     assert.equal(tl1.passwordHash, undefined, "passwordHash must never be leaked to client");
     assert.ok(tl2 && tl2.viewCode && tl2.hasPassword === true);
 
-    // 3. Portal HTML served at /tl/:code
+    // 3. Portal HTML served at /tl/:code with updated legal note & VPBank label
     const htmlRes = await fetch(`${base}/tl/${tl1.viewCode}`);
     assert.equal(htmlRes.status, 200);
     const htmlText = await htmlRes.text();
     assert.ok(htmlText.includes("tl-login-gate"));
+    assert.ok(htmlText.includes("không thu thập dữ liệu cá nhân khách hàng và không phải tổ chức tín dụng hay bên cho vay"));
+    assert.ok(htmlText.includes("Tạo VPBank"));
 
     // 4. Password gate: wrong password -> 401, right password -> 200
     const badLogin = await fetch(`${base}/api/tl/${tl1.viewCode}/login`, {
@@ -140,6 +142,9 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
     const tl1Data = await tl1DataRes.json();
     assert.equal(tl1Data.ctvs.length, 1);
     assert.equal(tl1Data.ctvs[0].name, "AA001");
+    assert.equal(tl1Data.ctvs[0].view_link, undefined, "Raw CTV dashboard URL must not be exposed on TL portal");
+    assert.equal(tl1Data.ctvs[0].has_dashboard, true);
+    assert.equal(tl1Data.ctvs[0].view_short_url, "");
     assert.equal(tl1Data.orders.length, 1, "TL01 must only see TL01 orders");
     const o1 = tl1Data.orders[0];
     assert.equal(o1.ctv_name, "AA001");

@@ -3248,6 +3248,7 @@ function resolveBrandShortPrefix(projectKey) {
   const raw = String(projectKey || "").trim().toLowerCase();
   if (!raw) return "";
   if (raw === "dashboard" || raw === "dasboard") return "Dashboard";
+  if (raw === "teamlead") return "TeamLead";
   if (raw === "tnex") return "Tnex";
   if (raw === "vpbank") return "VPBank";
   if (raw === "vietcredit") return "VietCredit";
@@ -5317,7 +5318,8 @@ async function buildTeamLeadViewPayload(tl, reqOrigin) {
       cancelled_orders: st.cancelled_orders,
       ctv_commission: st.ctv_commission,
       tl_commission: st.tl_commission,
-      view_link: findCachedShort("dashboard") || dashUrl,
+      has_dashboard: Boolean(dashUrl),
+      view_short_url: findCachedShort("dashboard") || "",
       project_links: {
         vietcredit: findCachedShort("vietcredit") || vcLink,
         tnex: findCachedShort("tnex") || tnexLink,
@@ -6265,7 +6267,8 @@ const server = http.createServer(async (req, res) => {
           name: newCtv.name,
           ref: newCtv.ref,
           active: true,
-          view_link: viewBase ? `${viewBase}/xem/${encodeURIComponent(newCtv.view)}` : "",
+          has_dashboard: Boolean(newCtv.view && viewBase),
+          view_short_url: "",
           project_links: {
             vietcredit: findSalesLinkForCtv(newCtv, reqOrigin, "vietcredit"),
             tnex: findSalesLinkForCtv(newCtv, reqOrigin, "tnex"),

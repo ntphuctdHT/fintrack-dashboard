@@ -477,7 +477,7 @@
       </section>
 
       <div class="note-box">
-        <b>Lưu ý:</b> Bảng theo dõi nội bộ dành riêng cho Team Lead. Số liệu được đồng bộ trực tiếp từ hệ thống Publisher; chính sách chia hoa hồng do Admin quản lý tập trung.
+        <b>Lưu ý:</b> Bảng theo dõi nội bộ dành riêng cho Team Lead đối soát số liệu hồ sơ và quản lý đội ngũ CTV tiếp thị liên kết. Trang chỉ phục vụ vận hành nội bộ, không thu thập dữ liệu cá nhân khách hàng và không phải tổ chức tín dụng hay bên cho vay.
       </div>
     </main>
   </div>
@@ -719,14 +719,33 @@
           grid.innerHTML = '<div class="muted" style="padding:18px;text-align:center;">Team chưa có CTV nào.</div>';
           return;
         }
+        var vpCreateIconSvg =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M12 13v5"/><path d="M9.5 15.5h5"/>' +
+          "</svg>";
+        var vpCopyIconSvg =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' +
+          "</svg>";
+        var dashShortIconSvg =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>' +
+          "</svg>";
+
         grid.innerHTML = ctvs.map(function (c) {
           var links = c.project_links || {};
           var statusPill = c.active
             ? '<span class="badge badge-reconciled">Đang hoạt động</span>'
             : '<span class="badge badge-cancelled">Đã nghỉ</span>';
           var vpBtn = projEnabled.vpbank
-            ? '<button class="btn btn-sm" type="button" data-tl-shorten="vpbank" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vpbank || "") + '">' +
-                (c.vpbank_short_cached ? "📋 Copy link VPBank" : "✨ Tạo & chép link VPBank") +
+            ? '<button class="btn btn-sm" type="button" data-tl-shorten="vpbank" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vpbank || "") + '" style="border-color:#9ad8d2;color:#0f5c55;">' +
+                (c.vpbank_short_cached ? (vpCopyIconSvg + "<span>Copy VPBank</span>") : (vpCreateIconSvg + "<span>Tạo VPBank</span>")) +
+              "</button>"
+            : "";
+          var dashBtn = c.has_dashboard
+            ? '<button class="btn btn-sm btn-primary" type="button" data-tl-shorten="dashboard" data-ref="' + esc(c.ref) + '" data-short-only="1" data-link="' + esc(c.view_short_url || "") + '">' +
+                dashShortIconSvg +
+                "<span>" + (c.view_short_url ? "Copy Dashboard" : "Tạo link Dashboard") + "</span>" +
               "</button>"
             : "";
           return (
@@ -742,7 +761,7 @@
                 "<span>🏆 HH TL: <b style='color:#0f766e;'>" + formatVnd(c.tl_commission || 0) + "</b></span>" +
               "</div>" +
               '<div class="ctv-actions">' +
-                (c.view_link ? '<button class="btn btn-sm btn-primary" type="button" data-copy-text="' + esc(c.view_link) + '" data-copy-label="link Dashboard ' + esc(c.name) + '">📊 Dashboard CTV</button>' : "") +
+                dashBtn +
                 (links.vietcredit ? '<button class="btn btn-sm" type="button" data-tl-shorten="vietcredit" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.vietcredit) + '">📋 VietCredit</button>' : "") +
                 (links.tnex ? '<button class="btn btn-sm" type="button" data-tl-shorten="tnex" data-ref="' + esc(c.ref) + '" data-link="' + esc(links.tnex) + '">📋 TNEX</button>' : "") +
                 vpBtn +
@@ -854,9 +873,11 @@
         if (shortBtn) {
           var pKey = shortBtn.getAttribute("data-tl-shorten");
           var ref = shortBtn.getAttribute("data-ref");
+          var shortOnly = shortBtn.getAttribute("data-short-only") === "1";
           var fallbackLink = shortBtn.getAttribute("data-link") || "";
+          var labelName = pKey === "dashboard" ? "link rút gọn Dashboard" : ("link " + pKey.toUpperCase());
           if (fallbackLink && /^https?:\/\/(is\.gd|tinyurl\.com|shorten\.asia)\//i.test(fallbackLink)) {
-            copyText(fallbackLink, "link " + pKey.toUpperCase());
+            copyText(fallbackLink, labelName);
             return;
           }
           shortBtn.disabled = true;
@@ -870,16 +891,16 @@
               body: JSON.stringify({ ctv_ref: ref, project_key: pKey })
             });
             var data = await res.json().catch(function () { return {}; });
-            var finalUrl = (data && data.short_url) || fallbackLink;
+            var finalUrl = (data && data.short_url) || (shortOnly ? "" : fallbackLink);
             if (finalUrl) {
-              await copyText(finalUrl, "link " + pKey.toUpperCase());
+              await copyText(finalUrl, labelName);
               await fetchTlData();
             } else {
-              showToast(data.error || "Không tạo được link rút gọn.");
+              showToast(data.error || "Không tạo được link rút gọn lúc này.");
             }
           } catch (_e) {
-            if (fallbackLink) copyText(fallbackLink, "link " + pKey.toUpperCase());
-            else showToast("Lỗi tạo link rút gọn.");
+            if (!shortOnly && fallbackLink) copyText(fallbackLink, labelName);
+            else showToast("Lỗi tạo link rút gọn lúc này.");
           } finally {
             shortBtn.disabled = false;
           }
