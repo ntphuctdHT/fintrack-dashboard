@@ -5031,6 +5031,7 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
     const allowlistedOrderDto = {
       id: displayOrderId,
       campaign: String(lead.campaignName || "Sản phẩm tài chính"),
+      project_key: leadProjectKey || "vietcredit",
       order_value: Number.isFinite(Number(lead.orderValue)) ? Number(lead.orderValue) : 0,
       time: String(lead.timeRaw || ""),
       category_id: customerRiskRating,

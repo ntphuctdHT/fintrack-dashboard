@@ -294,6 +294,39 @@
       color: var(--color-text-title);
     }
 
+    .ctv-project-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .ctv-proj-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--c-border);
+      background: var(--c-card);
+      color: var(--c-sub);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .ctv-proj-pill:hover {
+      background: var(--c-hover);
+      color: var(--c-ink);
+    }
+
+    .ctv-proj-pill[aria-pressed="true"] {
+      background: var(--c-ink);
+      border-color: var(--c-ink);
+      color: var(--c-bg);
+    }
+
     /* Lưới 8 thẻ số: 2 cột x 4 hàng */
     /* Lưới 8 thẻ số: 2 cột x 4 hàng chuẩn Mobile */
     .kpi-grid {
@@ -1324,6 +1357,7 @@
     <!-- Đơn hàng / Transactions -->
     <section class="card" aria-labelledby="orders-section-title" id="section-orders" hidden>
       <h2 class="section-title" id="orders-section-title">Lịch sử đơn hàng của bạn</h2>
+      <div class="ctv-project-filter-bar" id="ctv-project-filter-bar" role="group" aria-label="Lọc đơn theo dự án"></div>
       <div class="order-list-box" id="order-list-box"></div>
       <button type="button" class="btn-secondary btn-full" id="btn-show-more" hidden>Xem thêm</button>
     </section>
@@ -1400,6 +1434,7 @@
         loading: true,
         errorKind: "", // "" | "invalid" | "network" | "ratelimit"
         filterStatus: "all",
+        filterProject: "all",
         visibleLimit: PAGE_SIZE,
         data: null
       };
@@ -1611,6 +1646,7 @@
             dayMonth: formatVietnamDayMonth(dt),
             timeFullText: dt ? formatVietnamClockTime(dt) : "",
             customerRiskRating: customerRiskRating,
+            projectKey: typeof item.project_key === "string" ? item.project_key.trim().toLowerCase() : "",
             statusDetail: typeof item.status_detail === "string" ? item.status_detail.trim() : "",
             statusDetailKey: typeof item.status_detail_key === "string" ? item.status_detail_key.trim() : "",
             statusKey: statusMeta.key,
@@ -1864,6 +1900,40 @@
         if (retryBtn) retryBtn.hidden = false;
       }
 
+      function resolveCtvOrderProjectKey(order) {
+        if (!order) return "vietcredit";
+        var pk = typeof order.projectKey === "string" ? order.projectKey.trim().toLowerCase() : "";
+        if (pk === "tnex" || pk === "vpbank" || pk === "vietcredit") return pk;
+        var camp = String(order.campaign || "").toLowerCase();
+        if (camp.indexOf("tnex") !== -1) return "tnex";
+        if (camp.indexOf("vpbank") !== -1 || camp.indexOf("vp bank") !== -1) return "vpbank";
+        return "vietcredit";
+      }
+
+      function renderProjectFilterBar(allOrders) {
+        var bar = document.getElementById("ctv-project-filter-bar");
+        if (!bar) return;
+        var counts = { all: allOrders.length, vietcredit: 0, tnex: 0, vpbank: 0 };
+        for (var i = 0; i < allOrders.length; i++) {
+          var k = resolveCtvOrderProjectKey(allOrders[i]);
+          if (counts[k] !== undefined) counts[k] += 1;
+        }
+        var items = [
+          { key: "all", label: "Tất cả", count: counts.all },
+          { key: "vietcredit", label: "VietCredit", count: counts.vietcredit },
+          { key: "tnex", label: "TNEX", count: counts.tnex },
+          { key: "vpbank", label: "VPBank", count: counts.vpbank }
+        ];
+        bar.innerHTML = items.map(function (it) {
+          var pressed = (state.filterProject || "all") === it.key ? "true" : "false";
+          return (
+            '<button type="button" class="ctv-proj-pill" data-ctv-proj="' + escapeHtml(it.key) +
+            '" aria-pressed="' + pressed + '">' +
+            escapeHtml(it.label) + " (" + it.count + ")</button>"
+          );
+        }).join("");
+      }
+
       function renderOrdersList() {
         var data = state.data;
         if (!data) return;
@@ -1872,7 +1942,15 @@
         var showMoreBtn = document.getElementById("btn-show-more");
         if (!box) return;
 
-        var filtered = data.orders;
+        var allOrders = Array.isArray(data.orders) ? data.orders : [];
+        renderProjectFilterBar(allOrders);
+
+        var activeProj = state.filterProject || "all";
+        var filtered = activeProj === "all"
+          ? allOrders
+          : allOrders.filter(function (o) {
+              return resolveCtvOrderProjectKey(o) === activeProj;
+            });
 
         var sliceEnd = Math.min(state.visibleLimit, filtered.length);
         var rowsHtml =
@@ -1888,7 +1966,7 @@
         if (data.orders.length === 0) {
           rowsHtml += '<tr><td colspan="5" class="ctv-empty-cell">Chưa có hồ sơ nào phát sinh.</td></tr>';
         } else if (filtered.length === 0) {
-          rowsHtml += '<tr><td colspan="5" class="ctv-empty-cell">Chưa có hồ sơ ở trạng thái này.</td></tr>';
+          rowsHtml += '<tr><td colspan="5" class="ctv-empty-cell">Chưa có hồ sơ ở dự án này.</td></tr>';
         } else {
           for (var k = 0; k < sliceEnd; k++) {
             var order = filtered[k];
@@ -2206,6 +2284,19 @@
       }
 
       function bindEvents() {
+        var projBar = document.getElementById("ctv-project-filter-bar");
+        if (projBar) {
+          projBar.addEventListener("click", function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest("[data-ctv-proj]") : null;
+            if (!btn) return;
+            var nextProj = btn.getAttribute("data-ctv-proj") || "all";
+            if (state.filterProject === nextProj) return;
+            state.filterProject = nextProj;
+            state.visibleLimit = PAGE_SIZE;
+            renderOrdersList();
+          });
+        }
+
         var showMoreBtn = document.getElementById("btn-show-more");
         if (showMoreBtn) {
           showMoreBtn.addEventListener("click", function () {

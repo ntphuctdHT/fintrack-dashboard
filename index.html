@@ -8549,8 +8549,7 @@
             ? '<div class="conversions-cell-title">' + escapeHtml(item.categoryId || "None") + '</div>'
             : '<div class="conversions-cell-title"><span class="status-label ' + split.riskMeta.cssClass + '">' +
             escapeHtml(split.riskMeta.icon + " " + (item.categoryId && item.categoryId !== "None" && !split.isManual ? item.categoryId : split.riskMeta.label)) +
-            '</span></div>' +
-            (item.categoryId && item.categoryId !== "None" && !split.isManual ? '<div class="conversions-cell-sub"><span>Từ AT</span></div>' : '');
+            '</span></div>';
 
           html +=
             '<tr class="conversions-row-main">' +
