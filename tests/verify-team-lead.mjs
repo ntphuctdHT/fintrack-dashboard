@@ -70,7 +70,8 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
           defaultRisk: "high",
           atRates: { low: 2.45, medium: 1.93, high: 1.58 },
           ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
-          tlCommission: { vietcredit: { low: 0.3, medium: 0.25, high: 0.2 }, tnex: 0.2, other: 0.2 }
+          tlCommission: { vietcredit: { low: 0.3, medium: 0.25, high: 0.2 }, tnex: 0.2, other: 0.2 },
+          ctvRateOverrides: {}
         },
         leads: [
           {
@@ -220,6 +221,98 @@ test("Team Lead hierarchy: password gate, strict team isolation, CTV+TL<=base ca
       body: JSON.stringify({ name: "AA099" })
     });
     assert.equal(overLimitRes.status, 403, "16th active CTV for same TL must be blocked with 403");
+
+    // 9. Per-CTV commission override: reject > base AT rate (400), apply valid override only to selected CTV, keep others default
+    const badOvRes = await fetch(`${base}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "demo",
+        ctvList: [
+          { id: "c1", name: "AA001", ref: "refaa001", view: "viewaa001abcdefgh1234", active: true, teamLeadId: "tl_1" }
+        ],
+        policy: {
+          atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+          ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
+          ctvRateOverrides: {
+            refaa001: { enabled: true, vietcredit: { low: 3.0, medium: null, high: null }, tnex: null, other: null }
+          }
+        }
+      })
+    });
+    assert.equal(badOvRes.status, 400, "Per-CTV override exceeding base AT rate must be rejected with 400");
+
+    const okOvRes = await fetch(`${base}/api/ctv-bridge/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "demo",
+        ctvList: [
+          { id: "c1", name: "AA001", ref: "refaa001", view: "viewaa001abcdefgh1234", active: true, teamLeadId: "tl_1" },
+          { id: "c2", name: "AA002", ref: "refaa002", view: "viewaa002abcdefgh1234", active: true, teamLeadId: "tl_2" }
+        ],
+        policy: {
+          atRates: { low: 2.45, medium: 1.93, high: 1.58 },
+          ctvRates: { low: 1.8, medium: 1.28, high: 1.0 },
+          tlCommission: { vietcredit: { low: 0.3, medium: 0.25, high: 0.2 }, tnex: 0.2, other: 0.2 },
+          ctvRateOverrides: {
+            refaa001: { enabled: true, vietcredit: { low: 2.0, medium: null, high: null }, tnex: null, other: null }
+          }
+        },
+        leads: [
+          {
+            conversionId: "9001",
+            orderId: "141102655W2",
+            orderValue: 30000000,
+            campaignName: "vcredit2026",
+            timeRaw: "2026-12-10T10:00:00+07:00",
+            commission: 735000,
+            statusKey: "approved",
+            ctvRef: "refaa001",
+            subs: { sub2: "refaa001" },
+            apiRiskLevel: "low",
+            categoryId: "Low"
+          },
+          {
+            conversionId: "9002",
+            orderId: "141109999X9",
+            orderValue: 20000000,
+            campaignName: "vcredit2026",
+            timeRaw: "2026-12-10T11:00:00+07:00",
+            commission: 386000,
+            statusKey: "approved",
+            ctvRef: "refaa002",
+            subs: { sub2: "refaa002" },
+            apiRiskLevel: "medium",
+            categoryId: "Medium"
+          }
+        ]
+      })
+    });
+    assert.equal(okOvRes.status, 200);
+
+    // AA001 (overridden low=2.0% on 30,000,000 -> 600,000) reflected on CTV view AND TL view
+    const ctv1ViewRes = await fetch(`${base}/api/view/viewaa001abcdefgh1234`);
+    assert.equal(ctv1ViewRes.status, 200);
+    const ctv1View = await ctv1ViewRes.json();
+    assert.equal(ctv1View.orders[0].commission, 600000, "CTV view must use overridden low=2.0%");
+
+    const tl1AfterOvRes = await fetch(`${base}/api/tl/${tl1.viewCode}/data`, {
+      headers: { "X-TL-Password": "pass1111" }
+    });
+    assert.equal(tl1AfterOvRes.status, 200);
+    const tl1AfterOv = await tl1AfterOvRes.json();
+    assert.equal(tl1AfterOv.orders[0].ctv_commission, 600000, "TL view must reflect CTV override");
+    assert.ok(
+      tl1AfterOv.orders[0].ctv_commission + tl1AfterOv.orders[0].tl_commission <= 735000,
+      "CTV override + TL commission must stay capped by base PUB commission"
+    );
+
+    // AA002 (not overridden) stays at system default medium=1.28% on 20,000,000 -> 256,000
+    const ctv2ViewRes = await fetch(`${base}/api/view/viewaa002abcdefgh1234`);
+    assert.equal(ctv2ViewRes.status, 200);
+    const ctv2View = await ctv2ViewRes.json();
+    assert.equal(ctv2View.orders[0].commission, 256000, "Non-overridden CTV must stay on default system rate");
   } finally {
     child.kill();
   }

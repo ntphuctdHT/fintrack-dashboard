@@ -442,6 +442,96 @@ function computeOrderCommissionsWithTlCap(
   return { ctvComm, tlComm, effectiveRiskKey };
 }
 
+function sanitizeCtvRateOverridesServer(rawMap, projectPolicies) {
+  const clean = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return clean;
+  const pp = projectPolicies || sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES);
+  const parseOptRate = (val, maxAt) => {
+    if (val === "" || val === null || val === undefined) return null;
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return Math.min(n, Math.max(0, Number(maxAt || 0)));
+  };
+  for (const rawRef of Object.keys(rawMap)) {
+    const refKey = String(rawRef || "").trim().toLowerCase();
+    if (!/^[a-z0-9]{4,20}$/.test(refKey)) continue;
+    const entry = rawMap[rawRef];
+    if (!entry || typeof entry !== "object" || entry.enabled !== true) continue;
+    const vc = entry.vietcredit && typeof entry.vietcredit === "object" ? entry.vietcredit : {};
+    const low = parseOptRate(vc.low, pp.vietcredit.atRates.low);
+    const medium = parseOptRate(vc.medium, pp.vietcredit.atRates.medium);
+    const high = parseOptRate(vc.high, pp.vietcredit.atRates.high);
+    const tnex = parseOptRate(entry.tnex, pp.tnex.atRate);
+    const other = parseOptRate(entry.other, pp.other.atRate);
+    if (low === null && medium === null && high === null && tnex === null && other === null) continue;
+    clean[refKey] = {
+      enabled: true,
+      vietcredit: { low, medium, high },
+      tnex,
+      other
+    };
+  }
+  return clean;
+}
+
+function validateCtvRateOverridesNotExceedingBase(rawMap, projectPolicies) {
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return { ok: true };
+  const pp = projectPolicies || sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES);
+  for (const rawRef of Object.keys(rawMap)) {
+    const entry = rawMap[rawRef];
+    if (!entry || typeof entry !== "object" || entry.enabled !== true) continue;
+    const vc = entry.vietcredit && typeof entry.vietcredit === "object" ? entry.vietcredit : {};
+    const checks = [
+      { label: "VietCredit (Low)", val: vc.low, at: pp.vietcredit.atRates.low },
+      { label: "VietCredit (Medium)", val: vc.medium, at: pp.vietcredit.atRates.medium },
+      { label: "VietCredit (High)", val: vc.high, at: pp.vietcredit.atRates.high },
+      { label: "TNEX", val: entry.tnex, at: pp.tnex.atRate },
+      { label: "Dự án khác / VPBank", val: entry.other, at: pp.other.atRate }
+    ];
+    for (const c of checks) {
+      if (c.val === "" || c.val === null || c.val === undefined) continue;
+      const num = Number(c.val);
+      if (!Number.isFinite(num) || num < 0) {
+        return { ok: false, error: `Tỷ lệ riêng của CTV (${rawRef}) cho ${c.label} không hợp lệ.` };
+      }
+      if (num > c.at + 1e-6) {
+        return {
+          ok: false,
+          error: `Tỷ lệ riêng của CTV (${rawRef}) cho ${c.label} (${num}%) vượt quá hoa hồng gốc (${c.at}%).`
+        };
+      }
+    }
+  }
+  return { ok: true };
+}
+
+function resolveEffectiveProjectPoliciesForCtv(projectPolicies, ctvRateOverrides, ctvRef) {
+  const base = projectPolicies || sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES);
+  const refKey = String(ctvRef || "").trim().toLowerCase();
+  const ov = refKey && ctvRateOverrides && typeof ctvRateOverrides === "object" ? ctvRateOverrides[refKey] : null;
+  if (!ov || ov.enabled !== true) return base;
+  const vcOv = ov.vietcredit && typeof ov.vietcredit === "object" ? ov.vietcredit : {};
+  const pick = (v, fb) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : fb);
+  return {
+    vietcredit: {
+      atRates: { ...base.vietcredit.atRates },
+      ctvRates: {
+        low: pick(vcOv.low, base.vietcredit.ctvRates.low),
+        medium: pick(vcOv.medium, base.vietcredit.ctvRates.medium),
+        high: pick(vcOv.high, base.vietcredit.ctvRates.high)
+      }
+    },
+    tnex: {
+      atRate: base.tnex.atRate,
+      ctvRate: pick(ov.tnex, base.tnex.ctvRate)
+    },
+    other: {
+      atRate: base.other.atRate,
+      ctvRate: pick(ov.other, base.other.ctvRate)
+    }
+  };
+}
+
 const DEFAULT_PROJECT_NOTE =
   "Đối soát và thanh toán vào ngày 18 và 25 hằng tháng, mốc có thể khác theo chiến dịch";
 
@@ -472,6 +562,7 @@ let bridgeState = {
     ctvRates: { ...DEFAULT_CTV_RATES },
     projectPolicies: sanitizeProjectPoliciesServer(null, DEFAULT_AT_RATES, DEFAULT_CTV_RATES),
     tlCommission: { ...DEFAULT_TL_COMMISSION_POLICY, vietcredit: { ...DEFAULT_TL_COMMISSION_POLICY.vietcredit } },
+    ctvRateOverrides: {},
     leadRisks: {},
     leadCtvMap: {}
   },
@@ -4656,10 +4747,12 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
   const atRates = policy.atRates || DEFAULT_AT_RATES;
   const ctvRates = policy.ctvRates || DEFAULT_CTV_RATES;
   const hasExplicitProjectPolicies = Boolean(policy.projectPolicies && typeof policy.projectPolicies === "object");
-  const projectPolicies = sanitizeProjectPoliciesServer(policy.projectPolicies, atRates, ctvRates);
+  const baseProjectPolicies = sanitizeProjectPoliciesServer(policy.projectPolicies, atRates, ctvRates);
+  const ctvRateOverrides = sanitizeCtvRateOverridesServer(policy.ctvRateOverrides, baseProjectPolicies);
+  const ctvRefLower = String(ctv.ref || "").trim().toLowerCase();
+  const projectPolicies = resolveEffectiveProjectPoliciesForCtv(baseProjectPolicies, ctvRateOverrides, ctvRefLower);
   const leadRisks = policy.leadRisks || {};
   const leadCtvMap = sanitizeLeadCtvMapServer(policy.leadCtvMap);
-  const ctvRefLower = String(ctv.ref || "").trim().toLowerCase();
   const allRefsForCtv = getCtvAllRefs(ctv);
   if (ctvRefLower && !allRefsForCtv.includes(ctvRefLower)) {
     allRefsForCtv.unshift(ctvRefLower);
@@ -4980,9 +5073,9 @@ async function buildCtvViewPayload(ctv, reqOrigin) {
       note: DEFAULT_PROJECT_NOTE
     },
     commission_policy: {
-      low: Number(ctvRates.low) > 0 ? Number(ctvRates.low) : DEFAULT_CTV_RATES.low,
-      medium: Number(ctvRates.medium) > 0 ? Number(ctvRates.medium) : DEFAULT_CTV_RATES.medium,
-      high: Number(ctvRates.high) > 0 ? Number(ctvRates.high) : DEFAULT_CTV_RATES.high
+      low: Number(projectPolicies.vietcredit.ctvRates.low) >= 0 ? Number(projectPolicies.vietcredit.ctvRates.low) : DEFAULT_CTV_RATES.low,
+      medium: Number(projectPolicies.vietcredit.ctvRates.medium) >= 0 ? Number(projectPolicies.vietcredit.ctvRates.medium) : DEFAULT_CTV_RATES.medium,
+      high: Number(projectPolicies.vietcredit.ctvRates.high) >= 0 ? Number(projectPolicies.vietcredit.ctvRates.high) : DEFAULT_CTV_RATES.high
     },
     badges: (bridgeState.policy && bridgeState.policy.ctvBadges) || null,
     extra_stats: (bridgeState.policy && bridgeState.policy.ctvExtraStats && bridgeState.policy.ctvExtraStats[ctv.ref]) || null
@@ -5100,6 +5193,7 @@ async function buildTeamLeadViewPayload(tl, reqOrigin) {
   const ctvRates = policy.ctvRates || DEFAULT_CTV_RATES;
   const hasExplicitProjectPolicies = Boolean(policy.projectPolicies && typeof policy.projectPolicies === "object");
   const projectPolicies = sanitizeProjectPoliciesServer(policy.projectPolicies, atRates, ctvRates);
+  const ctvRateOverrides = sanitizeCtvRateOverridesServer(policy.ctvRateOverrides, projectPolicies);
   const tlCommission = sanitizeTlCommissionPolicy(policy.tlCommission, projectPolicies);
   const leadRisks = policy.leadRisks || {};
   const leadCtvMap = sanitizeLeadCtvMapServer(policy.leadCtvMap);
@@ -5212,11 +5306,12 @@ async function buildTeamLeadViewPayload(tl, reqOrigin) {
 
     const status = mapViewOrderStatus(lead.statusKey);
     const leadProjectKey = resolveServerLeadProjectKey(lead.campaignName);
+    const effectivePoliciesForCtv = resolveEffectiveProjectPoliciesForCtv(projectPolicies, ctvRateOverrides, ownerPrimaryRef);
     const { ctvComm, tlComm, effectiveRiskKey } = computeOrderCommissionsWithTlCap(
       lead,
       status,
       leadProjectKey,
-      projectPolicies,
+      effectivePoliciesForCtv,
       tlCommission,
       leadRisks,
       defaultRisk,
@@ -5976,6 +6071,17 @@ const server = http.createServer(async (req, res) => {
     }
     const nextTlCommission = sanitizeTlCommissionPolicy(rawTlCommission, nextProjectPolicies);
 
+    const rawCtvRateOverrides =
+      rawPolicy.ctvRateOverrides && typeof rawPolicy.ctvRateOverrides === "object" && !Array.isArray(rawPolicy.ctvRateOverrides)
+        ? rawPolicy.ctvRateOverrides
+        : (bridgeState.policy && bridgeState.policy.ctvRateOverrides) || {};
+    const ovValidation = validateCtvRateOverridesNotExceedingBase(rawCtvRateOverrides, nextProjectPolicies);
+    if (!ovValidation.ok) {
+      sendJson(res, 400, { error: ovValidation.error });
+      return;
+    }
+    const nextCtvRateOverrides = sanitizeCtvRateOverridesServer(rawCtvRateOverrides, nextProjectPolicies);
+
     const cleanLeads = [];
     if (Array.isArray(body.leads)) {
       for (const l of body.leads.slice(0, 2000)) {
@@ -6067,6 +6173,7 @@ const server = http.createServer(async (req, res) => {
         ctvRates: { ...nextProjectPolicies.vietcredit.ctvRates },
         projectPolicies: nextProjectPolicies,
         tlCommission: nextTlCommission,
+        ctvRateOverrides: nextCtvRateOverrides,
         leadRisks:
           rawPolicy.leadRisks && typeof rawPolicy.leadRisks === "object" && !Array.isArray(rawPolicy.leadRisks)
             ? rawPolicy.leadRisks

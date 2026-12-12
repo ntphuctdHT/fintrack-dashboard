@@ -3575,6 +3575,58 @@
                   này</button>
               </div>
               <div id="extra-stats-feedback" role="status" aria-live="polite" hidden></div>
+
+              <hr style="border:none;border-top:1px solid var(--c-border);margin:20px 0 16px;" />
+
+              <div id="ctv-rate-override-block">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                  <div>
+                    <h3 class="card-title" style="font-size:15.5px;margin:0;">💰 Điều chỉnh tỷ lệ hoa hồng riêng cho CTV</h3>
+                    <p class="field-hint" style="margin:3px 0 0;">
+                      Chỉ bật cho CTV cần mức chia riêng. Ô nào để trống sẽ tự giữ nguyên theo Chính sách AFF Pub chung của hệ thống.
+                    </p>
+                  </div>
+                </div>
+
+                <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer;margin:10px 0 12px;">
+                  <input type="checkbox" id="chk-ctv-override-enabled" disabled />
+                  <span>Áp dụng tỷ lệ hoa hồng riêng cho CTV đang chọn (ghi đè chính sách chung)</span>
+                </label>
+
+                <div class="rate-grid">
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-ov-low">VietCredit Low (%)</label>
+                    <input class="text-input ctv-ov-input" id="input-ctv-ov-low" type="text" inputmode="decimal" placeholder="Mặc định hệ thống" disabled />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-ov-medium">VietCredit Medium (%)</label>
+                    <input class="text-input ctv-ov-input" id="input-ctv-ov-medium" type="text" inputmode="decimal" placeholder="Mặc định hệ thống" disabled />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-ov-high">VietCredit High (%)</label>
+                    <input class="text-input ctv-ov-input" id="input-ctv-ov-high" type="text" inputmode="decimal" placeholder="Mặc định hệ thống" disabled />
+                  </div>
+                </div>
+
+                <div class="policy-two-col" style="margin-top:10px;">
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-ov-tnex">TNEX — Tỷ lệ riêng (%)</label>
+                    <input class="text-input ctv-ov-input" id="input-ctv-ov-tnex" type="text" inputmode="decimal" placeholder="Mặc định hệ thống" disabled />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="input-ctv-ov-other">Dự án khác / VPBank — Tỷ lệ riêng (%)</label>
+                    <input class="text-input ctv-ov-input" id="input-ctv-ov-other" type="text" inputmode="decimal" placeholder="Mặc định hệ thống" disabled />
+                  </div>
+                </div>
+
+                <p class="policy-preview-line" id="preview-ctv-override-summary" style="margin-top:8px;"></p>
+
+                <div style="display:flex;gap:var(--space-2);margin-top:var(--space-3);flex-wrap:wrap;">
+                  <button type="button" class="primary-btn btn-sm" id="btn-save-ctv-override">💾 Lưu tỷ lệ hoa hồng riêng</button>
+                  <button type="button" class="secondary-btn btn-sm" id="btn-reset-ctv-override">↩ Về mặc định hệ thống</button>
+                </div>
+                <div id="ctv-override-feedback" role="status" aria-live="polite" hidden></div>
+              </div>
             </div>
           </section>
         </section>
@@ -4192,6 +4244,7 @@
           tnex: 0,
           other: 0
         },
+        ctvRateOverrides: {},
         teamLeads: [],
         leadRisks: {},
         leadCtvMap: {},
@@ -4505,6 +4558,7 @@
           atRates: state.atRates,
           ctvRates: state.ctvRates,
           projectPolicies: state.projectPolicies,
+          ctvRateOverrides: state.ctvRateOverrides || {},
           leadRisks: state.leadRisks
         };
       }
@@ -4592,6 +4646,38 @@
         } else if (projectKey === "vpbank" || (!projectKey && hasExplicitProjectPolicies && !manualRisk && !apiRisk)) {
           atRate = projPolicies.other.atRate;
           ctvRate = projPolicies.other.ctvRate;
+        }
+
+        // Ưu tiên tỷ lệ hoa hồng riêng nếu CTV này được cấu hình trong mục Điều chỉnh & Thưởng KPI
+        var overridesMap = activePolicy.ctvRateOverrides && typeof activePolicy.ctvRateOverrides === "object"
+          ? activePolicy.ctvRateOverrides
+          : null;
+        if (overridesMap) {
+          var leadCtvRaw = String(getLeadCtvCode(lead, activePolicy.ctvField || state.ctvField) || "").trim().toLowerCase();
+          var resolvedPrimaryRef = leadCtvRaw;
+          if (leadCtvRaw && !overridesMap[leadCtvRaw] && Array.isArray(state.ctvList)) {
+            for (var oi = 0; oi < state.ctvList.length; oi++) {
+              var cItem = state.ctvList[oi];
+              if (cItem && cItem.ref && Array.isArray(cItem.aliasRefs) && cItem.aliasRefs.indexOf(leadCtvRaw) !== -1) {
+                resolvedPrimaryRef = String(cItem.ref).trim().toLowerCase();
+                break;
+              }
+            }
+          }
+          var ovEntry = resolvedPrimaryRef ? overridesMap[resolvedPrimaryRef] : null;
+          if (ovEntry && ovEntry.enabled === true) {
+            var ovVal = null;
+            if (projectKey === "tnex") {
+              ovVal = ovEntry.tnex;
+            } else if (projectKey === "vpbank" || (!projectKey && hasExplicitProjectPolicies && !manualRisk && !apiRisk)) {
+              ovVal = ovEntry.other;
+            } else if (ovEntry.vietcredit && typeof ovEntry.vietcredit === "object") {
+              ovVal = ovEntry.vietcredit[riskKey];
+            }
+            if (ovVal !== null && ovVal !== undefined && ovVal !== "" && Number.isFinite(Number(ovVal)) && Number(ovVal) >= 0) {
+              ctvRate = Number(ovVal);
+            }
+          }
         }
 
         var isCancelled = lead.statusInfo.key === "cancelled";
@@ -6463,6 +6549,9 @@
               if (parsedPolicy.tlCommission && typeof parsedPolicy.tlCommission === "object") {
                 state.tlCommission = normalizeTlCommissionClient(parsedPolicy.tlCommission);
               }
+              if (parsedPolicy.ctvRateOverrides && typeof parsedPolicy.ctvRateOverrides === "object") {
+                state.ctvRateOverrides = parsedPolicy.ctvRateOverrides;
+              }
             }
           }
           loadTeamLeadsFromStorage();
@@ -6619,6 +6708,7 @@
               ctvRates: state.ctvRates,
               projectPolicies: state.projectPolicies,
               tlCommission: state.tlCommission,
+              ctvRateOverrides: state.ctvRateOverrides || {},
               ctvBadges: state.ctvBadges
             })
           );
@@ -7216,6 +7306,7 @@
                 ctvRates: state.ctvRates,
                 projectPolicies: state.projectPolicies,
                 tlCommission: normalizeTlCommissionClient(state.tlCommission),
+                ctvRateOverrides: state.ctvRateOverrides || {},
                 leadRisks: state.leadRisks,
                 leadCtvMap: state.leadCtvMap,
                 ctvBadges: state.ctvBadges,
@@ -7344,6 +7435,9 @@
                   state.ctvRates = Object.assign({}, state.projectPolicies.vietcredit.ctvRates);
                   if (p.tlCommission && typeof p.tlCommission === "object") {
                     state.tlCommission = normalizeTlCommissionClient(p.tlCommission);
+                  }
+                  if (p.ctvRateOverrides && typeof p.ctvRateOverrides === "object") {
+                    state.ctvRateOverrides = p.ctvRateOverrides;
                   }
                   if (p.leadRisks) state.leadRisks = Object.assign({}, state.leadRisks, p.leadRisks);
                   if (p.leadCtvMap && typeof p.leadCtvMap === "object") {
@@ -8863,7 +8957,11 @@
           var opt = document.createElement("option");
           opt.value = ctv.ref;
           var hasExtra = state.ctvExtraStats && state.ctvExtraStats[ctv.ref];
-          var extraMark = hasExtra ? " ★ (Đang có số liệu cộng thêm)" : "";
+          var hasRateOv = state.ctvRateOverrides && state.ctvRateOverrides[String(ctv.ref).toLowerCase()] && state.ctvRateOverrides[String(ctv.ref).toLowerCase()].enabled === true;
+          var marks = [];
+          if (hasExtra) marks.push("Có số liệu cộng thêm");
+          if (hasRateOv) marks.push("Tỷ lệ hoa hồng riêng");
+          var extraMark = marks.length > 0 ? " ★ (" + marks.join(" · ") + ")" : "";
           var statusMark = ctv.active === false ? " [Đã nghỉ]" : "";
           opt.textContent = (ctv.name || "CTV") + " (" + ctv.ref + ")" + statusMark + extraMark;
           sel.appendChild(opt);
@@ -8871,6 +8969,54 @@
 
         if (prev && sel.querySelector('option[value="' + prev + '"]')) {
           sel.value = prev;
+        }
+      }
+
+      function updateCtvOverridePreview(ref) {
+        var previewEl = document.getElementById("preview-ctv-override-summary");
+        if (!previewEl) return;
+        if (!ref) {
+          previewEl.textContent = "Chọn CTV ở trên để xem hoặc thiết lập tỷ lệ hoa hồng riêng.";
+          previewEl.style.color = "";
+          return;
+        }
+        var chk = document.getElementById("chk-ctv-override-enabled");
+        if (!chk || !chk.checked) {
+          previewEl.textContent = "Đang dùng 100% theo Chính sách AFF Pub chung của hệ thống.";
+          previewEl.style.color = "";
+          return;
+        }
+        var proj = normalizeProjectPoliciesClient(state.projectPolicies, state.atRates, state.ctvRates);
+        var tlPol = normalizeTlCommissionClient(state.tlCommission);
+        var ctvObj = (state.ctvList || []).find(function (c) { return c && String(c.ref).toLowerCase() === String(ref).toLowerCase(); });
+        var hasTeamLead = Boolean(ctvObj && ctvObj.teamLeadId);
+        var readOpt = function (id, fb) {
+          var el = document.getElementById(id);
+          if (!el || !String(el.value || "").trim()) return fb;
+          var n = parseRateNumber(el.value);
+          return Number.isNaN(n) ? fb : n;
+        };
+        var items = [
+          { label: "VC Low", ctv: readOpt("input-ctv-ov-low", proj.vietcredit.ctvRates.low), tl: hasTeamLead ? tlPol.vietcredit.low : 0, at: proj.vietcredit.atRates.low },
+          { label: "VC Med", ctv: readOpt("input-ctv-ov-medium", proj.vietcredit.ctvRates.medium), tl: hasTeamLead ? tlPol.vietcredit.medium : 0, at: proj.vietcredit.atRates.medium },
+          { label: "VC High", ctv: readOpt("input-ctv-ov-high", proj.vietcredit.ctvRates.high), tl: hasTeamLead ? tlPol.vietcredit.high : 0, at: proj.vietcredit.atRates.high },
+          { label: "TNEX", ctv: readOpt("input-ctv-ov-tnex", proj.tnex.ctvRate), tl: hasTeamLead ? tlPol.tnex : 0, at: proj.tnex.atRate },
+          { label: "VPBank/Khác", ctv: readOpt("input-ctv-ov-other", proj.other.ctvRate), tl: hasTeamLead ? tlPol.other : 0, at: proj.other.atRate }
+        ];
+        var warnings = [];
+        items.forEach(function (it) {
+          if (it.ctv > it.at + 1e-6) {
+            warnings.push(it.label + " (" + it.ctv + "% > gốc " + it.at + "%)");
+          } else if (hasTeamLead && it.ctv + it.tl > it.at + 1e-6) {
+            warnings.push(it.label + " (CTV " + it.ctv + "% + TL " + it.tl + "% > gốc " + it.at + "%)");
+          }
+        });
+        if (warnings.length > 0) {
+          previewEl.textContent = "⚠ Cảnh báo vượt hoa hồng gốc: " + warnings.join(" · ");
+          previewEl.style.color = "#b91c1c";
+        } else {
+          previewEl.textContent = "✔ Hợp lệ: " + items.map(function (it) { return it.label + " " + it.ctv + "%"; }).join(" · ");
+          previewEl.style.color = "";
         }
       }
 
@@ -8892,6 +9038,31 @@
               : "Chọn CTV ở trên trước";
           }
         }
+        // Nạp phần điều chỉnh tỷ lệ hoa hồng riêng cho CTV
+        var proj = normalizeProjectPoliciesClient(state.projectPolicies, state.atRates, state.ctvRates);
+        var refLower = String(ref || "").trim().toLowerCase();
+        var ov = (refLower && state.ctvRateOverrides && state.ctvRateOverrides[refLower]) || null;
+        var ovEnabled = Boolean(refLower && ov && ov.enabled === true);
+        var ovChk = document.getElementById("chk-ctv-override-enabled");
+        if (ovChk) {
+          ovChk.disabled = !refLower;
+          ovChk.checked = ovEnabled;
+        }
+        var ovFields = [
+          { id: "input-ctv-ov-low", val: ov && ov.vietcredit ? ov.vietcredit.low : null, def: proj.vietcredit.ctvRates.low },
+          { id: "input-ctv-ov-medium", val: ov && ov.vietcredit ? ov.vietcredit.medium : null, def: proj.vietcredit.ctvRates.medium },
+          { id: "input-ctv-ov-high", val: ov && ov.vietcredit ? ov.vietcredit.high : null, def: proj.vietcredit.ctvRates.high },
+          { id: "input-ctv-ov-tnex", val: ov ? ov.tnex : null, def: proj.tnex.ctvRate },
+          { id: "input-ctv-ov-other", val: ov ? ov.other : null, def: proj.other.ctvRate }
+        ];
+        ovFields.forEach(function (f) {
+          var el = document.getElementById(f.id);
+          if (!el) return;
+          el.disabled = !ovEnabled;
+          el.placeholder = refLower ? ("Mặc định: " + Number(f.def || 0).toFixed(2) + "%") : "Chọn CTV ở trên trước";
+          el.value = (ovEnabled && f.val !== null && f.val !== undefined && f.val !== "") ? String(f.val) : "";
+        });
+        updateCtvOverridePreview(refLower);
       }
 
       function showFeedbackBox(elId, kind, message) {
@@ -10597,6 +10768,119 @@
             if (sel) sel.value = ref;
             showFeedbackBox("extra-stats-feedback", "success", "Đã xoá số liệu cộng thêm cho CTV " + ref + ".");
             showToast("success", "Đã xoá số liệu cộng thêm.");
+          });
+        }
+
+        var ovEnabledChk = document.getElementById("chk-ctv-override-enabled");
+        if (ovEnabledChk) {
+          ovEnabledChk.addEventListener("change", function () {
+            var sel = document.getElementById("extra-stats-ctv-select");
+            var ref = sel ? String(sel.value || "").trim().toLowerCase() : "";
+            var enabled = Boolean(ref && ovEnabledChk.checked);
+            document.querySelectorAll(".ctv-ov-input").forEach(function (inp) {
+              inp.disabled = !enabled;
+            });
+            updateCtvOverridePreview(ref);
+          });
+        }
+        document.querySelectorAll(".ctv-ov-input").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var sel = document.getElementById("extra-stats-ctv-select");
+            updateCtvOverridePreview(sel ? String(sel.value || "").trim().toLowerCase() : "");
+          });
+        });
+
+        var btnSaveOv = document.getElementById("btn-save-ctv-override");
+        if (btnSaveOv) {
+          btnSaveOv.addEventListener("click", function () {
+            var sel = document.getElementById("extra-stats-ctv-select");
+            var ref = sel ? String(sel.value || "").trim().toLowerCase() : "";
+            if (!ref) {
+              showToast("warning", "Vui lòng chọn CTV trước.");
+              return;
+            }
+            var chk = document.getElementById("chk-ctv-override-enabled");
+            if (!state.ctvRateOverrides) state.ctvRateOverrides = {};
+            if (!chk || !chk.checked) {
+              delete state.ctvRateOverrides[ref];
+              saveCtvPolicyToStorage();
+              renderOverview();
+              renderLeads();
+              populateExtraStatsCtvSelect();
+              if (sel) sel.value = ref;
+              syncCtvBridgeToServer();
+              showFeedbackBox("ctv-override-feedback", "success", "CTV " + ref + " đã quay về chính sách hoa hồng chung của hệ thống.");
+              showToast("success", "Đã áp dụng lại chính sách chung cho CTV.");
+              return;
+            }
+            var proj = normalizeProjectPoliciesClient(state.projectPolicies, state.atRates, state.ctvRates);
+            var parseOptField = function (id, label, maxAt) {
+              var el = document.getElementById(id);
+              var raw = el ? String(el.value || "").trim() : "";
+              if (!raw) return { ok: true, value: null };
+              var num = parseRateNumber(raw);
+              if (Number.isNaN(num) || num < 0) {
+                return { ok: false, error: "Tỷ lệ riêng cho " + label + " phải là số không âm hợp lệ." };
+              }
+              if (num > maxAt + 1e-6) {
+                return { ok: false, error: "Tỷ lệ riêng cho " + label + " (" + num + "%) vượt quá hoa hồng gốc (" + maxAt + "%)." };
+              }
+              return { ok: true, value: num };
+            };
+            var rLow = parseOptField("input-ctv-ov-low", "VietCredit Low", proj.vietcredit.atRates.low);
+            var rMed = parseOptField("input-ctv-ov-medium", "VietCredit Medium", proj.vietcredit.atRates.medium);
+            var rHigh = parseOptField("input-ctv-ov-high", "VietCredit High", proj.vietcredit.atRates.high);
+            var rTnex = parseOptField("input-ctv-ov-tnex", "TNEX", proj.tnex.atRate);
+            var rOther = parseOptField("input-ctv-ov-other", "Dự án khác / VPBank", proj.other.atRate);
+            var allRes = [rLow, rMed, rHigh, rTnex, rOther];
+            for (var ri = 0; ri < allRes.length; ri++) {
+              if (!allRes[ri].ok) {
+                showFeedbackBox("ctv-override-feedback", "error", allRes[ri].error);
+                showToast("error", allRes[ri].error);
+                return;
+              }
+            }
+            if (rLow.value === null && rMed.value === null && rHigh.value === null && rTnex.value === null && rOther.value === null) {
+              showFeedbackBox("ctv-override-feedback", "warning", "Vui lòng nhập ít nhất 1 mức tỷ lệ riêng (hoặc bỏ tích để dùng mặc định hệ thống).");
+              return;
+            }
+            state.ctvRateOverrides[ref] = {
+              enabled: true,
+              vietcredit: { low: rLow.value, medium: rMed.value, high: rHigh.value },
+              tnex: rTnex.value,
+              other: rOther.value
+            };
+            saveCtvPolicyToStorage();
+            renderOverview();
+            renderLeads();
+            populateExtraStatsCtvSelect();
+            if (sel) sel.value = ref;
+            syncCtvBridgeToServer();
+            showFeedbackBox("ctv-override-feedback", "success", "Đã lưu tỷ lệ hoa hồng riêng cho CTV " + ref + " và đồng bộ lên trang CTV & Team Lead.");
+            showToast("success", "Đã lưu tỷ lệ hoa hồng riêng cho CTV.");
+          });
+        }
+
+        var btnResetOv = document.getElementById("btn-reset-ctv-override");
+        if (btnResetOv) {
+          btnResetOv.addEventListener("click", function () {
+            var sel = document.getElementById("extra-stats-ctv-select");
+            var ref = sel ? String(sel.value || "").trim().toLowerCase() : "";
+            if (!ref) {
+              showToast("warning", "Vui lòng chọn CTV trước.");
+              return;
+            }
+            if (!state.ctvRateOverrides) state.ctvRateOverrides = {};
+            delete state.ctvRateOverrides[ref];
+            saveCtvPolicyToStorage();
+            loadExtraStatsToForm(ref);
+            renderOverview();
+            renderLeads();
+            populateExtraStatsCtvSelect();
+            if (sel) sel.value = ref;
+            syncCtvBridgeToServer();
+            showFeedbackBox("ctv-override-feedback", "success", "Đã khôi phục CTV " + ref + " về chính sách hoa hồng mặc định của hệ thống.");
+            showToast("success", "Đã khôi phục về mặc định hệ thống.");
           });
         }
 
